@@ -1,0 +1,312 @@
+---
+title: '导出'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '导出 | Tiptap 图表文档'
+  description: '将图表和示意图导出为 SVG、PNG、WebP 或 JPEG 文件，放入 Word 文档，或将图表转换为图片。'
+  category: 图表
+---
+
+将图表或示意图导出为 SVG、PNG、WebP 或 JPEG 文件，或将图表和示意图放入 Word 文档。导出只读取文档，不做任何更改。只有将图表替换为相应图片的[命令](/docs/diagrams/export#commands)才会修改文档。
+
+<HeaderDemo viewer view="preview" isLarge path="/Extensions/DiagramsExport" isPro />
+
+## 快速入门 [#quick-start]
+
+[第一张图表](/docs/diagrams/getting-started/install#a-first-chart)中的编辑器会选中插入的图表。以下代码将该图表保存为 PNG 文件。`downloadBlob` 让用户可以下载 Blob：
+
+```ts
+import { downloadBlob } from '@tiptap-pro/extension-diagrams/export'
+
+const { blob } = await editor.storage.diagrams.export(
+  {},
+  { format: 'png', scale: 2, background: '#ffffff' },
+)
+downloadBlob(blob, 'chart.png')
+```
+
+## Files
+
+`editor.storage.diagrams.export(target, options)` 返回一个解析为单个文件的 Promise。文件包含编辑器显示的边框和图注，以及渲染器可能要求的署名链接。
+
+`editor.storage.diagrams.exportAll(options)` 按文档顺序处理每张可绘制的图表和示意图，返回一个解析为相同结果数组的 Promise，每个结果都带有 `pos`。
+
+### 导出内容 [#what-to-export]
+
+第一个参数 `target` 为以下选项之一：
+
+| 目标                      | 导出内容                                                                                                 |
+| --------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `{ pos? }`                  | `pos` 处的图表或示意图，位置可以由 `listCharts()` 等函数返回。传入 `{}` 表示选中的图表或示意图 |
+| `{ data, spec, renderer? }` | 不属于任何文档的[图表数据](/docs/diagrams/renderers/custom#what-a-renderer-receives)                |
+
+示意图由相应的示意图渲染器（例如 Mermaid 渲染器）绘制，其颜色来自 `--tt-flow-diagram-*` [自定义属性](/docs/diagrams/api-reference/selectors)。
+
+### 选项 [#options]
+
+| 选项       | 类型                                 | 默认值                                                               | 描述                                                           |
+| ------------ | ------------------------------------ | --------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `format`     | `'svg' \| 'png' \| 'webp' \| 'jpeg'` | `'svg'`                                                               | 文件格式                                                       |
+| `scale`      | `number`                             | `2`                                                                   | `size` 中每个像素对应的图片像素数。设为 `2` 时，800 像素会导出为 1600 像素           |
+| `background` | `string \| null`                     | `null`                                                                | 图片中图表背后的填充色。未指定时，JPEG 使用白色      |
+| `renderer`   | `string`                             | 图表的设置                                                           | 使用其他渲染器绘制，仅限图表                               |
+| `theme`      | `ChartTheme`                         | 页面的设置                                                            | 使用指定的颜色和字体代替页面的自定义属性，仅限图表 |
+| `size`       | `{ width: number; height: number }`  | `{ width: 800, height: 450 }`，或按图表自己的 `ratio` 设置为 800 宽 | 绘制尺寸，仅限图表                                      |
+| `scheme`     | `'light' \| 'dark'`                  | `'light'`                                                             | 配色方案，不受页面当前显示的影响。服务端默认为浅色          |
+
+### 返回的内容 [#what-comes-back]
+
+| 字段             | 内容                                                                                              |
+| ----------------- | ---------------------------------------------------------------------------------------------------- |
+| `blob`            | 文件                                                                                             |
+| `svg`             | SVG，使用具体颜色代替 `var(…)`，因此在任何地方看起来都一样                     |
+| `width`, `height` | 绘图尺寸                                                                              |
+| `alt`             | 用于 `alt` 属性的标题和描述。没有时使用 `<type> chart` 或 `Diagram`                  |
+| `renderer`        | 绘制时使用的渲染器 ID                                                             |
+| `raster`          | 渲染器绘制的是像素时为 `true`。此时 SVG 包含一张图片，无法无损缩放 |
+
+PNG、WebP 和 JPEG 需要浏览器。ECharts 和 D3 可以在服务端生成 SVG。mermaid.js、draw.io 和 BPMN 示意图渲染器只能在浏览器中绘图，因此在服务端只有 Pele 的 [`renderPeleDiagram`](/docs/diagrams/renderers/pele#on-a-server) 能绘制示意图。如果没有图表或示意图、缺少所需的渲染器，或渲染器的[规则](/docs/diagrams/renderers/custom#members)（它允许的导出格式）禁止所选格式，Promise 将被拒绝。
+
+对于自己的 SVG，`/export` 还提供 `svgToBlob(svg)`、`svgToImage(svg, options)`、`toDataUrl(blob)`、`readSvgSize(svg)`、`inlineSvgStyles` 和 `rasterToSvg`。
+
+## Word [#word]
+
+有三种方法可以将图表放入 Word。原生 Word 图表由 Word 绘制，用户可以直接在 Word 中重新设置样式，点击“编辑数据”还可在 Excel 中打开数据。
+
+| 方式                                                                                        | Word 文件包含的内容                                                                                                  |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `editor.storage.diagrams.exportDocx()`                                                     | 仅图表和示意图。Word 能绘制的图表使用原生 Word 图表，能绘制的示意图则以图片形式插入 |
+| 将 [`toPortableContent`](/docs/diagrams/export#a-whole-document) 与 `ExportDocx` 配合使用                                 | 整份文档。每张图表为图片、表格或两者兼有，每张示意图为图片或其源码                   |
+| [先使用带 `charts: 'native'` 的 `toPortableContent`，再调用 `addNativeCharts`](/docs/diagrams/export#native-word-charts) | 整份文档，包含原生 Word 图表                                                                               |
+
+### 仅图表和流程图 [#charts-and-diagrams-only]
+
+`exportDocx` 写入仅包含图表和示意图的 Word 文件，返回一个解析为 `{ blob, notes }` 的 Promise：
+
+```ts
+import { downloadBlob } from '@tiptap-pro/extension-diagrams/export'
+
+const { blob, notes } = await editor.storage.diagrams.exportDocx({
+  targets: [{ pos }],
+  title: 'Report',
+})
+downloadBlob(blob, 'charts.docx')
+for (const note of notes) console.info(note.title ?? 'All charts', note.message)
+```
+
+`exportDocx` 接受以下选项：
+
+| 选项         | 类型                 | 默认值                                         | 描述                                      |
+| -------------- | -------------------- | ----------------------------------------------- | ------------------------------------------------ |
+| `targets`      | `ChartTarget[]`      | 请参阅[文件包含的内容](/docs/diagrams/export#what-the-file-holds) | 要按顺序写入的[目标](/docs/diagrams/export#what-to-export)    |
+| `title`        | `string`             | 无                                            | 图表上方的标题                       |
+| `fallbackFont` | `string`             | `'Arial'`                                       | Word 不具备页面字体时使用的字体 |
+| `images`       | `'auto' \| 'always'` | `docxImages` 选项                             | 请参阅[将图表导出为图片](/docs/diagrams/export#charts-as-images)        |
+
+### 文件保存的内容 [#what-the-file-holds]
+
+每个目标都会转换为原生 Word 图表（数据位于内嵌工作簿中）、Word 表格或 PNG 图片。未传入 `targets` 时，文件会包含除 `'table'` 布局以外的所有有数据的图表，以及所有带源码的示意图。
+
+使用页面浅色模式下的颜色和字体。
+
+- 图表规范中设置了 `caption: true` 的**原生 Word 图表**会在下方以 Caption 样式显示描述。
+- **作为图片的图表**会将描述绘入图片，标题位于图片下方。
+- **示意图**是下方带标题的 PNG 图片，宽度超过页面时会缩小到页面宽度。
+- **`matrix` 图表**是带单元格底纹的 Word 表格，标题位于表格上方。
+
+设置了[尺寸](/docs/diagrams/guides/size-and-view#setdiagramsize)的图表或示意图会占据相应比例的页面宽度。替代文本包含标题和描述。如果无法绘制示意图（例如在服务器上），会将其略过并添加[说明](/docs/diagrams/export#notes)。无法绘制的图表会转为原生 Word 图表，如果 Word 不支持相应类型，则会将其略过，参阅[将图表导出为图片](/docs/diagrams/export#charts-as-images)。只有没有内容可写或完全无法写入时，Promise 才会被拒绝。
+
+### 图表作为图像 [#charts-as-images]
+
+`images` 决定何时将图表转换为 PNG 图片而非原生 Word 图表：
+
+| `images`   | 图表的转换结果                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------ |
+| `'always'` | 由相应渲染器按图表宽高比绘制的 PNG 图片，宽度为 800                                      |
+| `'auto'`   | Word 有对应类型时使用 Word 图表或表格，否则使用图片。以下两种情况也会使用图片 |
+| 略过   | 由 [`docxImages`](/docs/diagrams/api-reference/options#docximages) 选项决定，默认为 `'auto'`                                |
+
+使用 `'auto'` 时，x 轴为数字的散点图会转换为图片，因为 Word 会将 x 值等距排列。带参考线的图表也会转为图片，因为 Word 图表不支持参考线。
+
+如果没有能绘制该图表的渲染器，或其规则禁止 `docx`，就无法绘制图片。此时 Word 支持的类型会转换为 Word 图表，其他类型则会被略过并附上说明。
+
+### 注释 [#notes]
+
+`notes` 以 `{ pos, title, message }` 的形式列出 Word 中显示效果不同的内容。针对整个文件的说明中，`pos` 和 `title` 均为 `null`。说明涵盖：
+
+- Word 缺少的字体，最先列出，
+- 多系列饼图或环形图只使用第一个系列，
+- Word 忽略的 x 轴范围，
+- 不是十六进制值的背景、系列或坐标轴颜色，
+- 只在部分类别处显示的网格线或标签，Word 会将其放在所有类别处，
+- 存在数值网格线，但没有类别轴线，
+- 带有系列样式的面积边缘，Word 会使用自己的线条样式绘制，
+- 仅有一个渲染器能识别的选项，
+- 关联图表的数据快照，
+- 将 `matrix` 转为 Word 表格，
+- 将图表转为图片，以及当 Word 支持该类型时仍这样做的原因，
+- 因无法绘制图片而略过图表，或改用 Word 图表，
+- 将示意图转为图片，或因无法绘制而略过。
+
+### 不导出 [#without-exporting]
+
+通过 `@tiptap-pro/extension-diagrams/core` 中的这些函数，无需写入文件即可了解 Word 将收到什么：
+
+| 函数                                                   | 返回值                                                   |
+| ---------------------------------------------------------- | --------------------------------------------------------- |
+| `wordForm(type, images?)`                                  | 某种类型的转换结果：`'chart'`、`'table'` 或 `'image'`    |
+| `wordChartForm(data, spec, images?)`                       | 某张图表的转换结果：`'chart'`、`'table'` 或 `'image'` |
+| `wordLimitations(data, spec, { theme, source?, images? })` | 单张图表的 `notes` 消息，以 `string[]` 形式表示      |
+
+`data`、`spec` 和 `source` 是图表节点的同名属性。对于 `theme`，请传入 `/core` 中的 `defaultChartTheme`。
+
+## 整个文档 [#a-whole-document]
+
+不认识 `chart` 和 `flowDiagram` 节点的转换器会略过它们。因此，请导出 `@tiptap-pro/extension-diagrams/core` 中的 `toPortableContent` 返回的副本，其中的图表和示意图已转换为表格、图片和段落。传入的文档保持不变，整个过程无需浏览器。
+
+此示例使用 `@tiptap-pro/extension-export-docx` 将副本发送到 Tiptap 的 Convert 服务。`CONVERT_TOKEN` 是您的 Convert API 令牌，参阅 export-docx 文档：
+
+```ts
+import { Editor } from '@tiptap/core'
+import { ConvertKit } from '@tiptap-pro/extension-convert-kit'
+import { toPortableContent } from '@tiptap-pro/extension-diagrams/core'
+import { ExportDocx } from '@tiptap-pro/extension-export-docx'
+
+const file = await new Promise((resolve, reject) => {
+  const exporter = new Editor({
+    element: null,
+    content: toPortableContent(editor.getJSON()),
+    extensions: [
+      ConvertKit,
+      ExportDocx.configure({ token: 'CONVERT_TOKEN', onCompleteExport: resolve, onError: reject }),
+    ],
+  })
+  exporter.commands.exportDocx()
+})
+```
+
+### 副本包含什么内容 [#what-the-copy-holds]
+
+| 文档中                            | 副本中                                                                      |
+| ------------------------------------------ | -------------------------------------------------------------------------------- |
+| 图表                                    | 对应图片（如果有）及表格形式的数据                                |
+| 布局为 `'table'` 的图表          | 不包含图表，因为只显示与其同步的表格                                 |
+| 示意图                                  | 由 `imageFor` 提供的图片，否则为标题和以代码格式逐行显示的源码 |
+| 打开的快速输入框，即 `:::` 后的输入框 | 以代码格式逐行显示的文本                                                 |
+
+使用默认的 `charts: 'both'` 时，如果图表有 `previewUrl` 或您的 `imageFor` 返回了图片，副本中就包含图片和表格，否则仅包含表格。目前还没有命令会设置 `previewUrl`。没有图片时，图表标题在表格上方单占一行。带有 `caption: true` 的图表会在下方显示描述。
+
+`matrix` 单元格会以 `background` 属性和 `textStyle` 标记的形式保留颜色，因此能读取这些内容的转换器会保留颜色。
+
+### 选项 [#options-1]
+
+| 选项             | 值                                                                                                 | 默认值                                      |
+| ------------------ | ----------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `charts`           | `'both'`、`'image'`（否则使用表格）、`'table'` 或 [`'native'`](/docs/diagrams/export#native-word-charts)                  | `'both'`                                     |
+| `imageFor`         | `(figure) => url \| null`，其中 `figure` 为 `{ kind: 'chart' \| 'flowDiagram', attrs }`                    | 图表的 `previewUrl`                       |
+| `sources`          | `'paragraphs'`，每行对应一个代码格式的段落；或 `'codeBlock'`（语言为 `mermaid` 或 `xml`） | `'paragraphs'`                               |
+| `names`            | 您为 `table`、`tableRow`、`tableHeader`、`tableCell`、`paragraph`、`image`、`codeBlock` 指定的名称     | StarterKit 和 `@tiptap/extension-table` 使用的名称 |
+| `decimalSeparator` | 表格中数字使用的 `'.'` 或 `','`                                                                 | `'.'`                                        |
+| `theme`            | `matrix` 图表单元格颜色使用的 `ChartTheme`                                                   | 来自 `/core` 的 `defaultChartTheme`            |
+
+对于会写入代码块的转换器（如转换为 Markdown 或 HTML 的工具），请选择 `'codeBlock'`；对于会略过代码块的转换器，请选择 `'paragraphs'`。
+
+### 原生 Word 图表 [#native-word-charts]
+
+导出包含原生 Word 图表的完整文档需要两步。首先，使用 `toPortableContent` 并设置 `charts: 'native'`，为 Word 可原生绘制的每张图表写入一个标记段落（如 `{{tiptap-diagrams-chart-1}}`）。这些类型包括柱状图、折线图、面积图、散点图、饼图、环形图、雷达图和组合图。其他类型按 `'both'` 的方式写入。
+
+随后由任意转换器写出 Word 文件。第二步，用 `addNativeCharts` 将文件中的每个标记替换为原生 Word 图表：
+
+```ts
+import { Editor } from '@tiptap/core'
+import { ConvertKit } from '@tiptap-pro/extension-convert-kit'
+import { addNativeCharts, toPortableContent } from '@tiptap-pro/extension-diagrams/core'
+import { ExportDocx } from '@tiptap-pro/extension-export-docx'
+
+const doc = editor.getJSON()
+const exported = await new Promise((resolve, reject) => {
+  const exporter = new Editor({
+    element: null,
+    content: toPortableContent(doc, { charts: 'native' }),
+    extensions: [
+      ConvertKit,
+      ExportDocx.configure({
+        token: 'CONVERT_TOKEN',
+        exportType: 'buffer',
+        onCompleteExport: resolve,
+        onError: reject,
+      }),
+    ],
+  })
+  exporter.commands.exportDocx()
+})
+const docx = addNativeCharts({ docx: exported, doc })
+```
+
+`addNativeCharts` 返回 `Uint8Array` 形式的 Word 文件。由于它按顺序查找图表，请传入之前传给 `toPortableContent` 的文档。转换器拆分或更改过的标记会保留为文本。它还接受 `theme`（默认为 `defaultChartTheme`）和 `fallbackFont`（默认为 `'Arial'`）。
+
+`'native'` 仅根据类型决定转换方式。散点图和带参考线的图表会变成原生图表，而 `exportDocx` 配合 `'auto'` 使用时则可能写入图片。
+
+## 命令 [#commands]
+
+以下命令将图表转换为图片，并可将其还原。
+
+### convertChartToImage
+
+将图表替换为对应的图片。图片节点的类型由 [`imageNodeName`](/docs/diagrams/api-reference/options#imagenodename) 选项指定，默认为 `'image'`。
+
+```ts
+editor.commands.convertChartToImage({ format: 'svg', keepData: true })
+```
+
+| 选项     | 类型                                 | 默认值            | 描述                                                                                |
+| ---------- | ------------------------------------ | ------------------ | ------------------------------------------------------------------------------------------ |
+| `format`   | `'svg' \| 'png' \| 'webp' \| 'jpeg'` | `'png'`            | 图片格式                                                                           |
+| `keepData` | `boolean`                            | `true`             | 图片保留图表，以便通过 [`convertImageToChart`](/docs/diagrams/export#convertimagetochart) 将其还原 |
+| `pos`      | `number`                             | 选中的图表 | 图表的位置                                                                       |
+
+[`uploadImage`](/docs/diagrams/api-reference/options#uploadimage) 选项用于上传图片，未提供时使用数据 URL。图片就绪后就会替换图表，除非图表在此期间发生了变化。导出或上传失败时只会记录日志。
+
+为在高像素密度的屏幕上保持清晰，图片的像素尺寸是显示尺寸的两倍。带有 `width` 属性的图片节点（如 `@tiptap/extension-image`）会获得导出宽度，默认为 800。给图片设置 `max-width: 100%`，让它们在窄屏上缩小：
+
+```css
+.tiptap img {
+  max-width: 100%;
+  height: auto;
+}
+```
+
+没有图表、模式中没有图片节点或没有渲染器能绘制该图表时，返回 `false`。
+
+### convertImageToChart
+
+将使用 `keepData` 生成的图片还原为图表，并选中图表。
+
+```ts
+editor.commands.convertImageToChart()
+```
+
+| 选项 | 类型     | 默认值            | 描述          |
+| ------ | -------- | ------------------ | -------------------- |
+| `pos`  | `number` | 选中的图片 | 图片的位置 |
+
+图片没有保留图表时返回 `false`。
+
+### redrawChartImage
+
+根据使用 `keepData` 生成的图片中保留的图表，采用当前样式、渲染器和配色方案重新绘制图片。
+
+```ts
+editor.commands.redrawChartImage({ pos })
+```
+
+| 选项   | 类型                                 | 默认值            | 描述          |
+| -------- | ------------------------------------ | ------------------ | -------------------- |
+| `format` | `'svg' \| 'png' \| 'webp' \| 'jpeg'` | `'png'`            | 图片格式     |
+| `pos`    | `number`                             | 选中的图片 | 图片的位置 |
+
+文件就绪后，只更新图片的 `src`、`alt`、`title` 和 `width`，一步即可撤销，除非图片在此期间发生了变化。它仍然是图片，并继续保留图表。
+
+图片没有保留图表，或没有渲染器能够绘制该类型时，返回 `false`。

@@ -1,0 +1,161 @@
+---
+title: 在编辑器中导入 .docx
+tags:
+  - type: start
+  - type: beta
+meta:
+    title: 导入 DOCX | Tiptap 转换
+    description: 了解如何在我们的文档中使用 Import 扩展将 DOCX（Word）文档导入 Tiptap 编辑器。
+    category: 转换
+---
+
+
+## 要求 [#requirements]
+
+<Accordions>
+    <Accordion title="1. 启用试用或订阅">
+        在您的账户中开始[免费试用](https://cloud.tiptap.dev/v2?trial=true)或[订阅 Start 套餐](https://cloud.tiptap.dev/v2/billing)。
+    </Accordion>
+    <Accordion title="2. 从私有注册表安装">
+        要安装此前端扩展，请按照[设置指南](/docs/v2/guides/pro-extensions)在 Tiptap 的私有 npm 注册表中完成身份验证。
+    </Accordion>
+</Accordions>
+
+<CodeDemo src="https://develop--tiptap-pro.netlify.app/preview/Extensions/ImportDocx" />
+
+借助直接集成到 Tiptap 编辑器中的 `@tiptap-pro/extension-import-docx` 编辑器扩展，即可轻松将 `.docx` 文件转换为 Tiptap JSON。
+
+如果需要在编辑器外导入 `.docx` 内容，请使用 [REST API](/docs/v2/conversion/import-export/docx/rest-api)。
+
+## 安装 DOCX 导入扩展 [#install-the-docx-import-extension]
+
+Conversion 扩展发布在 Tiptap 的私有 npm 注册表中。请按照[私有注册表指南](/docs/v2/guides/pro-extensions)集成这些扩展。
+
+安装 Tiptap 导入扩展包：
+
+```bash
+npm i @tiptap-pro/extension-import-docx
+```
+
+确保编辑器包含处理 DOCX 内容所需的全部 Tiptap 扩展。例如，行内图像需要 Image 扩展，表格需要 Table 扩展。
+
+## 所需扩展 [#required-extensions]
+为将 DOCX 内容（例如图像、表格和带样式的文本）完整映射到 Tiptap 的模式，您必须包含相关的 Tiptap 扩展。缺少这些扩展时，编辑器可能无法识别或正确渲染某些 DOCX 元素。
+
+```js
+import StarterKit from '@tiptap/starter-kit'
+import Color from '@tiptap/extension-color'
+import FontFamily from '@tiptap/extension-font-family'
+import Highlight from '@tiptap/extension-highlight'
+import { Image } from '@tiptap/extension-image'
+import Link from '@tiptap/extension-link'
+import Paragraph from '@tiptap/extension-paragraph'
+import Table from '@tiptap/extension-table'
+import TableCell from '@tiptap/extension-table-cell'
+import TableHeader from '@tiptap/extension-table-header'
+import TableRow from '@tiptap/extension-table-row'
+import TextAlign from '@tiptap/extension-text-align'
+import TextStyle from '@tiptap/extension-text-style'
+import Underline from '@tiptap/extension-underline'
+```
+
+## 配置 [#configure]
+将 Import 扩展添加到您的编辑器设置中。
+
+```ts
+// Import the Import extension
+import { Import } from '@tiptap-pro/extension-import-docx'
+
+const editor = new Editor({
+  extensions: [
+    // Other extensions ...
+    Import.configure({
+      appId: 'your-app-id', // Your Convert App ID (see Tiptap Cloud settings)
+      token: 'your-jwt-token', // JWT for authentication (see Authentication documentation)
+      imageUploadCallbackUrl: 'https://your-image-upload-endpoint.com', // Your upload images endpoint
+    })
+    // Other extensions ...
+  ],
+  // Other editor settings ...
+})
+```
+
+| 属性 | 描述 |
+|--------|-------------|
+| `appId` | 您的 Tiptap Convert 应用 ID（可在 Tiptap 账号的[转换设置](https://cloud.tiptap.dev/convert-settings)中找到） |
+| `token` | 服务器为 Convert 服务生成的 JWT 身份验证令牌。（有关获取和使用这些凭据的详细信息，请参阅[身份验证指南](https://cloud.tiptap.dev/convert-settings)。） |
+| `imageUploadCallbackUrl` | 用于上传 DOCX 中图像的端点。转换服务会将每张嵌入图像发送到此 URL，并在内容中使用返回的 URL。无法处理的图像都会被移除。 |
+
+## 导入 DOCX 文件 [#import-a-docx-file]
+配置好扩展后，您就可以导入用户选择的 DOCX 文件。
+
+### 基础导入 [#basic-import]
+最简单的方法是将文件直接传给 `import` 命令。这里会用转换后的内容替换编辑器的当前内容，并让编辑器获得焦点：
+```js
+editor.chain().focus().import({ file }).run()
+```
+在大多数情况下，这一行代码就足以让用户导入 `.docx` 文件。该扩展会负责将文件发送到转换端点、获取转换后的 Tiptap JSON，并将其插入编辑器。
+
+### 导入处理 [#import-handling]
+为了在导入过程结束后拥有更多控制权，您可以使用 `onImport` 回调来处理转换结果。此回调会提供转换后的内容、发生的任何错误，以及一个名为 `setEditorContent` 的函数，用于将 `context.content` 中的内容插入编辑器。如果您不提供 `onImport` 回调，扩展会自动将内容插入编辑器，但您将无法处理错误或加载状态等其他事项。
+
+```js
+editor
+  .chain()
+  .import({
+    file,
+    onImport(context) {
+      const { setEditorContent, content, error } = context
+
+      // Add error handling
+      if (error) {
+        showErrorToast({ message: error.message })
+      }
+
+      // You could also modify the content before inserting it
+      content.doc.content.push({ type: 'paragraph', content: [{ type: 'text', text: 'Hello!' }] })
+
+      // You can change the loading state of your application for example
+      isLoading = false
+
+      // Perform the insertion in the editor
+      editor.commands.setEditorContent(content)
+    },
+  })
+  .focus()
+  .run()
+```
+
+在上面的示例中，我们控制的操作包括：
+
+| 操作            | 描述                                                                                                                                                                                                                                                                         |
+|----------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 错误处理       | 如果转换失败，您可以显示提示消息或记录错误。                                                                                                                                                                                                                  |
+| 内容修改 | 您可以根据需要插入额外节点、移除某些节点，或以其他方式调整转换后的 Tiptap JSON。                                                                                                                                                                          |
+| 编辑器插入     | 如果您想依赖扩展的默认插入行为（替换编辑器内容），可以调用回调中提供的 `setEditorContent()` 函数。如果您自行修改了内容，则必须手动使用 `editor.commands.setContent(content)` 进行设置。 |
+
+## 支持与限制 [#support-and-limitations]
+将 `.docx` 文件导入 Tiptap 可以处理大多数标准 Word 内容，但由于 DOCX 格式与 Tiptap 基于 CSS 的样式存在固有差异，**两者无法一一对应**。
+
+当前支持的功能和已知限制：
+
+| **功能**                      | **支持情况**                                                                |
+|----------------------------------|----------------------------------------------------------------------------|
+| **文本内容**                 | ✓ 基本文本、间距、标点                                         |
+| **文本格式**              | ✓ 粗体、斜体、下划线、删除线、对齐方式、行高           |
+| **块元素**               | ✓ 段落、标题（1–6 级）、引用块、有序列表和无序列表     |
+| **表格**                       | ✓ 基本结构、表头行、跨列合并                                    |
+| **链接**                        | ✓ 超链接                                                               |
+| **媒体（图片）**               | ✓ 内嵌图片，保留尺寸                                          |
+| **样式**                       | ✓ 字体系列*、字体颜色、字号、背景颜色、行高 |
+| **页眉与页脚**            | ~ 开发中                                                           |
+| **节和分页符**       | ~ 开发中                                                           |
+| **脚注与尾注**         | ~ 开发中                                                           |
+| **数学公式**                         | ~ 开发中                                                           |
+| **评论和修订**         | ✗                                                                          |
+| **目录**            | ✗                                                                          |
+| **高级格式**          | ✗ 分栏、文本方向、表单、宏、嵌入脚本                 |
+| **元数据**                     | ✗                                                                          |
+| **文本框、形状、SmartArt** | ✗                                                                          |
+
+<span style={{fontSize: '1rem'}}>* 只要打开 `.docx` 文件的操作系统安装了目标字体，就能支持相应的字体系列。</span>

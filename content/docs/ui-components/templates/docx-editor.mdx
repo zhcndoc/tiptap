@@ -1,0 +1,201 @@
+---
+title: DOCX 编辑器
+meta:
+  title: DOCX 编辑器 | Tiptap UI 组件
+  description: 基于 Tiptap Pages 构建的分页式、类似 Word 的文档编辑器，支持实时协作、可编辑页眉页脚、脚注、分页符、实时 Word 预览，以及 DOCX/PDF 导出。
+  category: UI 组件
+tags:
+  - type: team
+---
+
+import { ArrowRightIcon } from 'lucide-react'
+
+DOCX 编辑器以分页形式排版文档，支持页边距、页眉、页脚和注释。您可以导入和下载 Word 文件，以 PDF 格式预览文档，并在同一房间中协作。
+
+<div className="flex items-center gap-4 mt-8">
+  <a href="https://template.tiptap.dev/docx" className="inline-flex items-center justify-center rounded-md p-2 text-sm font-medium transition-colors duration-100 disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fd-ring bg-fd-primary text-fd-primary-foreground hover:bg-fd-primary/80 gap-2 not-prose">
+    GitHub 仓库
+    <ArrowRightIcon className="size-3.5" />
+  </a>
+</div>
+
+<CodeDemo isScrollable isLarge src="https://template.tiptap.dev/docx" />
+
+<Callout title="需要 Team 方案" type="warning">
+  DOCX 编辑器模板在生产环境中使用时，至少需要订阅 **Team 方案**。你可以在试用期内进行集成和测试。使用此模板需遵守我们的 [服务条款](https://tiptap.dev/terms-of-service) 和 [Pro 许可证](https://tiptap.dev/pro-license)。
+</Callout>
+
+## 概览 [#overview]
+
+[Tiptap Pages](/docs/pages/previous/getting-started/overview) 控制页面布局。编辑器使用 [DOCX 导入器](/docs/conversion/import/docx/editor-extension)打开 Word 文件，使用 [DOCX 导出器](/docs/conversion/export/docx/editor-extension)下载这些文件，并使用 [PDF 导出器](/docs/conversion/export/pdf/editor-extension)进行预览和下载 PDF。[Tiptap Collaboration](/docs/collaboration/getting-started/overview) 负责在参与者之间同步文档。
+
+## 安装 [#installation]
+
+请使用 Next.js App Router 项目。模板提供的路由使用 Next.js 导航，并在浏览器中加载编辑器。请登录有权访问此模板的 Tiptap 账号。
+
+```bash
+npx @tiptap/cli@latest login
+```
+
+### 适用于现有项目 [#for-existing-projects]
+
+```bash
+npx @tiptap/cli@latest add docx
+```
+
+### 适用于新项目 [#for-new-projects]
+
+```bash
+npx @tiptap/cli@latest init docx
+```
+
+CLI 询问要使用哪个框架时，请选择 Next.js。
+
+### 样式 [#styling]
+
+此模板使用 SCSS。请在应用的全局样式表中导入共享样式。编辑器从 `template.tiptap.dev` 加载 Carlito 字体、页眉徽标和示例图像。要由您自己的应用提供这些资源，请按照已安装的 `SETUP.md` 操作。[样式设置](/docs/ui-components/getting-started/style)
+
+### 环境变量 [#environment-variables]
+
+编辑器需要一个 Collaboration 房间。请在 Next.js 项目中设置以下变量。
+
+| 变量 | 值 |
+| --- | --- |
+| `NEXT_PUBLIC_TIPTAP_COLLAB_APP_ID` | 您的 Collaboration 应用 ID。 |
+| `NEXT_PUBLIC_TIPTAP_COLLAB_TOKEN` | 用于本地开发的示例 Collaboration JWT。 |
+| `NEXT_PUBLIC_TIPTAP_COLLAB_DOC_PREFIX` | 可选的文档名称前缀。 |
+| `NEXT_PUBLIC_USE_JWT_TOKEN_API_ENDPOINT` | 设为 `true` 可从您的服务器获取 Collaboration 令牌。使用本地示例令牌时请勿设置。 |
+| `TIPTAP_COLLAB_SECRET` | 用于给 Collaboration 令牌签名的服务端密钥，由 `POST /api/collaboration` 使用。 |
+| `NEXT_PUBLIC_TIPTAP_CONVERSION_APP_ID` | 您的 Conversion 应用 ID，用于 DOCX 导入、PDF 下载和预览。 |
+| `TIPTAP_CONVERSION_SECRET` | 用于给 Conversion 令牌签名的服务端密钥。 |
+| `NEXT_PUBLIC_TIPTAP_DOCX_IMAGE_UPLOAD_URL` | 可选的绝对 URL，供 Conversion 服务上传从导入的 Word 文档中提取的嵌入图像。 |
+
+### 令牌路由 [#token-routes]
+
+在应用中实现这些路由。为每个短期 JWT 签名之前，请检查用户的会话和访问权限。返回包含 `token` 字段的 JSON。两种签名密钥都应保留在服务器上。[JWT 身份验证](/docs/guides/authentication)
+
+- 设置 `NEXT_PUBLIC_USE_JWT_TOKEN_API_ENDPOINT` 后，`POST /api/collaboration` 会提供 Collaboration 令牌。
+- `GET /api/convert/token` 为 DOCX 导入、PDF 下载和预览提供 Conversion 令牌。
+
+要保留 DOCX 中嵌入的图像，请配置可选的上传 URL。服务会携带 Bearer 令牌，将图像字节发送到该 URL。请验证令牌、存储字节，并返回包含绝对地址 `url` 的 JSON。[DOCX 图像处理](/docs/conversion/import/docx/image-handling)
+
+## 用法 [#usage]
+
+要将编辑器添加到其他 Next.js 页面，请导入已安装的客户端包装组件。它会在浏览器中加载编辑器并提供示例文档。请为每份文档使用固定的房间 ID。
+
+```tsx
+import { PageDocxClientPage } from '@/components/tiptap-templates/page-docx/page-docx-client'
+
+export default function Page() {
+  return <PageDocxClientPage room="contract-123" />
+}
+```
+
+### 路由 [#routing]
+
+打开 `/docx` 创建房间。此路由会重定向到 `/docx/<room-id>`。重新打开该 URL 可以继续编辑，也可以将它分享给其他有权访问文档的用户。
+
+### 属性 [#props]
+
+您可以将以下属性传给 `page-docx-client.tsx` 中的 `PageDocxEditor`。
+
+| 属性              | 类型              | 描述                                                                                                                                                                               |
+| ----------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `room`            | `string`          | 协作房间 ID。每个文档都应使用唯一的房间。如果省略，则会创建一个随机房间。                                                                                      |
+| `initialContent`  | `JSONContent`     | 首次打开该房间时注入文档的 Tiptap JSON。模板附带了一个示例 NDA。注入过程有保护机制，因此绝不会重复。                                       |
+| `invertMenu`      | `boolean`         | 将工具栏渲染在屏幕底部而不是顶部。也可以通过 `?menu=invert` 查询参数切换。默认为 `false`。                                     |
+| `settingsStorage` | `SettingsStorage` | 用于侧边栏 UI 设置的持久化后端（页面格式、页眉/页脚设置、预览开关）。默认为 localStorage 适配器。参见 [设置持久化](#settings-persistence)。 |
+
+## 功能 [#features]
+
+工具栏包含文档导入和导出、文本格式、链接、列表、表格和图像控件。字体选择器默认使用 Carlito，DOCX 导出器能加载字体文件时会嵌入常规字重的字体。有序列表可使用十进制、字母或罗马数字编号。侧边栏用于控制页面布局。预览可以与文档并排打开，也可以在移动设备上全屏显示。
+
+### 分页和页面格式 [#pagination-and-page-format]
+
+使用文档设置侧边栏设置纸张大小、方向、页边距、页面间距和背景颜色。选择 A4 或 US Letter 等预设，或输入自定义宽度和高度。侧边栏接受 `cm`、`in`、`mm` 和 `px`。
+
+### 页眉和页脚 [#headers-and-footers]
+
+双击页眉或页脚，或在侧边栏中打开**页眉和页脚**。您可以单独编辑首页，让奇偶页交替使用不同内容，调整与页面边缘的距离，并插入当前页码和总页数字段。侧边栏可以切换已启用的不同版本。示例页脚使用 `{page}` 和 `{pages}` 字段。DOCX 导出器会将它们转换为 Word 页码域。
+
+### 脚注 [#footnotes]
+
+插入脚注会在正文中放置带编号的引用标记，并在页脚上方放置注释。编辑器也支持尾注。DOCX 导出器会将注释写入 Word 文件。
+
+### 页面分隔符 [#page-breaks]
+
+从工具栏插入分页符或按 `Mod-Enter`。编辑器会将后面的段落移至下一页。
+
+### 缩放 [#zoom]
+
+选择 40% 到 200% 的预设缩放比例，或选择**适应页面**，让文档缩放至可用宽度。
+
+### 导出和预览 [#export-and-preview]
+
+- **导入 DOCX** 通过 Conversion API 打开 Word 文件。
+- **下载 DOCX** 在浏览器中创建 Word 文件。该文件包含页面设置、编号、页眉、页脚和注释。
+- **下载 PDF** 和并排预览使用 Conversion API。打开预览查看 PDF，编辑后选择**更新预览**。
+
+### 实时协作 [#real-time-collaboration]
+
+正文、各版本的页眉和页脚以及注释共享一个 Collaboration 房间。在线光标会显示协作者在正文中的位置。编辑器会等提供程序同步完成后，再用示例内容初始化新房间。
+
+### 设置持久化 [#settings-persistence]
+
+侧边栏 UI 设置（页面格式、页眉/页脚设置以及预览切换）按房间持久化保存。默认情况下，它们存储在 `localStorage` 中的房间作用域键下。后端可通过 `settingsStorage` 属性和 `SettingsStorage` 适配器接口进行插拔：
+
+```ts
+interface SettingsStorage {
+  get<T = unknown>(key: string): T | null
+  set<T = unknown>(key: string, value: T): void
+  remove(key: string): void
+}
+```
+
+传入 `noopStorage` 可完全禁用持久化，或者实现该接口以将设置持久化到你自己的后端（例如，以文档为键的数据库）。
+
+## 组件拆解 [#component-breakdown]
+
+CLI 会将模板专用文件安装到 `components/tiptap-templates/page-docx/` 下，将共享控件安装到 UI 组件别名对应的目录下。
+
+### 模板组件 [#template-components]
+
+- `page-docx-client` 在浏览器中加载编辑器。`page-docx-editor` 配置编辑器实例、提供程序和布局。
+- `page-docx-main-toolbar` 和 `page-docx-file-menu` 提供编辑及文件操作。
+- `page-docx-header-footer-overlay` 会打开页眉或页脚编辑器。`page-docx-pdf-preview` 用于显示 PDF。
+- `sidebar/` 包含文档设置以及切换页眉和页脚版本的控件。
+
+### Hooks
+
+- `hooks/use-page-editor-state` 从 Pages 存储中读取当前页和编辑器。
+- `hooks/use-zoom` 和 `hooks/use-auto-export` 管理缩放比例和预览更新。
+- `hooks/use-page-docx-file-actions` 和 `hooks/use-page-docx-export` 处理文档导入和下载。
+
+### Lib
+
+- `lib/page-docx-utils` 和 `lib/page-docx-pages` 用于转换单位并同步页面设置。
+- `lib/page-docx-export` 和 `lib/page-docx-fonts` 配置导出样式和字体。
+- `lib/settings-storage` 和 `lib/settings-storage-context` 提供持久化适配器和 React 上下文。
+
+### 扩展和变通方案 [#extensions-and-workarounds]
+
+模板在 `extensions/extension-page-token-highlight` 中提供了带 DOCX 适配器的页码字段。`workaround/` 下的文件负责处理分页符周围的光标定位、页眉和页脚焦点，以及滚动到注释的操作。
+
+### Tiptap Pro 扩展 [#tiptap-pro-extensions]
+
+- `@tiptap-pro/extension-pages`
+- `@tiptap-pro/extension-convert-kit`
+- `@tiptap-pro/extension-import-docx`
+- `@tiptap-pro/extension-comments`
+- `@tiptap-pro/extension-export-docx`
+- `@tiptap-pro/extension-export-pdf`
+- `@tiptap-pro/extension-pagebreak`
+- `@tiptap-pro/provider`
+
+### 复用的 UI 组件 [#reused-ui-components]
+
+工具栏和侧边栏复用了开源 UI 组件，包括 `mark-button`、`list-button`、`heading-button` / `heading-dropdown-menu`、`text-button`、`font-size-dropdown-menu`、`line-spacing-dropdown-menu`、`text-align-dropdown-menu`、`color-text-popover` 和 `link-popover`，以及 `button`、`card`、`combobox`、`dropdown-menu`、`popover`、`sidebar` 和 `toolbar` 原语。
+
+## 许可证 [#license]
+
+DOCX Editor 模板使用 Tiptap Pro 扩展，并且需要有效的 **团队方案**（或更高级别）订阅。使用须遵守 [Tiptap Pro 许可证](https://tiptap.dev/pro-license) 和 [服务条款](https://tiptap.dev/terms-of-service)。其所依赖的开源 UI 组件仍采用 MIT 许可证。

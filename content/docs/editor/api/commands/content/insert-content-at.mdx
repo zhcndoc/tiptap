@@ -1,0 +1,84 @@
+---
+title: insertContentAt 命令
+meta:
+  title: insertContentAt 命令 | Tiptap 编辑器文档
+  description: 使用 insertContentAt 命令在特定位置或范围添加内容，可以是纯文本、HTML 或 JSON。更多内容请见文档！
+  category: 编辑器
+---
+
+`insertContentAt` 将在给定位置或范围插入一个 HTML 字符串或节点。如果给定了范围，新内容将替换该范围内的内容。
+
+## 参数 [#parameters]
+
+`position: number | Range`
+
+内容将被插入的位置或范围。
+
+`value: Content`
+
+要插入的内容。可以是纯文本、HTML 字符串或 JSON 节点。
+
+`options?: InsertContentAtOptions`
+
+- `updateSelection`：控制是否将选区移到新插入的内容。
+- `applyInputRules`：是否在插入后应用输入规则。默认为 `false`。
+- `applyPasteRules`：是否在插入后应用粘贴规则。默认为 `false`。
+- `errorOnInvalidContent`：是否检查无效内容。默认沿用编辑器的 `enableContentCheck` 设置。如果检查失败，命令会触发 `contentError` 事件并返回 `false`。
+- `parseOptions`：传入的内容由 ProseMirror 解析。要干预解析过程，可以传入 `parseOptions`，由 [ProseMirror](https://prosemirror.net/docs/ref/#model.ParseOptions) 处理。
+
+## 使用 insertContentAt 命令 [#use-the-insertcontentat-command]
+
+```js
+// 纯文本
+editor.commands.insertContentAt(12, '示例文本')
+
+// 纯文本，替换范围
+editor.commands.insertContentAt({ from: 12, to: 16 }, '示例文本')
+
+// HTML
+editor.commands.insertContentAt(12, '<h1>示例文本</h1>')
+
+// HTML preserving whitespace
+editor.commands.insertContentAt(12, '<p>Hello world</p>', {
+  updateSelection: true,
+  parseOptions: {
+    preserveWhitespace: 'full',
+  },
+})
+
+// JSON/节点
+editor.commands.insertContentAt(12, {
+  type: 'heading',
+  attrs: {
+    level: 1,
+  },
+  content: [
+    {
+      type: 'text',
+      text: '示例文本',
+    },
+  ],
+})
+
+// 同时插入多个节点
+editor.commands.insertContentAt(12, [
+  {
+    type: 'paragraph',
+    content: [
+      {
+        type: 'text',
+        text: '第一段',
+      },
+    ],
+  },
+  {
+    type: 'paragraph',
+    content: [
+      {
+        type: 'text',
+        text: '第二段',
+      },
+    ],
+  },
+])
+```

@@ -1,0 +1,149 @@
+---
+title: '在图表中编辑'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '编辑流程图 | Tiptap 图表文档'
+  description: '直接在 Mermaid 示意图中修改文本和移动形状。'
+  category: 图表
+---
+
+用户可以直接在绘制出的 Mermaid 示意图上进行更改：双击文本即可编辑，拖动流程图中的形状即可移动它。两种操作都通过命令执行，因此每次更改都能撤销，也会同步给协作者。
+
+<HeaderDemo viewer view="preview" isLarge path="/Extensions/DiagramsEditInPicture" isPro />
+
+## 图中的文本 [#text-in-the-diagram]
+
+双击 Mermaid 示意图中的文本会在其上方打开一个包含该文本的输入框。源码中只有这段文本会发生变化。
+
+- **按 Enter 或离开输入框**会通过 `updateFlowDiagram` 将文本写入源码。文本为空或未更改时不会写入。
+- **按 Escape** 会关闭输入框，不写入任何内容。
+
+从表格绘制的示意图不会打开输入框，因为其中的文本属于表格。自定义示意图渲染器需要支持 [`editing`](/docs/diagrams/renderers/custom-diagrams#editing-in-the-diagram)。
+
+### 双击编辑 [#what-a-double-click-edits]
+
+哪些内容可以打开输入框，以及如何写入新文本，取决于示意图类型：
+
+| 类型      | 双击可编辑的对象               | 写入形式                                                                                 |
+| --------- | --------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 流程图 | 形状                                 | `id["text"]` 或 `id@{ … }` 中的 `label:`。没有文本的形状会在首次出现的位置添加文本 |
+| 流程图 | 边上的文本                     | `-->\|"text"\|`，如果边采用另一种形式，则写为 `-- "text" -->`                           |
+| 时序图  | 顶部或底部的参与者 | `participant id as text`，必要时在首次出现之前声明                      |
+| 时序图  | 消息                               | 冒号后的文本                                                                   |
+| 状态图     | 状态                                 | `state "text" as id` 或第一行 `id : text`                                        |
+| 类图     | 类名                            | `class id["text"]`。ID 保持不变，因此关系和成员仍沿用它                         |
+| 其他类型 | 在源码中仅出现一次的文本  | 在原位置替换该文本                                                                    |
+
+对于时间线、看板、思维导图、用户旅程图或甘特图等其他类型，扩展会在源码中查找点击的文本。
+
+文本必须作为完整的一项恰好出现一次，不能是更长文本的一部分。否则双击不会打开输入框。
+
+- **出现两次的文本**不会打开输入框，例如 `branch dev` 和 `checkout dev` 中的 gitGraph 分支名。
+- **由 Mermaid 添加的文本**（例如计数）不在源码中，也不会打开输入框。
+- 对于这些类型，**含有 `:`、`;`、`,`、`|`、`%`、`#`、`"`、`<`、`>`、括号或换行符的新文本**不会写入，因为这样会改变文本以外的内容。输入框将关闭，源码保持原样。
+- **没有文本的边**没有可供双击的内容。您可以在源码中或通过 [`renameMermaidLabel`](/docs/diagrams/flow-diagrams/editing#without-an-editor) 为它添加文本。
+- **写在同一条语句中的多条边**（如 `A & B --> C`）会共用文本。
+- 文本中的**直双引号**会转换为弯双引号（“ ”）。
+
+## 移动形状 [#moving-shapes]
+
+用户可以拖动 Mermaid 流程图中的形状来移动它，每次移动 10 个示意图单位，即所绘 SVG 的单位。松开鼠标时，扩展通过 [`setDiagramNodePosition`](/docs/diagrams/flow-diagrams/editing#setdiagramnodeposition) 一次性写入偏移量，因此一次撤销即可还原形状的位置。
+
+[`resetDiagramPositions`](/docs/diagrams/flow-diagrams/editing#resetdiagrampositions) 将所有形状恢复原位。在放大后的示意图上拖动空白区域可平移视图，参阅[尺寸与视图](/docs/diagrams/guides/size-and-view)。
+
+### 如何绘制移动的形状 [#how-moved-shapes-are-drawn]
+
+Mermaid 根据源码进行布局，随后扩展根据偏移量绘制移动过的形状，在编辑器和所有导出格式中均是如此。
+
+- **移动过的形状的连线**从一个边界直连到另一个边界，标签位于中间。
+- **未移动形状之间的连线**保留原有路径。
+- **子图的边框**保持在布局指定的位置，即使某个形状移出边框也是如此。
+- 形状移出边界时，**示意图会扩大**。
+
+### 偏移量的保存位置 [#where-the-offsets-are-kept]
+
+偏移量以 `{ [nodeId]: { dx, dy } }` 的形式存储在 `options.positions` 中，键为源码指定的形状 ID，例如 `ship[Shipped]` 中的 `ship`。因此修改源码后偏移量会保留，重命名 ID 会丢失相应偏移量，已不存在的 ID 不会再移动任何形状。
+
+在[根据表格绘制](/docs/diagrams/flow-diagrams/from-table)的示意图中，ID 为小写的步骤名，空格和标点替换为 `_`，例如 `order_in`。
+
+只有流程图支持移动形状，其他 Mermaid 类型、draw.io 和 BPMN 均不支持。自定义示意图渲染器需要 [`nodeAt` 和 `movePositions`](/docs/diagrams/renderers/custom-diagrams#editing-in-the-diagram)。
+
+## 图中的线条 [#lines-in-a-diagram]
+
+使用 `linkStyle` 在源码中设置 Mermaid 流程图的连线样式。编号按连线定义顺序从 0 开始计数，因此 `a --> b --> c` 包含两条连线：
+
+```txt
+flowchart LR
+  a --> b --> c
+  linkStyle 0 stroke-dasharray: 5 5, stroke-width: 2px
+```
+
+## 命令 [#commands]
+
+以下命令移动 Mermaid 流程图中的形状。没有示意图时，每条命令都返回 `false`，不做任何更改。
+
+### setDiagramNodePosition
+
+将所选 Mermaid 流程图或 `pos` 处的流程图中的一个形状从布局指定的位置移开。
+
+```ts
+editor.commands.setDiagramNodePosition({ nodeId: 'ship', dx: 40, dy: 60 })
+```
+
+| 选项   | 类型     | 默认值              | 描述                                                             |
+| -------- | -------- | -------------------- | ----------------------------------------------------------------------- |
+| `nodeId` | `string` | 必填             | 形状的 ID，例如 `ship[Shipped]` 中的 `ship`，最多 200 个字符 |
+| `dx`     | `number` | 必填             | 水平偏移量，以示意图单位表示，四舍五入到整数          |
+| `dy`     | `number` | 必填             | 垂直偏移量。`0, 0` 将形状恢复原位                         |
+| `pos`    | `number` | 选中的示意图 | 示意图的位置                                                  |
+
+如果示意图不是 Mermaid 流程图、ID 含空格或 `-` 和 `_` 以外的标点，或者偏移量不是数字或超过 10,000，则返回 `false`。
+
+### resetDiagramPositions
+
+将所有移动过的形状恢复到布局指定的位置。
+
+```ts
+editor.commands.resetDiagramPositions()
+```
+
+| 选项 | 类型     | 默认值              | 描述            |
+| ------ | -------- | -------------------- | ---------------------- |
+| `pos`  | `number` | 选中的示意图 | 示意图的位置 |
+
+示意图中没有移动过的形状时返回 `false`。
+
+## 不带编辑器 [#without-an-editor]
+
+`@tiptap-pro/extension-diagrams/core` 中的这些函数无需编辑器就能处理源码，例如在服务器上使用。此调用为一条边添加文本，使用 `target` 表中的边 ID `L_<from>_<to>_<n>`：
+
+```ts
+import { renameMermaidLabel } from '@tiptap-pro/extension-diagrams/core'
+
+const source = renameMermaidLabel(
+  'flowchart LR\n  A[Order] --> B{Paid?}',
+  { kind: 'edge', id: 'L_A_B_0' },
+  'placed',
+)
+// 'flowchart LR\n  A[Order] -->|"placed"| B{Paid?}'
+```
+
+| 函数                                    | 返回值                                                                                                                                     |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `renameMermaidLabel(source, target, label)` | 替换了该文本的源码，如果源码与目标类型不同、源码中没有该目标或标签为空，则为 `null`   |
+| `renameMermaidNode(source, nodeId, label)`  | 同上，目标类型为 `'node'`。如果 ID 含有字母、数字和 `_` 以外的字符，例如 `my-step`，则返回 `null`             |
+| `renameMermaidText(source, text, label)`    | 同上，目标类型为 `'text'`                                                                                                     |
+| `isRenamableMermaidText(source, text)`      | 文本是否作为完整项在源码中恰好出现一次                                                                             |
+| `flowDiagramPositions(diagram)`             | `{ [nodeId]: { dx, dy } }` 形式的偏移量，不包含无效条目。`diagram` 是一个带有 `options` 的对象，例如 `listDiagrams()` 返回的某个条目 |
+
+`renameMermaidLabel` 的 `target` 是一个 `MermaidLabelTarget`，即 `{ kind, id }`：
+
+| `kind`                                | `id`                                                                                                 |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `'node'`                              | 流程图形状的 ID                                                                               |
+| `'edge'`                              | 流程图边的 ID，格式为 `L_<from>_<to>_<n>`，其中 `n` 从 0 开始对相同两个节点之间的边计数 |
+| `'participant'`, `'state'`, `'class'` | 对应的 ID                                                                                               |
+| `'message'`                           | 在消息中的位置，从 `'0'` 开始                                                             |
+| `'text'`                              | 对于其他类型，使用作为完整项恰好出现一次的文本本身                                |

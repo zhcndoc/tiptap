@@ -1,0 +1,253 @@
+---
+title: AI Agent 扩展配置选项
+meta:
+  title: 配置 AI Agent | Tiptap 内容 AI
+  description: 了解如何配置 Tiptap 的 AI Agent 扩展。
+  category: 内容 AI
+---
+
+<Callout title="Tiptap Cloud 服务已停用" type="warning">
+  AI Agent 扩展的 Tiptap Cloud 服务已停用。下方云端说明仅供参考。您必须[使用自己的后端](/docs/ai/deprecated/agent/custom-llms/get-started)。
+</Callout>
+
+Tiptap 的 AI Agent 扩展接受多种配置选项。这些设置在创建新实例时传递给 `AiAgentProvider`。
+
+## 认证 [#authentication]
+
+要使用 AI Agent 扩展，您需要提供 Tiptap Cloud 的认证凭证。
+
+```ts
+const provider = new AiAgentProvider({
+  // 您生成的 JWT
+  token: 'YOUR_TOKEN',
+})
+```
+
+## 模型选择 [#model-selection]
+
+设置 `modelName` 选项可配置在 Tiptap Cloud 中使用的 OpenAI 模型。维护版本默认使用 `gpt-6-luna`。请注意，模型需要支持[函数调用](https://platform.openai.com/docs/guides/function-calling)。
+
+```ts
+const provider = new AiAgentProvider({
+  modelName: 'gpt-6-luna',
+  // ... Other options
+})
+```
+
+## 系统提示 (System prompt) [#system-prompt]
+
+你可以在将 AI 代理与 Tiptap Cloud 一起使用时，为其 [定义自定义系统提示](/docs/ai/deprecated/agent/configure/system-prompt)。
+
+```ts
+const provider = new AiAgentProvider({
+  systemPrompt: '你是一个编辑富文本文档的 AI Agent...',
+  // ... 其他选项
+})
+```
+
+## 初始聊天消息 [#initial-chat-messages]
+
+您可以提供初始聊天消息，以在 AI Agent 首次加载时填充对话。
+
+```ts
+const provider = new AiAgentProvider({
+  initialChatMessages: [
+    {
+      type: 'ai',
+      text: '您好！我是您的 AI 助手。今天我能帮您做些什么？',
+    },
+  ],
+  // ... 其他选项
+})
+```
+
+## 自动检查点保存 [#automatic-checkpoint-saving]
+
+`autoSaveCheckpoints` 选项允许在用户发送消息时自动保存检查点。
+
+```ts
+const provider = new AiAgentProvider({
+  autoSaveCheckpoints: true,
+  // ... 其他选项
+})
+```
+
+当启用 `autoSaveCheckpoints` 选项时，会在发送用户消息之前以及调用工具之前保存检查点。如果你想自定义检查点的保存方式和时机，可以禁用此选项并手动使用 `setCheckpoint()` 方法。有关检查点的更多信息，请参阅 [检查点指南](/docs/ai/deprecated/agent/features/checkpoints)。
+
+## 文档分块 [#document-chunking]
+
+`chunkSize` 选项控制读取时文档块的最大大小（以字符计）。`chunkHtml` 选项允许您自定义文档如何被分块。
+
+```ts
+const provider = new AiAgentProvider({
+  chunkSize: 2000,
+  chunkHtml: ({ html, chunkSize }) => {
+    // 自定义逻辑将 HTML 分割成块
+    // 必须返回 HTML 字符串数组
+    return customSplitFunction(html, chunkSize)
+  },
+  // ... 其他选项
+})
+```
+
+## 审阅 AI 生成的更改 [#review-ai-generated-changes]
+
+`reviewOptions` 选项可让您定义用于审查、接受和拒绝 AI 生成更改的工作流。更多信息请参阅 [审查 AI 生成的更改](/docs/ai/deprecated/agent/review) 指南。
+
+```ts
+const provider = new AiAgentProvider({
+  reviewOptions: {
+    // Set extension to "aiChanges" to use the AI Changes extension for review
+    extension: 'aiChanges',
+    // Set autoAccept to "never" to always require review
+    autoAccept: 'never',
+  },
+  // ... Other options
+})
+```
+
+## 事件处理程序 [#event-handlers]
+
+`AiAgentProvider` 支持多种事件处理程序，以帮助您响应不同的状态和操作：
+
+### 状态变化处理器 [#state-change-handler]
+
+`onStateChange` 处理器在 AI Agent 状态发生变化时调用。
+
+```ts
+const provider = new AiAgentProvider({
+  onStateChange: (newState, previousState, context) => {
+    console.log('状态变化:', newState)
+    updateUI(newState)
+  },
+  // ... 其他选项
+})
+```
+
+### 加载错误处理器 [#loading-error-handler]
+
+`onLoadingError` 处理器在加载 AI Agent 出错时调用。
+
+```ts
+const provider = new AiAgentProvider({
+  onLoadingError: (error, context) => {
+    console.error('加载错误:', error)
+    showErrorNotification(error.message)
+  },
+  // ... 其他选项
+})
+```
+
+### 工具调用处理器 [#tool-call-handlers]
+
+`onBeforeToolCall` 和 `onAfterToolCall` 处理器分别在执行工具调用之前和之后调用。
+
+```ts
+const provider = new AiAgentProvider({
+  onBeforeToolCall: (toolCall, context) => {
+    console.log('工具调用前:', toolCall)
+    showLoadingIndicator()
+  },
+  onAfterToolCall: (toolCall, context) => {
+    console.log('工具调用后:', toolCall)
+    hideLoadingIndicator()
+  },
+  // ... 其他选项
+})
+```
+
+### 停止运行处理程序 [#stop-running-handler]
+
+当 AI Agent 扩展停止运行且其 [生命周期](/docs/ai/deprecated/agent/features/lifecycle) 结束时，会调用 `onStopRunning` 处理器。
+
+```ts
+const provider = new AiAgentProvider({
+  onStopRunning: (context) => {
+    console.log('AI Agent 运行已结束')
+    playCompletionSound()
+  },
+  // ... 其他选项
+})
+```
+
+## 自定义 API 端点 [#custom-api-endpoint]
+
+您可以通过设置 `baseUrl` 选项指定 AI Agent 的自定义 API 端点。如果您正在运行自己的 Tiptap 内容 AI 服务实例，这将非常有用。
+
+```ts
+const provider = new AiAgentProvider({
+  baseUrl: 'https://your-custom-api-endpoint.com',
+  // ... 其他选项
+})
+```
+
+## 自定义 AI Agent 集成选项 [#custom-ai-agent-integration-options]
+
+这些配置选项可让你将 AI Agent 扩展与自定义 AI 代理集成，而不是使用 Tiptap Cloud 托管的 AI 代理。要了解更多信息，请阅读 [自定义 AI 代理集成指南](/docs/ai/deprecated/agent/custom-llms/overview)。
+
+### 自定义解析器 [#custom-resolver]
+
+`resolver` 选项允许您将 AI Agent 与自己的后端服务集成。该函数负责将聊天消息发送至 LLM 并返回响应。
+
+```ts
+const provider = new AiAgentProvider({
+  resolver: async (options) => {
+    // 您的自定义逻辑，将聊天消息发送给 LLM
+    // 并返回响应
+    const response = await yourCustomBackend.sendChatMessages(options)
+    return response
+  },
+  // ... 其他选项
+})
+```
+
+默认情况下，AI 代理使用 `defaultAiAgentResolver`，该解析器将聊天消息发送到 Tiptap Cloud。
+
+### 自定义工具 [#custom-tools]
+
+`toolHandlers` 选项允许您定义 AI 代理可以调用的自定义客户端工具。此选项仅在将 AI Agent 扩展与您自己的后端一起使用时才有效。要了解如何设置自定义工具，请阅读 [自定义 AI 代理集成指南](/docs/ai/deprecated/agent/custom-llms/overview)。
+
+```ts
+import { toolHandlersStarterKit } from '@tiptap-pro/extension-ai-agent'
+
+const provider = new AiAgentProvider({
+  toolHandlers: [
+    toolHandlersStarterKit(),
+    // ... 自定义工具处理器
+  ],
+  // ... 其他选项
+})
+```
+
+## 自定义节点 (Custom nodes) [#custom-nodes]
+
+配置 AI Agent 扩展，使其可以[生成和理解自定义节点](/docs/ai/deprecated/agent/configure/custom-nodes)。
+
+```ts
+const provider = new AiAgentProvider({
+  schemaAwarenessCustomElements: [
+    /* 自定义节点配置 */
+  ],
+})
+```
+
+## 关键配置选项 [#key-configuration-options]
+
+| Option                          | Type                       | Default                    | Description                                                                       |
+| ------------------------------- | -------------------------- | -------------------------- | --------------------------------------------------------------------------------- |
+| `token`                         | `string`                   | `""`                       | 用于身份验证的 JWT                                                            |
+| `baseUrl`                       | `string`                   | `""`                       | AI 服务 API 的基础 URL                                                    |
+| `modelName`                     | `AiAgentModelName`         | `"gpt-6-luna"`           | 要使用的 OpenAI 模型                          |
+| `autoSaveCheckpoints`           | `boolean`                  | `false`                    | 当用户发送消息时自动保存检查点                          |
+| `chunkSize`                     | `number`                   | `1000`                     | 读取文档块的大小（以字符为单位）                              |
+| `chunkHtml`                     | `Function`                 | `defaultChunkHtmlFunction` | 自定义文档如何被拆分为块                                  |
+| `initialChatMessages`           | `ChatMessage[]`            | `[]`                       | 用于填充对话的初始聊天消息                                |
+| `resolver`                      | `Function`                 | `defaultAiAgentResolver`   | 使用自定义后端解析请求的函数                                  |
+| `toolHandlers`                  | `AiAgentToolCallHandler[]` | `toolHandlersStarterKit()` | 自定义工具的处理器                                                         |
+| `onStateChange`                 | `Function`                 | `undefined`                | 当 AI Agent 扩展的状态发生变化时调用                           |
+| `onLoadingError`                | `Function`                 | `undefined`                | 当加载 AI Agent 扩展时发生错误时调用                       |
+| `onBeforeToolCall`              | `Function`                 | `undefined`                | 工具调用执行前调用                                             |
+| `onAfterToolCall`               | `Function`                 | `undefined`                | 工具调用执行后调用                                              |
+| `onStopRunning`                 | `Function`                 | `undefined`                | 当 AI Agent 扩展停止运行时调用                                  |
+| `systemPrompt`                  | `string`                   | `undefined`                | 与 Tiptap Cloud 一起使用时，为 AI Agent 扩展提供的自定义系统提示词   |
+| `schemaAwarenessCustomElements` | `SchemaAwarenessItem[]`    | `[]`                       | 提供给 AI 模型的关于文档中可包含的自定义节点的信息 |

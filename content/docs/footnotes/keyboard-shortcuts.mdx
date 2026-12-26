@@ -1,0 +1,75 @@
+---
+title: 键盘快捷键
+description: 使用 Word 的快捷键，或输入 [^] 等简短代码来插入脚注和尾注。
+keywords:
+  - hotkeys
+  - input rules
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 键盘快捷键 | Tiptap Footnotes 文档
+  description: 使用 Word 的快捷键，或输入 [^] 等简短代码来插入脚注和尾注。
+  category: 脚注
+---
+
+<Intro>
+用户无需离开键盘，使用熟悉的 Word 快捷键或在正文中输入简短代码就可以插入注释。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/FootnotesKeyboard" caption={<>在此演示中，按下插入脚注的快捷键。然后点击回到正文并输入 <code>[^]</code>。</>} />
+
+## 按键 [#keys]
+
+这些按键无需设置即可使用。它们会插入空注释并将光标移入其中：
+
+| 注释     | Mac          | Windows 和 Linux |
+| -------- | ------------ | ----------------- |
+| 脚注 | Cmd+Option+F | Ctrl+Alt+F        |
+| 尾注  | Cmd+Option+E | Ctrl+Alt+D        |
+
+要禁用它们，请设置 `keyboardShortcuts`：
+
+```ts
+Footnotes.configure({ keyboardShortcuts: false })
+```
+
+要使用其他按键，请在[自定义键盘快捷键](/docs/editor/core-concepts/keyboard-shortcuts)中调用 `insertFootnote()`。
+
+## 输入代码 [#typed-codes]
+
+默认关闭通过输入代码插入注释的功能。要启用它，请设置 `typedNotes`：
+
+```ts
+Footnotes.configure({ defaultPlacement: 'footnote', typedNotes: true })
+```
+
+用户输入代码的最后一个字符时，编辑器会将代码替换为注释：
+
+| 用户输入               | 结果                                    |
+| ---------------------------- | ----------------------------------------- |
+| `[^]`                        | 空脚注                         |
+| `[^^]`                       | 空尾注                          |
+| `^[City archive, file 214.]` | 以方括号中的文本为内容的注释 |
+
+`defaultPlacement` 选项指定 `^[text]` 插入脚注还是尾注。文本中不能包含 `]`。
+
+如果用户粘贴包含代码的文本，编辑器会将代码保留为文本。要加载包含注释的文本，请按 [Markdown](/docs/footnotes/guides/markdown) 读取。
+
+## 其他代码 [#other-codes]
+
+要自行选择代码，请传入对象。本例在输入 `:fn:` 时插入脚注，并关闭另外两个代码：
+
+```ts
+Footnotes.configure({
+  typedNotes: { footnote: ':fn:', endnote: false, inline: false },
+})
+```
+
+`inline` 设置 `^[text]` 代码，您只能将其启用或禁用。省略某个代码时，编辑器使用默认值。
+
+## 先询问注释内容 [#ask-for-the-text-first]
+
+若要打开对话框输入注释文本，而不直接插入空注释，请参阅[在对话框中编写注释](/docs/footnotes/guides/note-dialog)。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-footnotes/docs/keyboard-shortcuts.md. Change it there: the next sync overwrites edits made here. */}

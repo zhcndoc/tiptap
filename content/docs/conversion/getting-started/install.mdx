@@ -1,0 +1,122 @@
+---
+title: 安装
+tags:
+  - type: start
+  - type: beta
+meta:
+  title: 安装 | Tiptap Conversion
+  description: 设置凭据并安装转换扩展，用于导入和导出文档。
+  category: 转换
+---
+
+
+<EnterpriseCard variant="docx" renderMode="sidebar" disableWaitlist />
+
+为你的项目设置凭据并安装转换扩展。
+
+## 前置条件 [#prerequisites]
+
+1. 开始 [免费试用或选择订阅](https://cloud.tiptap.dev/v2/billing)。
+2. 设置对 [Tiptap 私有 npm 仓库](/docs/guides/pro-extensions) 的访问权限。
+
+## 身份验证 [#authentication]
+
+大多数转换扩展和 REST API 端点都需要签名 JWT。DOCX 导出扩展是例外，无需凭据即可使用。
+
+将 `aud` 声明设置为 `"Convert"`，并授予集成所使用的格式和方向操作。要创建密钥对并签署令牌，请参阅 [身份验证](/docs/authentication)。
+
+### 操作 [#actions]
+
+每个转换方向都有自己的操作，因此，令牌的作用域始终严格限定为某项功能所需的操作；即使新增了转换方向，也不会被静默扩大：
+
+| 操作 | 授予权限 |
+| --- | --- |
+| `Convert:Import:Docx` | 导入 DOCX |
+| `Convert:Export:Docx` | 导出 DOCX |
+| `Convert:Import:Markdown` | 导入 Markdown |
+| `Convert:Export:Markdown` | 导出 Markdown |
+| `Convert:Export:Doc` | 导出旧版 DOC |
+| `Convert:Export:Odt` | 导出 ODT |
+| `Convert:Export:Epub` | 导出 EPUB |
+| `Convert:Export:Pdf` | 导出 PDF |
+| `Convert:Fonts` | 管理字体缓存（`/fonts/*`），仅限本地部署 |
+
+不带明确格式的旧路由（`POST /v2/import`、`POST /v2/export`）分别检查 `Convert:Import:Docx` 和 `Convert:Export:Docx`。
+
+### 示例令牌 [#example-token]
+
+```json
+{
+  "iss": "env_abc123",
+  "aud": "Convert",
+  "exp": 1777033105,
+  "permissions": [
+    { "action": "Convert:Import:Docx", "resource": "*" },
+    { "action": "Convert:Export:Docx", "resource": "*" },
+    { "action": "Convert:Export:Pdf", "resource": "*" }
+  ]
+}
+```
+
+使用此令牌请求 `POST /v2/export/pdf` 会成功。`POST /v2/export/odt` 会返回 `permission_denied` 错误，指出缺少的操作权限。
+
+对于 REST 调用，请将令牌放在 `Authorization: Bearer <jwt>` 标头中；对于编辑器扩展，请通过 `token` 选项传递令牌。请求只需要令牌即可。
+
+<Callout title="导入批注" type="idea">
+  导入包含批注的文档时，会将这些批注写入 Document Server。请将 `Documents:Write` 与你的 `Convert:Import:*` 操作一并包含，这样导入才能保存这些批注。参见 [跨服务操作](/docs/authentication#cross-service-actions)。
+</Callout>
+
+### 错误响应 [#error-responses]
+
+当令牌缺少所需权限时，服务会返回 `403 Forbidden`，内容如下：
+
+```json
+{
+  "message": "Token is missing permission Convert:Export:Pdf.",
+  "code": "permission_denied"
+}
+```
+
+如果环境的订阅根本不包含 Convert，则响应为 `403`，且 `code: feature_not_available`。上游云错误会被清晰映射：`429 rate_limited`、`503 service_unavailable`，以及 `401 token_expired` / `signature_invalid`，这样你的客户端就能区分无效令牌和临时性的云端问题。
+
+<Callout title="正在维护现有集成？" type="info">
+  之前的 App ID 和 secret 流程记录在 [旧版身份验证](/docs/authentication/legacy) 中，并且仍然可用。
+</Callout>
+
+## 安装包 [#install-packages]
+
+安装你需要支持的格式所对应的扩展。
+
+**导入：**
+
+```bash
+# DOCX 导入（编辑器扩展）
+npm install @tiptap-pro/extension-import-docx
+```
+
+**导出：**
+
+```bash
+# DOCX 导出（编辑器扩展，无需身份验证）
+npm install @tiptap-pro/extension-export-docx
+
+# PDF 导出
+npm install @tiptap-pro/extension-export-pdf
+
+# ODT 导出
+npm install @tiptap-pro/extension-export-odt
+
+# EPUB 导出
+npm install @tiptap-pro/extension-export-epub
+
+# Markdown 导出
+npm install @tiptap-pro/extension-export-markdown
+```
+
+<Callout title="DOCX 导出无需身份验证" type="info">
+  `@tiptap-pro/extension-export-docx` 软件包完全在客户端处理转换。无需令牌或服务器调用。
+</Callout>
+
+## 下一步 [#next-steps]
+
+在侧边栏中选择您的格式，以查看每个扩展和 REST API 的完整设置与配置指南。

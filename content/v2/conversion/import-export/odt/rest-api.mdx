@@ -1,0 +1,78 @@
+---
+title: 通过 REST API 转换 ODT 文件
+tags:
+  - type: start
+  - type: beta
+meta:
+    title: ODT REST API| Tiptap Conversion
+    description: 了解如何在 Tiptap 编辑器中处理 ODT 文件（OpenDocument 文本），包括在编辑器中导入和导出，以及使用 REST API。
+    category: 转换
+---
+
+
+## 要求 [#requirements]
+
+<Accordions>
+    <Accordion title="1. 启用试用或订阅">
+        在您的账户中开始[免费试用](https://cloud.tiptap.dev/v2?trial=true)或[订阅 Start 套餐](https://cloud.tiptap.dev/v2/billing)。
+    </Accordion>
+    <Accordion title="2. 配置 Convert 应用">
+        如果要集成 REST API，请从[控制面板](https://cloud.tiptap.dev/v2/cloud/convert)获取应用 ID 和 Convert 密钥。
+    </Accordion>
+    <Accordion title="3. 从私有注册表安装">
+        要安装前端扩展，请按照[设置指南](/docs/v2/guides/pro-extensions)在 Tiptap 的私有 npm 注册表中完成身份验证。
+    </Accordion>
+</Accordions>
+
+ODT 文档转换 API 支持从和转换到 Tiptap 的 JSON 格式。
+
+<Callout title="查看 Postman 集合" type="idea">
+    您也可以前往我们的 [Postman 集合](https://www.postman.com/docking-module-explorer-14290287/workspace/tiptap-collaboration-public/collection/33042171-cc186a66-df41-4df8-9c6e-e91b20deffe5?action=share&creator=32651125)试用文档转换 API。
+</Callout>
+
+## 导入 API 端点 [#import-api-endpoint]
+`POST /import`
+
+`/import` 端点使得将 `ODT` 文件转换为 Tiptap 的 JSON 格式成为可能。用户可以向此端点 POST 文档。
+
+### 示例（cURL） [#example-curl]
+ ```bash
+ curl -X POST "https://api.tiptap.dev/v1/convert/import" \
+   -H "Authorization: Bearer <your-jwt-token>" \
+   -H "X-App-Id: <your-app-id>" \
+   -F "file=@/path/to/document.odt"
+ ```
+在此示例中，请求上传了一个 ODT 文件。
+
+### 必需的请求头 [#required-headers]
+
+| 名称            | 描述                                                                                                                                     |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Authorization` | 用于验证请求的 JWT 令牌。示例：`Bearer your-jwt-token`                                                                     |
+| `X-App-Id`      | 来自协作设置页面的 Convert App-ID：[https://cloud.tiptap.dev/convert-settings](https://cloud.tiptap.dev/convert-settings) |
+
+### 请求体 [#body]
+
+| 名称                     | 类型     | 描述                                                                                                                  |
+| ------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `file`                   | `File`   | 要转换的文件                                                                                                          |
+| `imageUploadCallbackUrl` | `string` | 用于上传所提交文档中图像的回调端点，[了解更多信息](#image-uploading) |
+
+## 导出 API 端点 [#export-api-endpoint]
+`POST /export`
+
+`/export` 端点将 Tiptap 文档转换回 `docx` 格式。
+
+### 必需的请求头 [#required-headers-1]
+
+| 名称            | 描述                                                                                                                                     |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Authorization` | 用于验证请求的 JWT 令牌。示例：`Bearer your-jwt-token`                                                                     |
+| `X-App-Id`      | 来自协作设置页面的 Convert App-ID：[https://cloud.tiptap.dev/convert-settings](https://cloud.tiptap.dev/convert-settings) |
+
+### 请求体 [#body-1]
+
+| 名称      | 类型     | 描述                                |
+|-----------|----------|--------------------------------------------|
+| `content` | `Object` | Tiptap 文档                        |
+| `format`  | `string` | 要转换的格式，应为 `odt` |

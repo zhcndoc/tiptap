@@ -1,0 +1,121 @@
+---
+title: 使用页眉和页脚扩展您的 DOC 导出功能
+tags:
+  - type: start
+  - type: beta
+  - type: version
+    label: v0.6.2
+meta:
+    title: 使用页眉和页脚扩展您的 DOC 导出功能 | Tiptap 转换
+    description: 学习如何使用 Export DOC 扩展自定义您的 DOC 导出中的页眉和页脚。
+    category: 转换
+---
+
+
+<EnterpriseCard variant="doc" renderMode="sidebar" disableWaitlist />
+
+## 要求 [#requirements]
+
+<Accordions>
+    <Accordion title="1. 启用试用或订阅">
+        在你的账户中开始[免费试用](https://cloud.tiptap.dev/v2?trial=true)或[订阅入门计划](https://cloud.tiptap.dev/v2/billing)。
+    </Accordion>
+    <Accordion title="2. 从私有注册表安装">
+        要安装此前端扩展，请按照[设置指南](/docs/guides/pro-extensions)进行身份验证并访问 Tiptap 的私有 npm 注册表。
+    </Accordion>
+</Accordions>
+
+<Callout title="考虑改用 DOCX" type="info">
+    DOC 格式是 Microsoft Word 97-2003 的传统格式。对于现代用途，我们建议导出为 [DOCX](/docs/conversion/export/docx/headers-footers)。仅在需要兼容旧系统时才使用 DOC。
+</Callout>
+
+`@tiptap-pro/extension-export-doc` 扩展在导出文档时原生支持自定义页眉和页脚。你可以为首页、奇数页和偶数页配置不同的页眉和页脚。
+
+## 页眉配置 [#headers-configuration]
+
+`headers` 对象允许你自定义导出的 DOC 文档页眉：
+
+| Property            | Type      | Description                                                                                          |
+| ------------------- | --------- | ---------------------------------------------------------------------------------------------------- |
+| `evenAndOddHeaders` | `boolean` | 是否为奇数页和偶数页使用不同的页眉                                              |
+| `differentFirstPage` | `boolean` | 首页是否使用不同的页眉。当为 `true` 时，首页使用 `first` 的值而不是 `default`。 |
+| `default`           | `string`  | 默认页眉，应用于所有页面，或在启用 `evenAndOddHeaders` 时应用于奇数页。支持纯文本字符串或序列化的 Tiptap JSONContent，用于富文本格式。 |
+| `first`             | `string`  | 首页页眉，仅在 `differentFirstPage` 为 `true` 时生效。支持纯文本字符串或序列化的 Tiptap JSONContent。 |
+| `even`              | `string`  | 启用 `evenAndOddHeaders` 时用于偶数页的页眉。支持纯文本字符串或序列化的 Tiptap JSONContent。 |
+
+纯文本会生成简单、无样式的页眉。使用序列化的 Tiptap JSONContent（通过 `JSON.stringify()`）可以保留粗体、斜体和链接等富文本格式。
+
+## 页脚配置 [#footers-configuration]
+
+`footers` 对象允许你自定义导出的 DOC 文档页脚：
+
+| Property            | Type      | Description                                                                                          |
+| ------------------- | --------- | ---------------------------------------------------------------------------------------------------- |
+| `evenAndOddFooters` | `boolean` | 是否为奇数页和偶数页使用不同的页脚                                              |
+| `differentFirstPage` | `boolean` | 首页是否使用不同的页脚。当为 `true` 时，首页使用 `first` 的值而不是 `default`。 |
+| `default`           | `string`  | 默认页脚，应用于所有页面，或在启用 `evenAndOddFooters` 时应用于奇数页。支持纯文本字符串或序列化的 Tiptap JSONContent。 |
+| `first`             | `string`  | 首页页脚，仅在 `differentFirstPage` 为 `true` 时生效。支持纯文本字符串或序列化的 Tiptap JSONContent。 |
+| `even`              | `string`  | 启用 `evenAndOddFooters` 时用于偶数页的页脚。支持纯文本字符串或序列化的 Tiptap JSONContent。 |
+
+纯文本会生成简单、无样式的页脚。使用序列化的 Tiptap JSONContent（通过 `JSON.stringify()`）可以保留粗体、斜体和链接等富文本格式。
+
+## 完整示例 [#complete-example]
+
+```js
+import { ExportDoc } from '@tiptap-pro/extension-export-doc'
+
+const editor = new Editor({
+  extensions: [
+    // 其他扩展...
+    ExportDoc.configure({
+      token: 'YOUR_TOKEN',
+      headers: {
+        evenAndOddHeaders: true,
+        default: '我的文档 - 机密',
+        first: '欢迎使用我的文档',
+        even: '我的文档 - 偶数页',
+      },
+      footers: {
+        evenAndOddFooters: true,
+        default: '公司名称 - 保留所有权利',
+        first: '草稿版本 1.0',
+        even: '公司名称 - 偶数页页脚',
+      },
+    }),
+    // 其他扩展...
+  ],
+})
+
+// 导出带有页眉和页脚的文档
+editor
+  .chain()
+  .exportDoc({
+    onCompleteExport(result) {
+      const url = URL.createObjectURL(result)
+      const a = document.createElement('a')
+
+      a.href = url
+      a.download = 'document-with-headers.doc'
+      a.click()
+
+      URL.revokeObjectURL(url)
+    },
+  })
+  .run()
+```
+
+## 简单页眉和页脚 [#simple-headers-and-footers]
+
+如果你不需要为奇数页和偶数页设置不同的页眉，可以只提供一个 `default` 值：
+
+```js
+ExportDoc.configure({
+  token: 'YOUR_TOKEN',
+  headers: {
+    default: '我的文档标题',
+  },
+  footers: {
+    default: '页脚 - 公司名称',
+  },
+})
+```

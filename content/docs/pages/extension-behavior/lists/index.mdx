@@ -1,0 +1,140 @@
+---
+title: Pages 中的列表
+description: 将列表保留在同一页、让长列表项跨页拆分、标记拆分后的剩余部分，以及显示较长的任务列表。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: Pages 中的列表 | Tiptap Pages 文档
+  description: 将列表保留在同一页、让长列表项跨页拆分、标记拆分后的剩余部分，以及显示较长的任务列表。
+  category: 页面
+---
+
+<Intro>
+将项目符号列表或编号列表保留在同一页，或允许拆分较长的列表项以填满页面。默认情况下，Pages 在两个列表项之间拆分列表，编号在下一页继续。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationLists" caption={<>在此演示中，点击列表内部，开启“On one page”或“May be cut”。</>} />
+
+## 将列表保留在同一页 [#keep-a-list-on-one-page]
+
+要将列表移至下一页而不拆分，请将光标放入列表内并调用：
+
+```ts
+editor.chain().focus().setListKeepTogether(true).run()
+```
+
+如果列表高于一页，Pages 仍会将其拆分。在嵌套列表中，该命令修改最外层的列表。
+
+## 允许拆分较长的列表项 [#let-long-items-split]
+
+Pages 会将列表内的段落整个移至下一页，这可能在页底留下空白。要改为在两行之间拆分段落，请调用：
+
+```ts
+editor.chain().focus().setListBreakItems(true).run()
+```
+
+## 工具栏中的开关 [#switches-in-a-toolbar]
+
+要用复选框显示这两个设置，请在 `onChange` 中读取它们，光标移动时也会触发该回调。在原生 JavaScript 中，`keepList` 和 `splitItems` 是应用中的两个复选框。其他选项与[第一个编辑器](/docs/pages/install#first-editor)相同，其中 `content` 包含一个列表：
+
+```ts tab="Vanilla"
+const editor = createPaginationEditor({
+  element,
+  extensions,
+  content,
+  onChange: editor => {
+    const list = editor.storage.pagination.engine?.getListContext()
+    const isInList = editor.can().setListKeepTogether(true)
+
+    keepList.disabled = !isInList
+    keepList.checked = list?.keepTogether === true
+    splitItems.disabled = !isInList
+    splitItems.checked = list?.breakItemsAcrossPages === true
+  },
+})
+
+keepList.addEventListener('change', () => {
+  editor.chain().focus().setListKeepTogether(keepList.checked).run()
+})
+
+splitItems.addEventListener('change', () => {
+  editor.chain().focus().setListBreakItems(splitItems.checked).run()
+})
+```
+
+```tsx tab="React"
+import { PaginationContent, usePaginationEditor } from '@tiptap-pro/extension-pagination-react'
+import { useState } from 'react'
+
+export function Checklist() {
+  const [list, setList] = useState({ isActive: false, isKept: false, splitsItems: false })
+
+  const { editor } = usePaginationEditor({
+    extensions,
+    content,
+    onChange: editor => {
+      const context = editor.storage.pagination.engine?.getListContext()
+
+      setList({
+        isActive: editor.can().setListKeepTogether(true),
+        isKept: context?.keepTogether === true,
+        splitsItems: context?.breakItemsAcrossPages === true,
+      })
+    },
+  })
+
+  return (
+    <>
+      <label>
+        <input
+          type="checkbox"
+          disabled={!list.isActive}
+          checked={list.isKept}
+          onChange={event =>
+            editor?.chain().focus().setListKeepTogether(event.target.checked).run()
+          }
+        />
+        Keep list on one page
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          disabled={!list.isActive}
+          checked={list.splitsItems}
+          onChange={event => editor?.chain().focus().setListBreakItems(event.target.checked).run()}
+        />
+        Split long items
+      </label>
+      <PaginationContent editor={editor} />
+    </>
+  )
+}
+```
+
+在列表外以及页眉或页脚中，这两个复选框都处于禁用状态。
+
+## 标记拆分后列表项的剩余部分 [#mark-the-rest-of-a-split-item]
+
+列表项拆分后，下一页的剩余部分不带项目符号或编号。若要在其前面加上箭头，请添加以下 CSS：
+
+```css
+.tiptap li[data-tt-split-continuation] {
+  list-style: '↳ ';
+}
+```
+
+## 任务列表 [#task-lists]
+
+如果未设置规则，Pages 不会拆分带有复选框的任务列表。如果任务列表高于一页，用户将无法看到它的末尾。请在创建编辑器之前添加一次以下布局规则：
+
+```ts
+import { defineNodeLayout } from '@tiptap-pro/extension-pagination'
+
+defineNodeLayout('taskList', { splitDepth: 'betweenChildren' })
+defineNodeLayout('taskItem', { splitDepth: 'betweenChildren', viewContent: 'block+' })
+```
+
+这样，Pages 就会在两个任务之间拆分列表。本页中的命令不会修改任务列表。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/extension-behavior/lists/README.md. Change it there: the next sync overwrites edits made here. */}

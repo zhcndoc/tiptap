@@ -1,0 +1,38 @@
+---
+title: '来源集合'
+description: '创建和管理可观察的引用来源集合。'
+meta:
+  title: '来源集合 | Tiptap Smart Citations 文档'
+  description: '创建和管理可观察的引用来源集合。'
+  category: Smart Citations
+---
+
+`createSources<T>(inputs)` 接受一个由 `SourceInput<T>` 记录组成的数组，返回 `SourceCollection<T>`。如果数据结构不统一，请使用 `createSources<unknown>(inputs)`。
+
+| 字段 | 类型 | 描述 |
+| --- | --- | --- |
+| `id` | `string` | 必填。唯一的非空 ID。 |
+| `label` | `string` | 必填。非空显示标签。 |
+| `data` | `T` | 必填。[支持的 JSON 数据](/docs/citations/api-reference/source-data)，插入时会复制一份。 |
+| `revision` | `string` | 可选。由应用管理的非空修订版本。 |
+| `getRevision` | `(data: SourceData<T>) => unknown` | 可选。根据返回结果确定修订版本的选择器。 |
+
+设置 `revision` 或 `getRevision`，或同时省略两者以跟踪所有来源数据。请参阅[修订策略](/docs/citations/guides/sources#choose-a-revision-strategy)。
+
+| 方法 | 结果或作用 |
+| --- | --- |
+| `add(input)` | 添加一个来源。ID 重复时抛出异常。 |
+| `update(id, patch)` | 应用 `SourceUpdate<T>`。提供的字段会整体替换原值，未提供的字段保留原值。ID 未知时抛出异常。仅更改标签会保留修订版本。 |
+| `remove(id)` | 移除一个来源。引用该来源的条目会报告 `sourceMissing`。ID 未知时抛出异常。 |
+| `get(id)` | 返回冻结的 `SourceSnapshot<T>` 或 `undefined`。 |
+| `getAll()` | 按插入顺序返回一个冻结的快照数组。 |
+| `subscribe(listener)` | 返回取消订阅函数。监听器接收包含只读 `sourceIds` 数组的 `SourceChange`。 |
+| `batch(callback)` | 将变更合并为一次通知，在最外层同步批处理结束时发送。 |
+
+来源快照包含 `id`、`label`、`revision` 和 `data` 的深度冻结副本。更新会替换快照，因此先前的快照仍保有原值。要更改来源的修订策略，请先移除该来源再重新添加。
+
+来源通知同步发送。即使修订版本保持不变，更新标签和数据也会通知监听器。监听器内部的更改会将另一次通知加入队列。集合会先完成通知，再重新抛出首个监听器错误。
+
+请确保批处理回调同步执行。嵌套批处理仅在最外层批处理结束时通知一次。每个发生变化的 ID 只出现一次，按首次变化的顺序排列。如果批处理抛出异常，集合会保留并报告已成功的更改。
+
+如果批处理回调和来源监听器都抛出异常，调用方会收到首个监听器错误。

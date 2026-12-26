@@ -1,0 +1,99 @@
+---
+title: 安装 Footnotes
+description: 安装 Footnotes 并构建第一个带有插入脚注按钮的编辑器。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 安装 Footnotes | Tiptap Footnotes 文档
+  description: 安装 Footnotes 并构建第一个带有插入脚注按钮的编辑器。
+  category: 脚注
+---
+
+<Intro>
+构建一个带有插入脚注按钮的 Tiptap 编辑器。如果编辑器按页显示文档，请安装此处的软件包，然后按照 [Pages 中的脚注](/docs/pages/extension-behavior/footnotes)进行配置。
+</Intro>
+
+{/* steps */}
+1. **加入试点计划。** 请通过[试点计划表单](https://tiptap.dev/contact-sales?form=pilot-program)联系我们的团队。
+2. **配置私有注册表。** 按照[私有注册表指南](/docs/guides/pro-extensions)添加 Tiptap 令牌。切勿将令牌提交到仓库。
+3. **安装软件包。** 运行：
+
+   ```bash
+   npm install @tiptap-pro/extension-footnotes @tiptap-pro/extension-number-formats @tiptap/core @tiptap/pm @tiptap/starter-kit
+   ```
+
+   对于 React，还需运行：
+
+   ```bash
+   npm install @tiptap/react
+   ```
+
+## 第一个编辑器 [#first-editor]
+
+将 `Footnotes` 添加到扩展中并加载其样式，以绘制编号。使用原生 JavaScript 时，HTML 中需要 `<div id="editor"></div>` 和 `<button type="button" id="insert-footnote">Footnote</button>`。使用 React 时，请渲染 `BridgeEditor` 组件：
+
+```ts tab="Vanilla"
+import { Editor } from '@tiptap/core'
+import { Footnotes, mountFootnoteStyles } from '@tiptap-pro/extension-footnotes'
+import StarterKit from '@tiptap/starter-kit'
+
+mountFootnoteStyles(document)
+
+const editor = new Editor({
+  element: document.querySelector('#editor'),
+  extensions: [StarterKit, Footnotes.configure({ defaultPlacement: 'footnote' })],
+  content: '<h1>The river bridge</h1><p>The bridge opened in 1893.</p>',
+})
+
+document.querySelector('#insert-footnote')?.addEventListener('click', () => {
+  editor.chain().focus().insertFootnote().run()
+})
+```
+
+```tsx tab="React"
+'use client'
+
+import { Footnotes, mountFootnoteStyles } from '@tiptap-pro/extension-footnotes'
+import { EditorContent, useEditor } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+
+// Next.js also runs this file on the server, which has no document
+if (typeof document !== 'undefined') {
+  mountFootnoteStyles(document)
+}
+
+export function BridgeEditor() {
+  const editor = useEditor({
+    extensions: [StarterKit, Footnotes.configure({ defaultPlacement: 'footnote' })],
+    content: '<h1>The river bridge</h1><p>The bridge opened in 1893.</p>',
+    // The server cannot render the editor, so create it in the browser
+    immediatelyRender: false,
+  })
+
+  return (
+    <>
+      <button type="button" onClick={() => editor?.chain().focus().insertFootnote().run()}>
+        Footnote
+      </button>
+      <EditorContent editor={editor} />
+    </>
+  )
+}
+```
+
+点击“1893.”之后的位置，再点击按钮。正文中会出现一个小数字 1，光标将移动到文档末尾分隔线下方的新注释中。在那里输入注释，例如“市档案馆，档案 214，第 3 页。”
+
+- **没有显示编号：** 缺少对 `mountFootnoteStyles(document)` 的调用。
+- **编号是 i 而非 1：** 由于缺少 `defaultPlacement`，插入的注释是尾注。
+
+编辑器将注释存储在文档中，因此 `editor.getJSON()` 会连同正文一起返回它们。参阅[保存和加载注释](/docs/footnotes/guides/document#save-the-document)。
+
+## 后续步骤 [#next-steps]
+
+- [插入尾注，以及转换或删除注释](/docs/footnotes/notes)
+- [点击编号跳转到对应的注释](/docs/footnotes/notes/navigation)
+- [使用 a、b、c 或 \*、†、‡ 为注释编号](/docs/footnotes/notes/numbering)
+- [更改注释的外观](/docs/footnotes/guides/styling)
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-footnotes/docs/install.md. Change it there: the next sync overwrites edits made here. */}

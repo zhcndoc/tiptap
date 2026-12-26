@@ -1,0 +1,115 @@
+---
+title: 定义自己的格式
+description: 在代码中定义编号格式，例如 § 1、001、不含 I 和 O 的字母，或 First 和 Second。
+keywords:
+  - custom format
+  - prefix
+  - suffix
+  - leading zeros
+  - defineNumberFormat
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 定义自己的格式 | Tiptap Number Formats 文档
+  description: 在代码中定义编号格式，例如 § 1、001、不含 I 和 O 的字母，或 First 和 Second。
+  category: 编号格式
+---
+
+<Intro>
+用[内置格式](/docs/number-formats/api-reference/built-in-formats)未提供的方式输出编号，例如使用 § 1、§ 2 表示合同条款。只需在代码中描述一次格式，就可以在列表、页码和脚注中使用该名称。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/NumberFormatsDefine" caption={<>在“Start from”下选择一种格式，然后更改它的符号或编号周围的文本。</>} />
+
+## 编号前后的文本 [#text-before-or-after-the-number]
+
+要输出 § 1、§ 2、§ 3，请使用 0 到 9 的数字并在前面添加 `prefix`：
+
+```ts title="number-formats.ts"
+import { defineNumberFormat } from '@tiptap-pro/extension-number-formats'
+
+defineNumberFormat('clause', {
+  system: 'numeric',
+  symbols: [...'0123456789'],
+  prefix: '§ ',
+})
+```
+
+要在编号后输出文本，请设置 `suffix`，例如使用 `')'` 输出 1)、2)、3)。名称必须以 A 到 Z 的字母开头，大小写均可。后面可使用这些字母、数字和短横线，总长度最多为 64 个字符。
+
+## 代码放在哪里 [#where-to-put-the-code]
+
+在创建编辑器之前调用 `defineNumberFormat()`。存放扩展列表的文件是个合适的位置。
+
+<Callout title="在所有使用该格式的地方定义它。" type="warning">
+文档只存储格式名称。如果应用或服务器没有定义该格式，页码和注释会显示为 1、2、3，列表则会显示 `{1}` 等占位符。如果无法将它添加到每个应用中，请[将格式存储在文档中](/docs/number-formats/formats/store)。
+</Callout>
+
+## 前导零 [#leading-zeros]
+
+要输出 001、002、003，请使用 `pad` 将数字补齐到三位：
+
+```ts
+defineNumberFormat('threeDigits', {
+  system: 'numeric',
+  symbols: [...'0123456789'],
+  pad: { length: 3, symbol: '0' },
+})
+```
+
+## 自定义字母或符号 [#your-own-letters-or-signs]
+
+按顺序列出字母或符号。以下格式会跳过长得像 1 和 0 的 I 和 O：
+
+```ts
+defineNumberFormat('exhibit', {
+  system: 'alphabetic',
+  symbols: [...'ABCDEFGHJKLMNPQRSTUVWXYZ'],
+})
+```
+
+在 Z 之后，该格式会输出 AA、AB。`system` 决定用完最后一个符号后如何继续输出。[格式定义](/docs/number-formats/api-reference/definitions)对比了全部七种计数系统。
+
+## 带大写字母的单词 [#words-with-a-capital]
+
+要输出“Article One”“Article Two”，请使用 `'spelled'` 系统：
+
+```ts
+defineNumberFormat('article', {
+  system: 'spelled',
+  style: 'cardinal',
+  capitals: 'first',
+  prefix: 'Article ',
+})
+```
+
+使用 `style: 'ordinal'` 且不设前缀时，将得到“First”“Second”。格式使用[文档的语言](/docs/number-formats/formats/store)拼写单词。
+
+## 使用格式 [#use-the-format]
+
+在需要格式的地方传入名称即可。对于编号列表，还请将模板设为 `{1}`，因为默认模板会在编号末尾添加一个句点：
+
+```ts
+editor.commands.setListLevel(1, { format: 'clause', template: '{1}' })
+```
+
+列表现在显示 § 1、§ 2、§ 3。[自定义列表编号](/docs/number-formats/guides/own-list-numbers)介绍了层级和模板。您可以将相同的名称用于[页码](/docs/pages/layout/page-numbers/numbering)和[脚注](/docs/footnotes/notes/numbering)。
+
+## 更改内置格式 [#change-a-built-in-format]
+
+您无法更改内置格式。传入内置格式名称时，`defineNumberFormat()` 会抛出错误。请改为复制该格式并使用新名称：
+
+```ts
+import { defineNumberFormat, numberFormatDefinition } from '@tiptap-pro/extension-number-formats'
+
+const roman = numberFormatDefinition('upperRoman')
+
+if (roman) {
+  defineNumberFormat('romanInParentheses', { ...roman, prefix: '(', suffix: ')' })
+}
+```
+
+这会输出 (I)、(II)、(III)。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-number-formats/docs/formats/define.md. Change it there: the next sync overwrites edits made here. */}

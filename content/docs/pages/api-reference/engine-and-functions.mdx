@@ -1,0 +1,219 @@
+---
+title: 引擎和函数
+description: 其他页面未介绍的 Pages 引擎方法和导出函数，以及它们的参数和返回值。
+keywords:
+  - canInsertPageBreak
+  - Pages engine
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 引擎和函数 | Tiptap Pages 文档
+  description: 其他页面未介绍的 Pages 引擎方法和导出函数，以及它们的参数和返回值。
+  category: 页面
+---
+
+<Intro>
+查找其他页面未介绍的 Pages 引擎方法和导出函数。
+</Intro>
+
+从编辑器的存储中获取引擎：
+
+```ts
+const { engine } = editor.storage.pagination
+
+if (engine) {
+  console.log(engine.getFurnitureSlots(0))
+}
+```
+
+要更改文档或禁用按钮，请优先使用[命令](/docs/pages/api-reference/commands)和 `editor.can()`，因为它们也适用于链式调用。通过 `new Editor()` 创建的编辑器中，引擎为 `null`。引擎的类型为 `PaginationEngine`。
+
+从 `@tiptap-pro/extension-pagination` 导入函数和[常量](#constants)。页面和节都从 0 开始计数。
+
+## 按钮能否执行操作 [#can-a-button-act]
+
+每个方法返回同名命令是否会执行操作。设置 `pageBreak: false` 后，引擎的 `canInsertPageBreak()` 和 `insertPageBreak()` 会抛出错误。设置 `columnBreak: false` 后，分栏符对应的两个方法也会抛出错误。通过 `editor.can()` 和 `editor.commands` 执行相同调用则会返回 `false`。
+
+| 方法                   | 参数                              | 查询能否执行以下操作                                      |
+| ------------------------ | -------------------------------------- | --------------------------------------------------------- |
+| `canInsertPageBreak`     | 无                                   | 在光标处插入分页符                         |
+| `canRemovePageBreak`     | 无                                   | 移除光标前的分页符                     |
+| `canInsertColumnBreak`   | 无                                   | 在光标处插入分栏符                       |
+| `canInsertSectionBreak`  | 无                                   | 在光标处开始新的一节                             |
+| `canOpenFurniture`       | `{ zone, pageIndex?, slot? }`          | 打开此页眉或页脚                                |
+| `canStepFurniture`       | `1` 或 `-1`                            | 移至下一个或上一个页眉或页脚               |
+| `canLinkFurniture`       | `'previous'` 或某一节              | 在当前打开的页眉或页脚中显示该节的页眉或页脚 |
+| `canRemoveFurniture`     | `{ zone, slot?, sectionIndex? }`       | 清空此页眉或页脚                               |
+| `canSetFurnitureFlags`   | `sectionIndex`、标志                  | 更改首页和偶数页的开关     |
+| `canSetFurnitureOffsets` | `sectionIndex`, `{ header, footer }`   | 更改某节的页眉和页脚与纸张边缘的距离           |
+| `canSetFurnitureOffset`  | `{ sectionIndex, zone, slot, offset }` | 更改单个页眉或页脚与纸张边缘的距离               |
+| `canUndo`                | 无                                   | 撤销更改                                             |
+| `canRedo`                | 无                                   | 重做更改                                             |
+
+## 页眉和页脚 [#headers-and-footers]
+
+`slot` 可以是 `'default'`、表示首页的 `'first'` 或表示偶数页的 `'even'`。标志是控制它们的两个开关，例如 `{ differentFirstPage: true, differentOddEven: false }`。[页眉和页脚](/docs/pages/layout/header-and-footer)介绍了两者。
+
+### 引擎方法 [#engine-methods]
+
+| 方法                       | 参数                      | 描述                                                                                                      |
+| ---------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `getFurnitureFlags`          | `sectionIndex`                 | 某节的标志                                                                                           |
+| `getFurnitureSlots`          | `sectionIndex`                 | 某节使用的插槽                                                                                         |
+| `getFurnitureOffsets`        | `sectionIndex`                 | 使用 `{ header, footer }` 表示的某节页眉和页脚距纸张边缘的距离，以像素为单位，`null` 表示默认值                             |
+| `getFurnitureOffset`         | `{ sectionIndex, zone, slot }` | 单个页眉或页脚与纸张边缘的距离，或表示默认值的 `null`                                                  |
+| `hasFurnitureOffsetsPerMask` | `sectionIndex`                 | 该节的页眉或页脚是否设置了独立的边距                                              |
+| `isFurnitureInherited`       | 无                           | 当前打开的页眉或页脚是否来自其他节。可据此启用 `unlinkFurniture()` 按钮  |
+| `getFurnitureSource`         | 无                           | 当前打开的页眉或页脚来自何处，以 `{ own, sourceSectionIndex, linkedSectionIndex }` 表示，未打开时为 `null` |
+| `getShowDocumentText`        | 无                           | 打开页眉或页脚时，编辑器是否显示正文                                               |
+| `setShowDocumentText`        | `boolean`                      | 打开页眉或页脚时显示或隐藏正文                                                           |
+| `hasPageNumbers`             | `{ zone? }`                    | 光标所在的节是否有通过 `insertPageNumbers()` 插入的页码                                  |
+| `getPageNumbers`             | `{ zone? }`                    | 页码所在的位置，形式为 `{ zone, align, firstPage }`，没有页码时为 `null`                                   |
+
+### 函数 [#functions]
+
+| 名称          | 参数                                           | 描述                                                        |
+| ------------- | --------------------------------------------------- | ------------------------------------------------------------------ |
+| `slotsInUse`  | `flags`                                             | 使用这些标志时会用到的插槽                           |
+| `slotIsInUse` | `flags`, `slot`                                     | 使用这些标志时是否会用到某个插槽                            |
+| `slotForPage` | `{ flags, pageIndexInSection, pageNumber }`         | 页面显示的插槽                                              |
+| `slotLabel`   | `zone`, `slot`, `flags`                             | 用于按钮或标签的英文名称，例如“First Page Header” |
+| `bandLabel`   | `{ zone, slot, flags, sectionIndex, sectionCount }` | 同一名称，如果有多个节则包含节信息             |
+
+## 布局 [#layout]
+
+| 方法                | 参数                         | 描述                                                                                                              |
+| --------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `refresh`             | `{ remeasure?: boolean }`         | 重新测量文本并更新页面，例如在网络字体加载完成后。`remeasure: false` 表示只更新页面 |
+| `whenMeasured`        | 无                              | 一个 Promise，测量完全部文本时解析为 `true`，如果编辑器在此之前被销毁则解析为 `false`            |
+| `setVisiblePageRange` | `firstPageIndex`, `lastPageIndex` | 启用 `virtualization` 时绘制这些页面，即使用户正在查看文档的其他位置                           |
+| `getLayoutHint`       | 无                              | 可存储起来供下次打开时使用的实测高度，如果仍在测量文本则为 `null`                         |
+| `inspectBlockMetrics` | 无                              | 每个顶层块的高度，以及该高度是实测值还是估算值                                              |
+| `isDividedInView`     | `from`, `to`                      | 文档中两个位置之间的内容是否被拆分，例如分布在两页之间                            |
+| `getWidestPageWidth`  | 无                              | 最宽页面的宽度，以像素为单位，在不分页的编辑器中为 `0`                                                      |
+| `getSheetsAcross`     | 无                              | 使用 `'fit'` 缩放模式时并排显示的页面数量                                                                        |
+
+[长文档](/docs/pages/guides/long-documents)介绍最终页数以及如何存储高度。
+
+## 页面设置和分节 [#page-setup-and-sections]
+
+| 名称                     | 参数                      | 描述                                                                                                             |
+| ------------------------ | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `getPageBox`             | `pageSetup`                    | 页面的尺寸、页边距和可供正文使用的空间，以像素为单位。已考虑横向页面设置                         |
+| `pageSetupEquals`        | `left`, `right`                | 两组页面设置的值是否相同                                                                            |
+| `pageThemeEquals`        | `left`, `right`                | 两个页面主题的颜色是否相同                                                                            |
+| `normalizePageColor`     | `value`                        | `#rrggbb` 形式的十六进制颜色，如果不是有效的十六进制颜色则为 `null`                                                                  |
+| `printSheetName`         | `{ width, height }`            | 用于打印该尺寸页面的 CSS `@page` 规则名称                                                         |
+| `sectionsFromDocument`   | `doc`, `pageSetup`             | 不使用编辑器时获取文档中的各节。如果文档未保存页面设置，则使用 `pageSetup`                      |
+| `sectionsDeclaredBy`     | `doc`                          | 相同的节信息，如果文档未保存页面设置则为 `null`                                                  |
+| `documentPageSetup`      | `doc`                          | 文档中保存的页面设置，未保存时为 `null`                                                          |
+| `pagesOfSection`         | `pageMap`, `sectionIndex`      | 从 `engine.getPageMap()` 返回的列表中筛出显示某节的页面                                                   |
+| `sectionBreakBlockIndex` | `doc`, `section`               | 作为该节分节符的顶层块的索引，如果第一节没有分节符则为 `null`                 |
+| `setupFromSectionBreak`  | `node`, `inheritedTheme?`      | 分节符中保存的页面设置。对于分节符中未包含的颜色，函数会使用 `inheritedTheme` |
+| `sectionBreakAttrs`      | `pageSetup`, `inheritedTheme?` | 将页面设置保存在分节符节点中的属性                                                           |
+
+## 单位 [#units]
+
+单位可以是 `'px'`、`'mm'`、`'cm'`、`'in'` 或 `'pt'`。这些函数不会取整。
+
+| 名称           | 参数        | 描述            |
+| -------------- | ---------------- | ---------------------- |
+| `toPixels`     | `value`, `unit`  | 以像素为单位的长度     |
+| `fromPixels`   | `pixels`, `unit` | 将像素转换为其他单位 |
+| `cmToPixels`   | `centimeters`    | 将厘米转换为像素  |
+| `inchToPixels` | `inches`         | 将英寸转换为像素       |
+| `pixelsToCm`   | `pixels`         | 将像素转换为厘米  |
+| `pixelsToInch` | `pixels`         | 将像素转换为英寸       |
+
+## 节内分栏 [#section-columns]
+
+`columns` 是[节内分栏](/docs/pages/layout/section-columns)介绍的页面设置字段。占比指一栏占文本宽度的比例，例如 `0.5` 代表一半。
+
+| 名称                     | 参数   | 描述                                                                          |
+| ------------------------ | ----------- | ------------------------------------------------------------------------------------ |
+| `columnWidths`           | `pageSetup` | 每栏的宽度，以像素为单位                                                   |
+| `columnShares`           | `columns`   | 每栏的占比                                                             |
+| `columnSharesFromWidths` | `widths`    | 将任意单位的宽度转换为 `columns.widths` 的占比，如果有宽度不大于 0 则为 `null` |
+| `columnGaps`             | `columns`   | 除最后一栏外，每栏之后的间距，以像素为单位                                    |
+| `hasEqualColumns`        | `columns`   | 所有栏的宽度是否相同                                              |
+| `hasEqualGaps`           | `columns`   | 所有栏间距是否相同                                                 |
+
+## 块的分页选项 [#page-options-of-a-block]
+
+每个函数都从文档的某个节点读取一项已保存的选项。
+
+| 名称                     | 参数      | 描述                                         |
+| ------------------------ | -------------- | --------------------------------------------------- |
+| `repeatsHeaderRow`       | `table`        | 表格是否在每页重复显示表头行 |
+| `breaksAcrossPages`      | `tableRow`     | 表格行是否允许拆分                       |
+| `keepsListTogether`      | `list`         | 列表是否保留在同一页                    |
+| `breaksItemsAcrossPages` | `list`         | 列表项是否允许拆分                        |
+| `keepsTogether`          | `columnLayout` | 分栏布局是否保留在同一页           |
+
+分栏布局来自即将推出的 [Columns 扩展](/docs/pages/extension-behavior/columns)。对于光标所在的分栏布局，`engine.getColumnLayoutContext()` 将节点作为 `layout` 返回，在文档中的位置作为 `layoutPosition` 返回，同时返回 `keepTogether`。位于分栏布局外时，它会返回 `null`。
+
+## 文档和页面 [#document-and-pages]
+
+这里的位置是文档中的位置，不是 `editor.state` 所包含的页面中的位置。
+
+### 引擎方法 [#engine-methods-1]
+
+| 方法                | 参数           | 描述                                                                                                                                               |
+| --------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getSourceDocument`   | 无                | 以节点形式表示的待保存文档                                                                                                                    |
+| `sourceSchema`        | 属性            | 已保存文档的模式                                                                                                                          |
+| `runSourceCommand`    | `command`           | 在文档上执行命令，与 `onSourceDocument()` 的行为相同                                                                                               |
+| `commandSourceState`  | 无                | 文档命令运行时使用的编辑器状态，包含它将使用的选区。如果当前打开的页眉或页脚尚未写入文档，则为 `null` |
+| `getActiveBlockIndex` | 无                | 光标所在顶层块的索引，打开页眉或页脚时为 `-1`                                                                |
+| `domOfSourceNode`     | `position`          | 渲染文档指定位置节点的元素，或 `null`。对于拆分的节点，返回 Pages 绘制的第一部分                             |
+| `sourcePositionOfDOM` | `element`, `offset` | DOM 中某处对应的文档位置，在正文外则为 `null`                                                                            |
+
+### 函数 [#functions-1]
+
+投影是一次布局的结果，由 `engine.getProjection()` 返回。
+
+| 名称                        | 参数                                                  | 描述                                                                                                                                                                    |
+| --------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pageMapOf`                 | `projection`                                               | 每页的内容，与 `engine.getPageMap()` 返回的列表相同                                                                                                               |
+| `pageAt`                    | `pageMap`, `position`                                      | 文档中指定位置所在的页面，不属于任何页面时为 `null`                                                                                                        |
+| `pageNumberAt`              | `doc`, `position`                                          | 指定位置的页码，例如打印为 iv 的页面对应 4，不属于任何页面时为 `null`                                                                                        |
+| `pageFragments`             | `page`                                                     | `projection.plan` 中某一页包含的块和部分块                                                                                                                |
+| `createSourcePurityChecker` | `schema`                                                   | 适用于 `createSourceSchema()` 所创建模式的检查器，其 `isPure(doc)` 返回文档中是否不含页面                                                         |
+| `toSourceJSON`              | `doc`, `schema`                                            | 在同一模式下要保存的 JSON。如果文档包含页面，则抛出异常                                                                                                 |
+| `createSourceExtensions`    | `extensions`                                               | 您的扩展和 Pages 的扩展，按保存的文档使用它们的方式组合                                                                                                           |
+| `createViewExtensions`      | `extensions`                                               | 您的扩展和渲染页面的节点，用于构建 `editor.state` 的模式                                                                                    |
+| `createViewSchema`          | `extensions`                                               | 该模式                                                                                                                                                                    |
+| `isLayoutArtifact`          | `node`                                                     | `editor.state` 中的节点是否为拆分后块的剩余部分、页眉或页脚。要统计节点，请使用 `ignoreLayoutArtifacts`                                              |
+| `ignoreLayoutArtifacts`     | `node`                                                     | 用于自定义计数器：`true` 表示跳过节点及其内容，`'descend'` 表示跳过节点但统计其中的内容（例如列表的剩余部分），`false` 表示计入节点 |
+| `hasSharedSourceDocument`   | `editor`                                                   | 编辑器是否在处理共享文档                                                                                                                                  |
+| `layoutStyleRules`          | `{ breaksWithoutPages?, sheetAppearance? }`                | 文本形式的 Pages CSS，供设置了 `injectCSS: false` 的编辑器使用                                                                                                                |
+| `edgeScrollTop`             | `{ edge, box, viewport, margin, scrollTop, maxScrollTop }` | 使某个框位于可见区域顶部或底部边缘的滚动位置                                                                                              |
+
+## 常量 [#constants]
+
+使用这些值，无需自行复制一份，例如用于填充菜单或按名称查找节点：
+
+| 名称                          | 值                                                                                    |
+| ----------------------------- | ---------------------------------------------------------------------------------------- |
+| `DEFAULT_FURNITURE_OFFSET`    | 页眉和页脚距页面边缘的默认距离，即 1.25 厘米换算成的像素数 |
+| `FURNITURE_ZONES`             | `'header'` 和 `'footer'`，供菜单使用                                                    |
+| `FURNITURE_SLOTS`             | `'default'`、`'first'` 和 `'even'`，供菜单使用                                          |
+| `DEFAULT_PAGE_SETUP`          | 纵向 A4，页边距为 1 英寸                                                          |
+| `PAGE_FORMAT_ORDER`           | 按菜单顺序排列的纸张尺寸名称                                     |
+| `DEFAULT_PAGE_NUMBERING`      | 采用 1、2、3 格式并延续上一节的页码                            |
+| `DEFAULT_NOTE_NUMBERING`      | 脚注使用 1、2、3，尾注使用 i、ii、iii，两者分别在整份文档中连续编号 |
+| `SINGLE_COLUMN`               | 单栏正文使用的 `columns` 值                                               |
+| `NARROW_COLUMN_FIRST`         | 两栏的 `widths`，第一栏的宽度为第二栏的一半                        |
+| `NARROW_COLUMN_LAST`          | 两栏的 `widths`，第二栏的宽度为第一栏的一半                        |
+| `DEFAULT_COLUMN_GAP`          | 默认栏间距，即半英寸换算成的像素数                                  |
+| `DEFAULT_BREAK_LABELS`        | `breakLabels` 选项会替换的英文文本                                 |
+| `PAGE_BREAK_NODE_NAME`        | `'pageBreak'`，JSON 中分页符节点的名称                                   |
+| `SECTION_BREAK_NODE_NAME`     | `'sectionBreak'`，JSON 中分节符节点的名称                             |
+| `PAGE_FURNITURE_NODE_NAME`    | `'pageFurniture'`，JSON 中页眉和页脚节点的名称                        |
+| `PAGE_NUMBER_NODE_NAME`       | `'pageNumber'`，JSON 中页码节点的名称                                 |
+| `PAGE_NUMBER_FRAME_NODE_NAME` | `'pageNumberFrame'`，JSON 中包裹页码的块的名称                  |
+
+有关 `PAGE_FORMATS` 和 `MARGIN_PRESETS`，请参阅[页面格式](/docs/pages/layout/page-format)。有关 `DEFAULT_PAGE_THEME`，请参阅[页面颜色](/docs/pages/layout/page-colors)。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/api-reference/engine-and-functions.md. Change it there: the next sync overwrites edits made here. */}

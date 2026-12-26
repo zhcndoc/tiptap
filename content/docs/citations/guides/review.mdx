@@ -1,0 +1,59 @@
+---
+title: '审阅引用变更'
+description: '审阅被引用文本或来源的变更，并选择需要批准的编辑。'
+meta:
+  title: '审阅引用变更 | Tiptap Smart Citations 文档'
+  description: '审阅被引用文本或来源的变更，并选择需要批准的编辑。'
+  category: Smart Citations
+---
+
+
+每条引用都会保存创建时或上次批准时的文本和来源修订版本。没有无效原因时，其状态为 `valid`。用户自行判断来源是否支持所引用的段落。
+
+## 试用文本审阅 [#try-text-review]
+
+在演示中编辑单词或数字，然后打开引用查看变化。选择**批准**保留编辑，或选择**还原原始文本**恢复已确认的文本。
+
+<CodeDemo isPro viewer view="preview" path="/Extensions/SmartCitationsReview" />
+
+## 审阅原因 [#review-reasons]
+
+| 无效原因 | 说明 |
+| --- | --- |
+| `textChanged` | 行内引用文本与已确认文本不同，且[文本审阅规则](/docs/citations/api-reference/extension#text-review-rule)要求审阅。 |
+| `sourceChanged` | 当前来源修订版本与已确认的版本不同。 |
+| `sourceMissing` | 本地集合中没有该来源 ID。 |
+
+一条引用可以有多个无效原因。每项原因会在相应条件消失时清除。
+
+## 自定义文本审阅 [#customize-text-review]
+
+默认规则会去除文本首尾的空白，并将每段连续的空格、制表符或换行符视为一个空格。单词之间多一个空格无需审阅。合并或拆分单词或数字会改变文本，并添加 `textChanged`。例如，将 `8 9` 改为 `89` 需要审阅。
+
+使用 `shouldReviewCitation` 可更改这一规则。此示例要求 ID 为 `statute` 的来源必须完全匹配。对于其他来源，它还会忽略大小写。请将回调添加到[现有的 Smart Citations 配置](/docs/citations/getting-started/install)中。
+
+```ts
+import { SmartCitations, defaultShouldReviewCitation } from '@tiptap-pro/extension-smart-citations'
+
+const citations = SmartCitations.configure({
+  sources,
+  user: { id: 'author' },
+  shouldReviewCitation: ({ text, confirmedText, citation }) => {
+    if (citation.sourceId === 'statute') return text !== confirmedText
+    return defaultShouldReviewCitation({
+      text: text.toLowerCase(),
+      confirmedText: confirmedText.toLowerCase(),
+    })
+  },
+})
+```
+
+## 文本选区、重叠和还原 [#text-selections-overlaps-and-restoration]
+
+- **创建。** 请在同一文本块内选择非空文本。只要模式允许引用标记，就可以引用带格式的文本。文本选区不能包含非文本行内节点。如需引用整个节点，请使用[节点引用](/docs/citations/guides/cite-nodes)。
+- **重叠。** 引用可以重叠或覆盖完全相同的范围，即使来源相同也可以。删除所有被引用文字就会移除对应引用。
+- **还原。** 还原文本会保留未被引用的间隔内容，并使用当前格式。已确认的来源修订版本保持不变。跨文本块时仅支持批准和移除。
+
+引用范围之间的硬换行可以在审阅时作为分隔符。如果用硬换行替换 `8 9` 中的空格，按默认规则该引用仍然有效。一旦批准此次换行，再删除换行符就会将两个数字连在一起并添加 `textChanged`。还原之后发生的文本编辑会保留已有的换行。如果仅硬换行发生了变化，请直接编辑换行符进行修正。
+
+使用[审阅命令](/docs/citations/api-reference/commands)批准、还原或移除引用。

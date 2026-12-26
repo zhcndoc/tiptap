@@ -1,0 +1,31 @@
+---
+title: '协作使用引用'
+description: '配合 Yjs 设置 Smart Citations 并持久化协作引用数据。'
+meta:
+  title: '协作使用引用 | Tiptap Smart Citations 文档'
+  description: '配合 Yjs 设置 Smart Citations 并持久化协作引用数据。'
+  category: Smart Citations
+---
+
+保存文档时请保留 `citation` 标记和 `smartCitations` 节点属性。单独存储来源记录，并使用相同的 ID 和修订策略重新加载。打开文档时，Smart Citations 会推导出状态和位置。
+
+协作是可选功能。对于共享编辑器，请按照 [Tiptap 协作设置](/docs/collaboration/getting-started/install#integrate-yjs-and-the-collaboration-extension)进行配置，并复用 [Smart Citations 设置](/docs/citations/getting-started/install)中的 `sources` 集合。将连接到 provider 的 Yjs 文档用作 `ydoc`。禁用 StarterKit 的历史记录功能，由 Collaboration 处理撤销和重做。
+
+```ts
+import Collaboration from '@tiptap/extension-collaboration'
+import StarterKit from '@tiptap/starter-kit'
+import { SmartCitations } from '@tiptap-pro/extension-smart-citations'
+
+const field = 'default'
+
+const extensions = [
+  StarterKit.configure({ undoRedo: false }),
+  Collaboration.configure({ document: ydoc, field }),
+  SmartCitations.configure({ sources, user: { id: 'author' } }),
+]
+```
+
+- **引用。** Yjs 同步行内标记，并按引用 ID 合并并发的节点引用更改。请保存完整的 Yjs 文档以持久化这些记录。编辑器挂载后，`getCitations`、`editor.getJSON()` 和 `editor.getHTML()` 都会包含合并后的节点引用。对于[服务端 JSON](/docs/citations/api-reference/queries#export-collaborative-json)，请导出同一 `field` 的片段。
+- **来源。** 每个客户端都根据本地集合检查有效性。如需共享来源，请在应用中通过 API 或 Yjs 映射同步它们。
+- **署名。** 远程编辑会尽可能保留发起编辑的用户的署名。撤销和重做会恢复文本及引用元数据。
+- **并发审阅。** 批准操作仅确认审阅者看到的内容。尚未看到的编辑可能导致合并后的引用仍然无效。移除操作仅作用于审阅者看到的标记，因此同时发生的带署名编辑可能会保留下来。

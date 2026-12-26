@@ -1,0 +1,78 @@
+---
+title: 用文字表示数字
+description: 用英语或德语将数字写成“four”“fourth”或“4th”，选择语言，并将首字母大写。
+keywords:
+  - spell out
+  - ordinal
+  - cardinal
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 用文字表示数字 | Tiptap Number Formats 文档
+  description: 用英语或德语将数字写成“four”“fourth”或“4th”，选择语言，并将首字母大写。
+  category: 编号格式
+---
+
+<Intro>
+用英语或德语将数字写成“four”“fourth”或“4th”。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/NumberFormatsWords" caption={<>在此演示中，切换语言和格式，观察章节标题。</>} />
+
+## 格式 [#formats]
+
+在设置格式的任何地方都可以使用以下名称，例如用于[列表](/docs/number-formats/guides/number-lists)或 `formatNumber()`：
+
+| 格式           | 英语      | 德语           |
+| ---------------- | ------------ | ---------------- |
+| `'cardinalText'` | twenty-one   | einundzwanzig    |
+| `'ordinalText'`  | twenty-first | einundzwanzigste |
+| `'ordinal'`      | 21st         | 21.              |
+
+```ts
+import { formatNumber } from '@tiptap-pro/extension-number-formats'
+
+formatNumber(4, 'ordinalText') // 'fourth'
+formatNumber(4, 'ordinalText', { language: 'de' }) // 'vierte'
+```
+
+这些格式可以用文字表示最大为 999,999 的数字。更大的数字会直接用数字表示。
+
+## 语言 [#language]
+
+选择语言前，这些格式会使用英语单词。要为整份文档设置语言，请按照[在文档中存储格式](/docs/number-formats/formats/store)中的说明，将 `NumberFormats` 扩展添加到编辑器中，然后调用：
+
+```ts
+editor.commands.setNumberLanguage('de')
+```
+
+随后编辑器会立即更改列表、页码和注释中的词语。自行调用 `formatNumber()` 时，请[传入文档的语言](/docs/number-formats/write-counts/format-a-number)。
+
+地区标签也适用：`'de-CH'` 使用德语单词。
+
+<Callout title="对于其他语言，这些格式会输出数字。" type="warning">
+使用 `'fr'` 时，该格式会将数字 4 写为“4”，且不会抛出错误。请先[添加该语言](/docs/number-formats/formats/language)。
+</Callout>
+
+要让某个格式在所有文档中都使用同一种语言，请在自定义格式中设置 `language`。该格式便会使用指定的语言，取代文档的语言。
+
+## 大写字母 [#capital-letters]
+
+这些格式默认输出小写单词。若要输出“Chapter One”，请在创建编辑器之前定义带有 `capitals` 的格式：
+
+```ts
+import { defineNumberFormat, formatNumber } from '@tiptap-pro/extension-number-formats'
+
+defineNumberFormat('chapterWord', {
+  system: 'spelled',
+  style: 'cardinal',
+  capitals: 'first',
+})
+
+const title = `Chapter ${formatNumber(1, 'chapterWord')}` // 'Chapter One'
+```
+
+要输出“ONE”，请设置 `capitals: 'all'`。`style` 为 `'cardinal'` 时输出“one”，为 `'ordinal'` 时输出“first”，为 `'ordinalNumber'` 时输出“1st”。[定义自己的格式](/docs/number-formats/formats/define)介绍了在哪里调用 `defineNumberFormat()`。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-number-formats/docs/write-counts/words.md. Change it there: the next sync overwrites edits made here. */}

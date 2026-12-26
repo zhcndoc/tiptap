@@ -1,0 +1,138 @@
+---
+title: 协作扩展
+tags:
+  - type: image
+    src: https://img.shields.io/npm/v/@tiptap/extension-collaboration?label=version
+    url: https://www.npmjs.com/package/@tiptap/extension-collaboration
+    label: 版本
+  - type: image
+    src: https://img.shields.io/npm/dm/@tiptap/extension-collaboration.svg
+    url: https://npmcharts.com/compare/@tiptap/extension-collaboration?minimal=true
+    label: 下载次数
+meta:
+  category: 编辑器
+  title: 协作扩展 | Tiptap 编辑器文档
+  description: 了解如何在 Tiptap 中使用协作扩展来设置和使用协作编辑。
+extension:
+  name: 协作
+  link: https://github.com/ueberdosis/tiptap/tree/main/packages/extension-collaboration
+  description: '协作文本编辑可能非常复杂，但不必如此。'
+  type: extension
+  icon: Radio
+  group: collaboration
+  package: '@tiptap/extension-collaboration @tiptap/y-tiptap yjs y-protocols'
+---
+
+import { ArrowRightIcon } from 'lucide-react'
+
+这个小指南将快速演示如何将基本的协作功能集成到您的编辑器中。有关适当的协作集成，请查看[Tiptap 协作](/docs/collaboration/getting-started/overview)的文档，这是一个云和本地的协作服务器解决方案。
+
+<CodeDemo path="/Demos/CollaborationSplitPane" />
+
+## 安装 [#install]
+
+<Callout title="更多详细信息" type="idea">
+  有关如何与 Tiptap 协作产品集成、安装和配置协作扩展的更详细信息，请访问我们的[功能页面](/docs/collaboration/getting-started/overview)。
+</Callout>
+
+```bash
+npm install @tiptap/extension-collaboration @tiptap/y-tiptap yjs y-websocket
+```
+
+## 设置 [#settings]
+
+### document
+
+初始化的 Y.js 文档。
+
+默认值: `null`
+
+```js
+Collaboration.configure({
+  document: new Y.Doc(),
+})
+```
+
+### field
+
+Y.js 片段的名称，可以更改为与一个 Y.js 文档同步多个字段。
+
+默认值: `'default'`
+
+```js
+Collaboration.configure({
+  document: new Y.Doc(),
+  field: 'title',
+})
+```
+
+### fragment
+
+原始的 Y.js 片段，可以替代 `document` 和 `field` 使用。
+
+默认值: `null`
+
+```js
+Collaboration.configure({
+  fragment: new Y.Doc().getXmlFragment('body'),
+})
+```
+
+## 命令 [#commands]
+
+`Collaboration` 扩展带有其自己的历史扩展。如果您使用的是 `StarterKit`，请确保禁用 `UndoRedo` 扩展。
+
+### undo()
+
+撤销最后一次更改。
+
+```js
+editor.commands.undo()
+```
+
+### redo()
+
+重做最后一次更改。
+
+```js
+editor.commands.redo()
+```
+
+## 快捷键 [#keyboard-shortcuts]
+
+| 命令 | Windows/Linux                                                                             | macOS                                                                             |
+| ------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| undo()  | <kbd>Control</kbd> + <kbd>Z</kbd>                                                         | <kbd>Cmd</kbd> + <kbd>Z</kbd>                                                     |
+| redo()  | <kbd>Shift</kbd> + <kbd>Control</kbd> + <kbd>Z</kbd> 或 <kbd>Control</kbd> + <kbd>Y</kbd> | <kbd>Shift</kbd> + <kbd>Cmd</kbd> + <kbd>Z</kbd> 或 <kbd>Cmd</kbd> + <kbd>Y</kbd> |
+
+## 使用 UniqueID [#content-that-doesnt-fit-the-schema]
+
+共享文档可能包含编辑器模式无法显示的内容，例如来自未注册扩展的节点。扩展会采用以下两种方式之一来处理：
+
+- 默认情况下，编辑器会移除这些内容，并补齐缺失的必需节点。这些更改会同步，因此其他用户也会失去相应的内容。
+- 如果设置了编辑器选项 `enableContentCheck: true`，编辑器会将这些内容保留在共享文档中。它会尽可能显示可呈现的内容，暂停编辑且不发送更改。编辑器会触发 `contentError` 事件，在内容重新符合模式时恢复运行。请使用 `onContentError` 处理此事件，因为默认处理程序会抛出错误。该功能需要 `@tiptap/extension-collaboration` 3.33.0 和 `@tiptap/y-tiptap` 3.2.0 或更高版本。
+
+详情请参阅[无效模式处理](/docs/guides/invalid-schema#for-collaborative-editing)。
+
+## 与 UniqueID 配合使用 [#usage-with-uniqueid]
+
+如果您将 [UniqueID extension](/docs/editor/extensions/functionality/uniqueid) 与 Collaboration 一起使用，请确保仅在协作提供程序完成同步之后才挂载编辑器。错误的初始化顺序可能导致文档中持续出现空段落。有关详细信息，请参阅 [UniqueID: 使用 Collaboration](/docs/editor/extensions/functionality/uniqueid#usage-with-collaboration)。
+
+## 源代码 [#source-code]
+
+[packages/extension-collaboration/](https://github.com/ueberdosis/tiptap/blob/main/packages/extension-collaboration/)
+
+## 你做到了！ [#you-did-it]
+
+您的编辑器现在是协作的！邀请您的朋友，一起开始打字 🙌🏻 如果您想继续构建协作编辑功能，请确保查看[Tiptap 协作文档](/docs/collaboration/getting-started/overview)，以获取完全托管的本地协作服务器解决方案。
+
+<FeatureCard
+  title="协作"
+  actions={[{ label: "了解更多", href: "/docs/collaboration/getting-started/overview" }]}
+>
+  系好安全带！让您的富文本编辑器与 Tiptap 协作功能一起工作。
+
+  - 一切实时同步
+  - 离线优先，无冲突
+  - 由我们托管和维护，或部署在您自己的环境中
+</FeatureCard>

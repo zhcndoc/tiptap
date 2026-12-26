@@ -1,0 +1,158 @@
+---
+title: 建议菜单
+meta:
+  title: 建议菜单 | Tiptap UI 组件
+  description: 一个灵活的自动完成和建议系统，适用于 Tiptap 编辑器，支持触发字符、过滤、键盘导航及可扩展的项目支持。
+  category: UI 组件
+component:
+  name: 建议菜单
+  description: 用户输入触发字符时，显示匹配的命令或人员列表。
+  type: utils-component
+  isFree: false
+  isCloud: false
+  isOpen: false
+  isNew: false
+  icon: LightbulbIcon
+tags:
+  - type: start
+---
+
+
+用户输入触发字符时，显示匹配的命令或人员列表。
+
+<CodeDemo isScrollable src="https://template.tiptap.dev/preview/tiptap-ui-utils/suggestion-menu" />
+
+## 安装 [#installation]
+
+在项目中运行此命令。
+
+```bash
+npx @tiptap/cli@latest add suggestion-menu
+```
+
+## 用法 [#usage]
+
+传入编辑器实例，通过 `items` 返回匹配的条目。每个条目都提供一个 `onSelect` 处理程序。此示例将触发字符和查询文本替换为姓名。
+
+```tsx
+'use client'
+
+import type { Editor } from '@tiptap/react'
+import {
+  SuggestionMenu,
+  filterSuggestionItems,
+  type SuggestionItem,
+  type SuggestionMenuRenderProps,
+} from '@/components/tiptap-ui-utils/suggestion-menu'
+
+const people: SuggestionItem[] = ['Alex Chen', 'Sam Lee'].map((name) => ({
+  title: name,
+  onSelect: ({ editor, range }) => {
+    editor.chain().focus().insertContentAt(range, name).run()
+  },
+}))
+
+function Options({ items, selectedIndex, onSelect }: SuggestionMenuRenderProps) {
+  return items.map((item, index) => (
+    <button
+      key={item.title}
+      type="button"
+      role="option"
+      aria-selected={index === selectedIndex}
+      onClick={() => onSelect(item)}
+    >
+      {item.title}
+    </button>
+  ))
+}
+
+export function PeopleMenu({ editor }: { editor: Editor | null }) {
+  return (
+    <SuggestionMenu
+      editor={editor}
+      char="@"
+      pluginKey="peopleMenu"
+      items={({ query }) => filterSuggestionItems(people, query)}
+    >
+      {(props) => <Options {...props} />}
+    </SuggestionMenu>
+  )
+}
+```
+
+## 属性说明 [#props]
+
+| 名称                 | 类型                                   | 默认值                    | 描述                                                                                  |
+| -------------------- | -------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------- |
+| `editor`             | `Editor \| null`                       | `undefined`                | Tiptap 编辑器实例                                                                   |
+| `char`               | `string`                               | `"@"`                      | 触发建议菜单的字符                                                  |
+| `items`              | `(props) => Item[] \| Promise<Item[]>` | `() => []`                 | 返回建议项的函数                                                          |
+| `children`           | `(props) => ReactNode`                 | 必填                   | 菜单内容的渲染函数                                                             |
+| `floatingOptions`    | `Partial<UseFloatingOptions>`          | `undefined`                | 额外的浮动 UI 定位选项                                                   |
+| `selector`           | `string`                               | `"tiptap-suggestion-menu"` | 菜单的 `data-selector` 属性值                                                          |
+| `pluginKey`          | `string \| PluginKey`                  | `SuggestionPluginKey`      | 建议插件的唯一标识符                                                  |
+| `maxHeight`          | `number`                               | `384`                      | 菜单的最大高度，以像素为单位。设置 `--suggestion-menu-max-height`，请参阅[样式和无障碍支持](#styling-and-accessibility) |
+| `allowSpaces`        | `boolean`                              | `false`                    | 允许在查询中使用空格                                                           |
+| `allowToIncludeChar` | `boolean`                              | `false`                    | 查询中是否包含触发字符                                                           |
+| `allowedPrefixes`    | `string[] \| null`                     | `[" "]`                    | 触发字符前允许出现的字符                                                      |
+| `startOfLine`        | `boolean`                              | `false`                    | 仅在行首触发                                                                   |
+| `decorationTag`      | `string`                               | `"span"`                   | 装饰元素的 HTML 标签                                                              |
+| `decorationClass`    | `string`                               | `"suggestion"`             | 装饰元素的 CSS 样式类                                                             |
+| `decorationContent`  | `string`                               | `""`                       | 装饰元素中的占位文本                                                               |
+
+## 样式和无障碍支持 [#styling-and-accessibility]
+
+菜单会在具有 `tiptap-suggestion-menu` 类名和 `data-selector` 属性值的容器内渲染列表。它会将该容器上的 `--suggestion-menu-max-height` 设为 `maxHeight` 与视口剩余空间中的较小值。容器本身不会应用该高度，因此请在列表样式中使用此变量，让长列表可以滚动。
+
+```css
+.tiptap-suggestion-menu {
+  max-height: var(--suggestion-menu-max-height);
+  overflow-y: auto;
+}
+```
+
+容器具有 `role="listbox"` 和 `aria-label="Suggestions"`。请像使用示例中那样为每个条目设置 `role="option"` 和 `aria-selected`。方向键移动选中位置，Enter 选择条目，Escape 关闭菜单。点击条目时，菜单会让焦点保持在编辑器中。
+
+## 建议条目 [#suggestion-items]
+
+导入 `SuggestionItem<T>` 为条目指定类型，导入 `SuggestionMenuRenderProps<T>` 为列表组件指定类型。通过 `context` 传递应用数据。选择处理程序会收到该上下文、编辑器以及覆盖触发字符和查询文本的范围。
+
+| 字段 | 用途 |
+| --- | --- |
+| `title` | 必填的显示文本。 |
+| `subtext`, `keywords` | 筛选时要匹配的其他字符串。 |
+| `badge`, `group` | 供自定义渲染器使用的可选元数据。 |
+| `context` | 选择处理程序可以访问的应用数据。 |
+| `onSelect` | 用户选择该条目时运行的命令。 |
+
+## 筛选和分组 [#filtering-and-grouping]
+
+`filterSuggestionItems(items, query)` 会以不区分大小写的方式检查标题、副文本和关键词。结果中标题完全匹配的条目排在最前面，其次是标题以查询文本开头的条目。查询为空时，返回原始条目。
+
+要对结果进行分组，请在渲染器中使用各条目的 `group`。标记当前选项时，请将每个条目与 `items[selectedIndex]` 比较。键盘导航会在整个列表中计算位置。
+
+## 加载远程结果 [#loading-remote-results]
+
+`items` 回调也接受 Promise。例如，可以改造目录搜索，让它返回建议条目，并将结果作为菜单的 `items` 属性传入。
+
+```tsx
+import type { SuggestionItem } from '@/components/tiptap-ui-utils/suggestion-menu'
+
+type Person = { id: string; name: string }
+
+export function directoryItems(search: (query: string) => Promise<Person[]>) {
+  return async ({ query }: { query: string }): Promise<SuggestionItem[]> => {
+    const people = await search(query)
+    return people.map(({ name }) => ({
+      title: name,
+      onSelect: ({ editor, range }) => {
+        editor.chain().focus().insertContentAt(range, { type: 'text', text: name }).run()
+      },
+    }))
+  }
+}
+```
+
+## 查找查询的起始位置 [#finding-the-start-of-a-query]
+
+`calculateStartPosition(cursorPosition, previousNode, triggerChar)` 查找前一个文本节点中最后出现的触发字符。如果节点没有文本或未找到触发字符，则返回光标位置。

@@ -1,0 +1,194 @@
+---
+title: 自定义 DOCX 转换器
+description: 在自己的转换器中读写 .docx 文件的分节、页眉、页码、表格行及页面颜色。
+keywords:
+  - Word
+  - OOXML
+  - sectPr
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 自定义 DOCX 转换器 | Tiptap Pages 文档
+  description: 在自己的转换器中读写 .docx 文件的分节、页眉、页码、表格行及页面颜色。
+  category: 页面
+---
+
+<Intro>
+在自行编写的转换器中，双向转换文档与 .docx 文件中的页面设置。如果无需自定义转换器，可以使用即将推出的 Conversion v3 的 [Word 导入和导出](/docs/pages/guides/word)功能。
+</Intro>
+
+您的转换器负责读写 XML，Pages 负责转换值。值使用文件中的名称：`<w:pgSz w:w="11906" w:h="16838"/>` 对应 `pgSz: { w: 11906, h: 16838 }`。与文件中的形式一样，长度以缇为单位，用数字传入。
+
+## 读取分节 [#read-sections]
+
+Word 在每个[节](/docs/pages/layout/sections)的末尾用 `w:sectPr` 描述该节。Pages 需要在节前放置分节符，此函数可添加它：
+
+```ts
+import { sectionBreaksFromOoxml } from '@tiptap-pro/extension-pagination'
+import type { OoxmlBackground, OoxmlSectionProperties } from '@tiptap-pro/extension-pagination'
+import type { JSONContent } from '@tiptap/core'
+
+interface WordSection {
+  properties: OoxmlSectionProperties
+  blocks: JSONContent[]
+}
+
+function toDocument(sections: WordSection[], background?: OoxmlBackground): JSONContent {
+  const breaks = sectionBreaksFromOoxml(
+    sections.map(section => section.properties),
+    { background },
+  )
+
+  return {
+    type: 'doc',
+    content: sections.flatMap((section, index) => [breaks[index], ...section.blocks]),
+  }
+}
+
+const report = toDocument(
+  [
+    {
+      properties: {
+        pgSz: { w: 11906, h: 16838 },
+        pgMar: { top: 1440, right: 1440, bottom: 1440, left: 1440 },
+        pgNumType: { fmt: { val: 'lowerRoman' }, start: 1 },
+      },
+      blocks: [{ type: 'paragraph', content: [{ type: 'text', text: 'Annual report 2026' }] }],
+    },
+  ],
+  { color: 'FDF6E3' },
+)
+```
+
+最后一个参数是来自 `w:background` 的页面颜色。如果文件中没有设置，请省略。
+
+## 写入分节 [#write-sections]
+
+要从已存储的 JSON 中恢复这些值，请使用以下函数。`extensions.ts` 文件包含您的[扩展和页面设置](/docs/pages/guides/on-a-server)：
+
+```ts
+import {
+  createSourceSchema,
+  documentPageSetup,
+  toOoxmlBackground,
+  toOoxmlSections,
+} from '@tiptap-pro/extension-pagination'
+import type { JSONContent } from '@tiptap/core'
+import { extensions, setup } from './extensions.js'
+
+const schema = createSourceSchema(extensions)
+
+export function toWordSections(json: JSONContent) {
+  const doc = schema.nodeFromJSON(json)
+  const { theme } = documentPageSetup(doc) ?? setup
+
+  return {
+    sections: toOoxmlSections(doc, setup),
+    background: toOoxmlBackground(theme),
+  }
+}
+```
+
+每个节都有用于其 `w:sectPr` 的 `properties`。将 `w:sectPr` 写入该节最后一个段落，若为最后一节，则写在 `w:body` 的末尾。如果某节以表格结束，请在表格后添加一个空段落，否则 Word 会忽略该节。
+
+该节包含的块从 `startBlockIndex` 开始，到 `endBlockIndex` 之前结束。请跳过开头的 `sectionBreak` 节点和末尾的 `footnoteCollection` 节点。后者一个包含脚注，另一个包含尾注。
+
+如果 `background` 为 `null`，请省略 `w:background`。否则还应在文件设置中添加 `w:displayBackgroundShape`，以免 Word 隐藏该颜色。
+
+## 页眉和页脚 [#headers-and-footers]
+
+如果还要读取页眉和页脚，请改用 `sectionBreakJSON()` 构建各个分节符：
+
+```ts
+import {
+  fromOoxmlBackground,
+  fromOoxmlSectionProperties,
+  sectionBreakJSON,
+} from '@tiptap-pro/extension-pagination'
+
+const { setup, kind } = fromOoxmlSectionProperties({
+  type: 'nextPage',
+  pgSz: { w: 11906, h: 16838 },
+  pgMar: { top: 1440, right: 1440, bottom: 1440, left: 1440 },
+})
+
+const sectionBreak = sectionBreakJSON({
+  // The first section holds the page color of the document
+  setup: { ...setup, theme: { ...setup.theme, page: fromOoxmlBackground({ color: 'FDF6E3' }) } },
+  kind,
+  // True when the w:sectPr contains w:titlePg
+  differentFirstPage: true,
+  // True when the settings of the file contain w:evenAndOddHeaders
+  differentOddEven: false,
+  headers: {
+    default: [{ type: 'paragraph', content: [{ type: 'text', text: 'Annual report 2026' }] }],
+  },
+})
+```
+
+要写入它们，请遍历每个 `sectionBreak` 中的 `pageFurniture` 节点。其 `zone` 为 `'header'` 或 `'footer'`，`slot` 则对应 Word 中的 `w:type`：`'default'`、`'first'` 或 `'even'`。
+
+`properties` 中不含这些设置，因此请在它们与 `sectionBreak` 的属性之间进行双向转换：
+
+| 在 Word 中的形式                                | `sectionBreak` 的属性                                                                |
+| -------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `w:titlePg`                            | `differentFirstPage`                                                                       |
+| 设置中的 `w:evenAndOddHeaders`  | `differentOddEven`                                                                         |
+| `w:pgMar` 中的 `w:header` 和 `w:footer` | `headerOffset` 和 `footerOffset`，以像素为单位。1 像素为 15 缇，`null` 为 709 缇 |
+
+页码在 Word 中是一个域，在 Pages 中则是 `{ type: 'pageNumber', attrs: { kind: 'page' } }` 这样的节点：
+
+| Word 中的域  | Pages 中的 `kind`  |
+| -------------- | ---------------- |
+| `PAGE`         | `'page'`         |
+| `NUMPAGES`     | `'pages'`        |
+| `SECTIONPAGES` | `'sectionPages'` |
+
+## 表格行 [#table-rows]
+
+若要保留重复的表头行以及不能跨页拆分的行，请传入每行 `w:trPr` 中的标志：
+
+```ts
+import { fromOoxmlRowProperties } from '@tiptap-pro/extension-pagination'
+import type { OoxmlRowProperties } from '@tiptap-pro/extension-pagination'
+import type { JSONContent } from '@tiptap/core'
+
+function withRowProperties(table: JSONContent, flags: Partial<OoxmlRowProperties>[]): JSONContent {
+  const read = fromOoxmlRowProperties(flags)
+
+  return {
+    ...table,
+    attrs: { ...table.attrs, ...read.table },
+    content: table.content?.map((row, index) => ({
+      ...row,
+      attrs: { ...row.attrs, ...read.rows[index]?.attrs },
+      // Pages repeats only rows of header cells
+      content: read.rows[index]?.headerCells
+        ? row.content?.map(cell => ({ ...cell, type: 'tableHeader' }))
+        : row.content,
+    })),
+  }
+}
+```
+
+对于一个表头行和一个保持同页的行，`flags` 为 `[{ tblHeader: true }, { cantSplit: true }]`。要还原这些标志，请将表格节点传给 `toOoxmlRowProperties()`。
+
+## 所有函数 [#all-functions]
+
+| 函数                       | 接收的参数                                                                                                                | 返回值                                                                                  |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `sectionBreaksFromOoxml()`     | `OoxmlSectionProperties[]`，以及包含 `background` 的可选 `SectionBreaksFromOoxmlOptions`                       | JSON 格式的分节符                                                               |
+| `toOoxmlSections()`            | 文档，以及在文档没有页面设置时采用的页面设置                                                            | `OoxmlSection[]`                                                                         |
+| `fromOoxmlSectionProperties()` | `OoxmlSectionProperties` 和可选的 `NameNumberFormatDefinition`，后者是用于为自定义编号格式命名的函数 | `setup` 和 `kind`                                                                       |
+| `toOoxmlSectionProperties()`   | 页面设置，以及可选的节起始位置                                                                | `OoxmlSectionProperties`，其中注释编号以 `OoxmlNoteProperties` 表示           |
+| `fromOoxmlBackground()`        | `OoxmlBackground`                                                                                                    | 颜色，或 `null`                                                                     |
+| `toOoxmlBackground()`          | 第一节的 `theme`                                                                                     | `OoxmlBackground` 或 `null`                                                             |
+| `fromOoxmlRowProperties()`     | 每一行的 `OoxmlRowProperties`                                                                                     | `TablePaginationFromOoxml`，即表格及其各行的属性                     |
+| `toOoxmlRowProperties()`       | 表格节点                                                                                                         | `OoxmlRowProperties[]`                                                                   |
+| `fromOoxmlListParagraphs()`    | 每个段落的 `OoxmlParagraphKeeps`                                                                              | 列表的属性                                                               |
+| `toOoxmlListParagraphs()`      | 列表节点                                                                                                          | `OoxmlParagraphKeeps[]`，每个段落对应一项，嵌套列表也包括在内                  |
+| `fromOoxmlColumnLayoutRow()`   | 该行的 `cantSplit`                                                                                               | 分栏布局的属性                                                      |
+| `toOoxmlColumnLayoutRow()`     | Columns 扩展（即将推出）的分栏布局节点                                                                      | 用于替代该布局的单行无边框表格的 `cantSplit` |
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/guides/own-docx-converter.md. Change it there: the next sync overwrites edits made here. */}

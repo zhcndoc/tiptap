@@ -1,0 +1,144 @@
+---
+title: 浮动菜单扩展
+tags:
+  - type: image
+    src: https://img.shields.io/npm/v/@tiptap/extension-floating-menu.svg?label=version
+    url: https://www.npmjs.com/package/@tiptap/extension-floating-menu
+    label: 版本
+  - type: image
+    src: https://img.shields.io/npm/dm/@tiptap/extension-floating-menu.svg
+    url: https://npmcharts.com/compare/@tiptap/extension-floating-menu?minimal=true
+    label: 下载次数
+meta:
+  title: 浮动菜单扩展 | Tiptap 编辑器文档
+  description: 在 Tiptap 中使用浮动菜单扩展，在空行上显示菜单。详细信息请查看文档。
+  category: 编辑器
+extension:
+  name: Floating Menu
+  link: https://github.com/ueberdosis/tiptap/tree/main/packages/extension-floating-menu
+  description: 让工具栏在空行上自动出现。
+  type: extension
+  icon: Cloud
+---
+
+
+在 Tiptap 中使用浮动菜单扩展，使菜单在空行上出现。
+
+<CodeDemo path="/Extensions/FloatingMenu" />
+
+## 安装扩展 [#install-the-extension]
+
+```bash
+npm install @tiptap/extension-floating-menu
+```
+
+## 设置 [#settings]
+
+### element
+
+包含您菜单的 DOM 元素。
+
+类型: `HTMLElement`
+
+默认值: `null`
+
+### tippyOptions
+
+`FloatingMenu` 在底层使用 [tippy.js](https://atomiks.github.io/tippyjs/v6/all-props/)。您可以直接向它传入选项。
+
+类型: `Object`
+
+默认值：`{}`
+
+### pluginKey
+
+底层 ProseMirror 插件的键。如果您添加多个实例，请确保使用不同的键。
+
+类型: `string | PluginKey`
+
+默认值: `'floatingMenu'`
+
+### shouldShow
+
+一个回调，用于控制菜单是否应显示。
+
+类型: `(props) => boolean`
+
+## 源代码 [#source-code]
+
+[packages/extension-floating-menu/](https://github.com/ueberdosis/tiptap/blob/main/packages/extension-floating-menu/)
+
+## 在 Vanilla JavaScript 中使用 [#use-in-vanilla-javascript]
+
+```js
+import { Editor } from '@tiptap/core'
+import FloatingMenu from '@tiptap/extension-floating-menu'
+
+new Editor({
+  extensions: [
+    FloatingMenu.configure({
+      element: document.querySelector('.menu'),
+    }),
+  ],
+})
+```
+
+### 其他框架 [#other-frameworks]
+
+请查看[本页顶部](#)的演示，了解如何将浮动菜单扩展与 React 或 Vue 集成。
+
+### 自定义逻辑 [#custom-logic]
+
+使用 `shouldShow` 选项自定义显示菜单的逻辑。对于组件，`shouldShow` 可以作为 prop 传递。
+
+```js
+FloatingMenu.configure({
+  shouldShow: ({ editor, view, state, oldState }) => {
+    // 在任何段落中显示浮动菜单
+    return editor.isActive('paragraph')
+  },
+})
+```
+
+### 多个菜单 [#multiple-menus]
+
+通过设置唯一的 `pluginKey` 使用多个菜单。
+
+```js
+import { Editor } from '@tiptap/core'
+import FloatingMenu from '@tiptap/extension-floating-menu'
+
+new Editor({
+  extensions: [
+    FloatingMenu.configure({
+      pluginKey: 'floatingMenuOne',
+      element: document.querySelector('.menu-one'),
+    }),
+    FloatingMenu.configure({
+      pluginKey: 'floatingMenuTwo',
+      element: document.querySelector('.menu-two'),
+    }),
+  ],
+})
+```
+
+或者，您可以传递一个 ProseMirror `PluginKey`。
+
+```js
+import { Editor } from '@tiptap/core'
+import FloatingMenu from '@tiptap/extension-floating-menu'
+import { PluginKey } from '@tiptap/pm/state'
+
+new Editor({
+  extensions: [
+    FloatingMenu.configure({
+      pluginKey: new PluginKey('floatingMenuOne'),
+      element: document.querySelector('.menu-one'),
+    }),
+    FloatingMenu.configure({
+      pluginKey: new PluginKey('floatingMenuOne'),
+      element: document.querySelector('.menu-two'),
+    }),
+  ],
+})
+```

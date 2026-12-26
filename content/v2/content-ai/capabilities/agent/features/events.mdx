@@ -1,0 +1,52 @@
+---
+title: 监听事件
+meta:
+  title: 监听事件 | Tiptap 内容 AI
+  description: 了解如何在 Tiptap 中监听 AI Agent 的事件。
+  category: 内容 AI
+---
+
+您可以订阅 AI Agent 提供程序发出的事件，以响应智能体的状态变化。借助这些事件，您可以构建响应式界面并实现自定义逻辑。
+
+## 可用事件 [#available-events]
+
+| 事件            | 描述                                   | 参数                           |
+| ---------------- | --------------------------------------------- | ------------------------------------ |
+| `stateChange`    | 提供者状态变化时触发     | `(newState, previousState, context)` |
+| `loadingError`   | 加载过程中发生错误时触发 | `(error, context)`                   |
+| `beforeToolCall` | 工具调用执行前触发      | `(toolCall, context)`                |
+| `afterToolCall`  | 工具调用执行后触发       | `(toolCall, context)`                |
+| `stopRunning`    | AI Agent 完成一次运行时触发   | `(context)`                          |
+
+## 订阅事件 [#subscribing-to-events]
+
+订阅事件有两种方式。在初始化提供者时，你可以通过选项传入事件处理函数。
+
+```tsx
+const provider = new AiAgentProvider({
+  onStateChange: (newState, previousState, context) => {
+    console.log('状态变化:', newState)
+    // 基于新状态更新 UI
+  },
+  onLoadingError: (error, context) => {
+    console.error('加载错误:', error)
+    // 向用户显示错误信息
+  },
+})
+```
+
+或者你可以使用 `on` 方法订阅事件，用 `off` 方法取消订阅。
+
+```tsx
+// 定义事件处理函数
+const handleStateChange = (newState, previousState, context) => {
+  console.log('状态变化:', newState)
+  // 基于新状态更新 UI
+}
+
+// 订阅事件
+provider.on('stateChange', handleStateChange)
+
+// 之后不需要时取消订阅
+provider.off('stateChange', handleStateChange)
+```

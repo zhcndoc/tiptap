@@ -1,0 +1,138 @@
+---
+title: 节
+description: 将文档的一部分设为横向，让章节从奇数页开始，并移除节。
+keywords:
+  - section break
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 节 | Tiptap Pages 文档
+  description: 将文档的一部分设为横向，让章节从奇数页开始，并移除节。
+  category: 页面
+---
+
+<Intro>
+为文档的一部分指定独立的页面设置，例如使用横向页面容纳宽表格。节指的是从一个分节符开始，到下一个分节符结束的部分。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationSections" caption={<>在此演示中，点击段落内部，插入分节符，并将新节改为横向。</>} />
+
+## 将部分页面设为横向 [#landscape-for-one-part]
+
+要在光标处开始新的一节并选择方向，请使用以下函数：
+
+```ts
+import type { PageOrientation } from '@tiptap-pro/extension-pagination'
+
+function startSection(orientation: PageOrientation) {
+  const { engine } = editor.storage.pagination
+
+  // Without pages there is nothing to turn. A break would replace selected text.
+  if (!engine?.getSetup() || !editor.state.selection.empty) {
+    return
+  }
+
+  if (editor.commands.insertSectionBreak()) {
+    editor.commands.setSectionSetup(engine.getActiveSectionIndex(), { orientation })
+  }
+}
+```
+
+{/* steps */}
+1. 将光标放在宽表格的第一行或段落开头，然后调用 `startSection('landscape')`。从此处开始，Pages 会在横向页面上显示文本。
+2. 将光标放在横向排版结束处的段落开头，然后调用 `startSection('portrait')`。
+
+要更改现有节或文档开头的方向，请按[纸张大小和页边距](#paper-size-and-margins)中的方式调用 `setSectionSetup()`。调用 `startSection()` 会在该处添加一个空白页。
+
+与输入文字一样，`insertSectionBreak()` 也会替换选中的文本。
+
+## 纸张大小和页边距 [#paper-size-and-margins]
+
+之后要更改光标所在的节时，只需将要更改的值传给 `setSectionSetup()`：
+
+```ts
+import { PAGE_FORMATS } from '@tiptap-pro/extension-pagination'
+
+const { engine } = editor.storage.pagination
+
+if (engine) {
+  editor.commands.setSectionSetup(engine.getActiveSectionIndex(), { format: PAGE_FORMATS.A5 })
+}
+```
+
+要一次更改所有节，请使用 [`setPageSetup()`](/docs/pages/layout/page-format)。
+
+## 从奇数页开始章节 [#chapter-on-an-odd-page]
+
+要让章节从右侧页面开始，请将光标放在章节标题开头并调用：
+
+```ts
+editor.commands.insertSectionBreak('oddPage')
+```
+
+如果下一页的页码为偶数，Pages 会将该页留空，让章节从再下一页开始。
+
+## 在同一页上继续 [#continue-on-the-same-page]
+
+要在同一页开始新节，例如为了使用不同的[文本颜色](/docs/pages/layout/page-colors)，请调用：
+
+```ts
+editor.commands.insertSectionBreak('continuous')
+```
+
+如果纸张大小、方向或页边距与上一节不同，Pages 仍会让该节从新的一页开始。如果该节使用了新的纸张颜色，Pages 会从下一页起显示该颜色。要将一段文字分栏排版，请改用 [`setSectionColumns()`](/docs/pages/layout/section-columns)。
+
+## 移除一节 [#remove-a-section]
+
+要将光标所在的节与上一节合并，请调用：
+
+```ts
+const { engine } = editor.storage.pagination
+
+if (engine) {
+  editor.commands.removeSection(engine.getActiveSectionIndex())
+}
+```
+
+命令会保留文本，应用上一节的页面设置，并删除被移除节的页眉和页脚。用户在节的开头按 Backspace 时，编辑器也会执行相同的操作。
+
+横向排版的部分结束后，还要移除其后的纵向节，因为该节仍会从新的一页开始。
+
+## 以固定标题开头的文档 [#a-document-that-begins-with-a-fixed-title]
+
+Pages 将页面设置、页眉和页脚保存在第一个块之前的分节符中。用户删除所有内容后，分节符仍会保留在文档中，其后有一个可供输入的空行。如果 `doc` 节点必须以标题开头，该节点就没有空间容纳这个分节符，设置页面、页眉和页脚的命令也就无法生效。
+
+请允许在标题前放置分节符。自定义标题节点还需要设置 `group: 'block'`：
+
+```ts
+import { Node } from '@tiptap/core'
+import { pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+import StarterKit from '@tiptap/starter-kit'
+
+const ContractDocument = Node.create({
+  name: 'doc',
+  topNode: true,
+  content: 'sectionBreak? heading block*',
+})
+
+const extensions = [
+  StarterKit.configure({ document: false }),
+  ContractDocument,
+  Pagination.configure({ setup: pageSetup('A4') }),
+]
+```
+
+## 命令参数 [#command-arguments]
+
+节从 0 开始计数。
+
+| 命令                | 参数       | 类型                 | 默认值      | 描述                                                                                                                                                                                         |
+| ---------------------- | -------------- | -------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `insertSectionBreak()` | `kind`         | `SectionStart`       | `'nextPage'` | 节的起始位置：`'nextPage'`、`'oddPage'`、`'evenPage'` 或 `'continuous'`                                                                                                                |
+| `setSectionSetup()`    | `sectionIndex` | `number`             | 必填     | 要更改的节                                                                                                                                                                               |
+|                        | `changes`      | `Partial<PageSetup>` | 必填     | 要更改的内容：`format`、`orientation`、`margins`、用于设置颜色的 `theme`、`columns`、`pageNumbering`、`noteNumbering` 或 `notePlacement`                                                           |
+| `removeSection()`      | `sectionIndex` | `number`             | 必填     | 要与上一节合并的节                                                                                                                                                            |
+| `setPageSections()`    | `sections`     | `PageSection[]`      | 必填     | 文档的所有节，格式与 `engine.getSections()` 的返回值一致。如果您省略某一节或更改其 `startBlockIndex`，命令会删除该节的页眉和页脚。文本会保留 |
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/layout/sections/README.md. Change it there: the next sync overwrites edits made here. */}

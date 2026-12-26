@@ -1,0 +1,143 @@
+---
+title: 函数和常量
+description: Number Formats 导出的所有函数和常量，以及参数和返回值。
+keywords:
+  - formatNumber
+  - number format helpers
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 函数和常量 | Tiptap Number Formats 文档
+  description: Number Formats 导出的所有函数和常量，以及参数和返回值。
+  category: 编号格式
+---
+
+<Intro>
+查找 Number Formats 的函数和[常量](#constants)。从 `@tiptap-pro/extension-number-formats` 导入它们。它们无需编辑器即可在浏览器和服务器上运行。
+</Intro>
+
+以下两组函数分别有独立页面：
+
+- [命令和事务](/docs/number-formats/api-reference/commands)列出了修改文档的函数。
+- [编号模板](/docs/number-formats/api-reference/number-templates)列出了填充 `Section {1}.{2}` 等文本的函数。
+
+## 输出数字 [#write-a-number]
+
+要将数字输出为文本，请同时传入数字和格式名称：
+
+```ts
+import { formatNumber, numberFormatContextOf } from '@tiptap-pro/extension-number-formats'
+
+formatNumber(4, 'upperRoman') // 'IV'
+
+// With the formats and the language that the document stores
+formatNumber(4, 'cardinalText', numberFormatContextOf(editor.state.doc))
+```
+
+以下函数用于输出数字并读取文档为其存储的设置：
+
+| 名称                    | 参数                      | 返回值                                                                                                                                 |
+| ----------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `formatNumber`          | `value`, `format`, `context?`  | 文本形式的数字。函数将小于 1 的 `value` 按 1 处理，格式不存在时使用普通数字                    |
+| `numberFormatSample`    | `format`, `count?`, `context?` | 某种格式的前几个编号，例如 `'i, ii, iii, …'`。`count` 默认为 3                                                       |
+| `numberFormatContextOf` | `doc`                          | 文档的 `context`，即其中存储的格式和语言。`doc` 是 Tiptap 节点，不是 JSON，类型为 `NumberFormatsDocument` |
+
+未传入 `context` 时，函数仅使用内置格式和代码中定义的格式，并用英语拼写数字。`context` 的类型为 `NumberFormatContext`，您也可以自行编写：
+
+```ts
+formatNumber(4, 'cardinalText', { language: 'de' }) // 'vier'
+```
+
+[按指定格式输出数字](/docs/number-formats/write-counts/format-a-number)解释了格式无法表示某个数字时会发生什么。
+
+## 定义和检查格式 [#define-and-check-formats]
+
+[定义自己的格式](/docs/number-formats/formats/define)介绍如何使用这些函数，[格式定义](/docs/number-formats/api-reference/definitions)列出定义中的字段。
+
+| 名称                     | 参数            | 返回值                                                                                               |
+| ------------------------ | -------------------- | ----------------------------------------------------------------------------------------------------- |
+| `defineNumberFormat`     | `name`, `definition` | 无返回值。添加自定义格式，使用内置名称或错误的定义时抛出异常                   |
+| `numberFormatNames`      | `context?`           | 所有格式的名称：先是内置格式，然后是文档中的格式，最后是代码中定义的格式           |
+| `isNumberFormat`         | `value`, `context?`  | 是否存在具有此名称的格式                                                                |
+| `isNumberFormatName`     | `value`              | 文本能否作为名称：以字母开头，后面可接字母、数字和短横线，最多 64 个字符 |
+| `numberFormatDefinition` | `name`, `context?`   | 格式的定义，包括内置格式，或 `undefined`                                    |
+| `numberFormatProblem`    | `name`, `definition` | 说明 `defineNumberFormat` 会抛出异常的原因的英文文本，或 `null`                                   |
+
+要为表示格式名称的变量指定类型，请使用 `NumberFormat`。它接受任意文本，并提供内置名称的补全建议。`BuiltInNumberFormat` 只接受这些内置名称。
+
+## 语言 [#languages]
+
+| 名称                   | 参数         | 返回值                                                                                          |
+| ---------------------- | ----------------- | ------------------------------------------------------------------------------------------------ |
+| `defineNumberLanguage` | `tag`, `language` | 无返回值。添加用于拼写数字的语言，如果标签或语言有误则抛出异常    |
+| `numberLanguages`      | 无              | 所有语言的标签：`en`、`de` 以及您定义的标签，均为小写                    |
+| `isNumberLanguageTag`  | `value`           | 文本是否符合语言标签的形式，例如 `de-CH`。不要求已定义该语言 |
+
+[添加语言](/docs/number-formats/formats/language)中有完整示例，[语言字段](/docs/number-formats/api-reference/languages)列出了语言所需的内容。
+
+## 列表 [#lists]
+
+| 名称                | 参数                     | 返回值                                                                                              |
+| ------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `listMarkersOf`     | `doc`, `options?`, `context?` | [每个列表项的编号](/docs/number-formats/api-reference/list-numbering#read-the-numbers)及其位置               |
+| `listLevelsAt`      | `doc`, `position`, `options?` | [指定位置的列表层级](/docs/number-formats/api-reference/list-numbering#read-the-levels-at-a-position)，或 `null` |
+| `listLevelsProblem` | `levels`                      | 列表无法使用这些层级的原因，以英文文本表示，或为 `null`                                    |
+| `listLevelProblem`  | `level`                       | 同上，适用于单个层级                                                                               |
+| `listLevelsOf`      | `value`                       | 从存储的 JSON 中读取的层级，已移除类型错误的字段。如果不是数组则为 `null`       |
+
+## Word 文件 [#word-files]
+
+[Word 文件中的编号格式](/docs/number-formats/guides/word-files)介绍了如何在自己的转换器中使用这些函数。
+
+| 名称                    | 参数                        | 返回值                                                                                                                       |
+| ----------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `toOoxmlNumberFormat`   | `format`, `context?`             | Word 中的格式名称，形式为 `{ val, format? }`。`format` 是自定义格式的模式，例如 `001, 002, 003, ...`         |
+| `fromOoxmlNumberFormat` | `val`, `customFormat?`           | 带名称的 `{ format }`、Word 自定义格式的 `{ definition }`，或在没有匹配项时返回 `null`                   |
+| `toOoxmlListLevels`     | `levels`, `context?`             | Word 列表的九个层级                                                                                                |
+| `fromOoxmlListLevels`   | `levels`, `prefix?`              | `{ levels, definitions }`。用 `setNumberFormat()` 存储每条定义。其名称以 `prefix` 开头，默认为 `'word'` |
+| `toOoxmlListLevel`      | `numbering`, `level`, `context?` | 单个 Word 层级，形式为 `{ numFmt, lvlText, start }`。这里的 `numFmt` 是 `{ val: 'lowerLetter' }` 这样的对象                  |
+| `fromOoxmlListLevel`    | `level`                          | 单个列表的 `{ numberFormat, numberTemplate, start, definition? }`，对于项目符号列表则为 `null`                                   |
+
+另外三个列表函数用 `OoxmlListLevel` 类型表示 Word 的一个层级，字段名来自 Word 的 XML：
+
+| 字段          | 类型      | 描述                                                                    |
+| -------------- | --------- | ------------------------------------------------------------------------------ |
+| `numFmt`       | `string`  | `w:numFmt w:val`，例如 `lowerLetter`。必填                              |
+| `lvlText`      | `string`  | `w:lvlText w:val`，例如 `(%1)`。必填                                    |
+| `customFormat` | `string`  | `w:numFmt w:format`，即 `custom` 格式的模式                          |
+| `start`        | `number`  | `w:start w:val`                                                                |
+| `isLgl`        | `boolean` | `w:isLgl`，将文本中的所有编号都写为普通数字                     |
+| `lvlRestart`   | `number`  | `w:lvlRestart w:val`。设为 `0` 时，编号会延续而不会重新开始 |
+
+单个列表的 `numbering` 类型为 `ListNumberingAttributes`，包含 `numberFormat`、`numberTemplate` 和 `start` 字段。`toOoxmlNumberFormat` 的返回结果类型为 `OoxmlNumberFormat`。
+
+## 显示文档视图的编辑器 [#editors-that-show-a-view-of-the-document]
+
+Pages 会自行调用以下函数，因此使用 Pages 时您无需调用它们。这些函数用于自定义编辑器，该编辑器仅显示文档的一个视图，文档本身存储在编辑器外部：
+
+| 名称                      | 参数         | 作用                                                                                                                           |
+| ------------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `storedFormatsDeleteKeys` | `run`, `options?` | 返回让 Delete 和 Backspace 跳过隐藏块的键盘快捷键。`run(command, editor)` 在您的文档上运行命令 |
+| `withoutKnownFormats`     | `slice`, `doc`    | 返回粘贴的内容，移除其中不包含新格式或新语言的隐藏块                                                  |
+
+在 `options` 中，`beforeBackspace` 是优先尝试的命令，`accepts(doc)` 返回文档能否包含处理结果。如果它返回 `false`，快捷键会尝试下一种连接块的方式。相关类型为 `RunOnDocument` 和 `DeleteKeysOptions`。
+
+如果编辑操作删除了隐藏块，`NumberFormats` 扩展会恢复存储的格式。在显示视图的编辑器中，通过 `repair: false` 选项关闭此功能。对于文档本身，使用 `@tiptap/core` 中的 `getExtensionField()` 从扩展字段 `addDocumentPlugins` 获取插件，在选项中设置 `repair: true`，并用[事务函数](/docs/number-formats/api-reference/commands#transaction-functions)存储格式。选项类型为 `NumberFormatsOptions`。
+
+## 常量 [#constants]
+
+| 名称                             | 值                                                                                                                       |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `NUMBER_FORMATS`                 | 以数组表示的[内置格式](/docs/number-formats/api-reference/built-in-formats)名称                                                     |
+| `LIST_LEVELS`                    | 按名称列出的[列表样式](/docs/number-formats/guides/number-lists)。名称的类型为 `ListLevelPreset`                              |
+| `NUMBER_FORMATS_NODE`            | `'numberFormats'`，用于存储文档格式和语言的隐藏块的名称                          |
+| `NUMBER_FORMAT_DEFINITION_NODE`  | `'numberFormatDefinition'`，此块中各格式节点的名称，带有 `name` 和 `definition` 属性 |
+| `NUMBER_FORMATS_ATTRIBUTE`       | `'data-tt-number-formats'`，HTML 中隐藏块的属性                                                       |
+| `LIST_LEVELS_ATTRIBUTE`          | `'data-tt-list-levels'`，HTML 中列表的层级                                                                       |
+| `LIST_NUMBER_FORMAT_ATTRIBUTE`   | `'data-tt-number-format'`，HTML 中列表的格式                                                                     |
+| `LIST_NUMBER_TEMPLATE_ATTRIBUTE` | `'data-tt-number-template'`，HTML 中列表的模板                                                                 |
+| `LIST_MARKER_ATTRIBUTE`          | `'data-tt-list-marker'`，编辑器中列表项上的编号                                                            |
+| `LIST_MARKER_BOX_ATTRIBUTE`      | `'data-tt-list-marker-box'`，在通过 CSS 显示该编号的元素上存储的同一编号                                         |
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-number-formats/docs/api-reference/functions.md. Change it there: the next sync overwrites edits made here. */}

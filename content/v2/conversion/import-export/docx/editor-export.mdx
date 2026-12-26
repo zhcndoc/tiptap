@@ -1,0 +1,253 @@
+---
+title: 从你的编辑器导出 .docx
+tags:
+  - type: start
+  - type: beta
+meta:
+    title: 导出 DOCX | Tiptap 转换
+    description: 了解如何使用我们文档中的 Export 扩展，将 Tiptap 编辑器内容导出为 DOCX（Word）文件。
+    category: 转换
+---
+
+
+## 要求 [#requirements]
+
+<Accordions>
+    <Accordion title="1. 启用试用或订阅">
+        在您的账户中开始[免费试用](https://cloud.tiptap.dev/v2?trial=true)或[订阅 Start 套餐](https://cloud.tiptap.dev/v2/billing)。
+    </Accordion>
+    <Accordion title="2. 从私有注册表安装">
+        要安装此前端扩展，请按照[设置指南](/docs/v2/guides/pro-extensions)在 Tiptap 的私有 npm 注册表中完成身份验证。
+    </Accordion>
+</Accordions>
+
+<CodeDemo src="https://develop--tiptap-pro.netlify.app/preview/Extensions/ExportDocx" />
+
+使用 Tiptap 的 `@tiptap-pro/extension-export-docx` 将编辑器内容导出为 `.docx` 文件。此扩展将 `DOCX` 导出功能集成到编辑器中。
+
+由于 `exportDocx` 函数具有同构特性，您可以在任何 JavaScript 环境中使用此扩展，包括服务端应用。
+
+如果您希望由我们处理转换，也可以改用 [REST API](/docs/v2/conversion/import-export/docx/rest-api)。
+
+默认情况下，该扩展会将 Tiptap 节点映射为 DOCX 元素。如果你的内容包含自定义节点，请配置其 [导出行为](/docs/v2/conversion/import-export/docx/custom-node-conversion)，以确保它们被正确转换。
+
+## 安装 DOCX 导出扩展 [#install-the-docx-export-extension]
+
+Conversion 扩展发布在 Tiptap 的私有 npm 注册表中。请按照[私有注册表指南](/docs/v2/guides/pro-extensions)集成这些扩展。
+
+完成后，你可以安装并导入 **Export DOCX** 扩展包
+
+```bash
+npm i @tiptap-pro/extension-export-docx
+```
+
+使用导出扩展不需要任何 Tiptap Conversion 凭据，因为转换会立即在扩展中完成。
+
+```js
+import { ExportDocx } from '@tiptap-pro/extension-export-docx'
+```
+
+## 配置扩展 [#configuring-the-extension]
+
+`ExportDocx` 扩展可以通过一个 `ExportDocxOptions`（`object`）作为参数传入 `configure` 方法进行配置，包含以下属性：
+
+```ts
+// Import the ExportDocx extension
+import { ExportDocx } from '@tiptap-pro/extension-export-docx'
+
+const editor = new Editor({
+  extensions: [
+    // Other extensions ...
+    ExportDocx.configure({
+      onCompleteExport: (result: string | Buffer<ArrayBufferLike> | Blob | Stream) => void, // required
+      exportType: 'blob', // optional. Default: 'blob'
+      customNodes: [], // optional. Default: []
+      styleOverrides: {}, // optional. Default: {}
+    }),
+    // Other extensions ...
+  ],
+  // Other editor settings ...
+})
+```
+
+| 参数 | 描述 | 默认值 |
+|-----------|-------------|---------|
+| onCompleteExport | 一个**必填**的回调函数，接收导出的数据。然后您可以根据需要处理数据（例如提示下载文件） | `N/A` |
+| options | 用于配置部分导出行为的对象：<br/><br/>**exportType**：方法返回的数据类型：<br/>- **buffer**：返回 Node.js `Buffer`（仅限服务端）<br/>- **stream**：返回 Node.js `Stream`（仅限服务端）<br/>- **string**：返回 `String`<br/>- **blob**：返回 `Blob` | `blob` |
+| customNodes | 自定义节点定义数组。如果内容包含自定义节点，请在这里传入定义以确保正确转换 | `[]` |
+| styleOverrides | 包含要应用到导出文档的自定义样式的对象。用它覆盖默认导出样式 | `{}` |
+
+
+## 导出 DOCX 文件 [#export-a-docx-file]
+安装扩展后，您可以将编辑器中的内容转换为 `.docx`。
+
+在深入了解示例之前，我们先看一下编辑器命令中可用的 `exportDocx` 方法签名：
+
+```ts
+/**
+* Export the current document as a .docx file
+*
+* Notes: 'buffer' and 'stream' export types are only available in the server environment
+* as they use the Node Buffer and Stream APIs respectively
+*
+* @param onCompleteExport - Callback function to handle the exported file
+* @param options - Export options
+* @param customNodes - Custom node definitions to ensure proper conversion
+* @param styleOverrides - Custom styles to apply to the exported document
+* @example editor.commands.exportDocx((result) => {}, { exportType: 'buffer' }, [])
+*
+*/
+exportDocx: (options?: ExportDocxOptions) => Promise<string | Buffer<ArrayBufferLike> | Blob | Stream>
+```
+
+`exportDocx` 方法接受一个可选的 `ExportDocxOptions`（`object`）参数，它包含以下属性，可用来*覆盖*通过 `ExportDocx.configure` 方法配置的属性：
+
+| 参数 | 描述 | 默认值 |
+|-----------|-------------|---------|
+| onCompleteExport | 接收导出数据的**必填**回调函数（如果尚未在配置扩展时定义）。然后您可以按需处理数据（例如提示下载文件） | `N/A` |
+| options | 用于配置部分导出行为的对象：<br/><br/>**exportType**：方法返回的数据类型：<br/>- **buffer**：返回 Node.js `Buffer`（仅限服务端）<br/>- **stream**：返回 Node.js `Stream`（仅限服务端）<br/>- **string**：返回 `String`<br/>- **blob**：返回 `Blob` | `blob` |
+| customNodes | 自定义节点定义数组。如果内容包含自定义节点，请在这里传入定义以确保正确转换 | `[]` |
+| styleOverrides | 包含要应用到导出文档的自定义样式的对象。用它覆盖默认导出样式 | `{}` |
+
+```js
+// Import the ExportDocx extension
+import { ExportDocx } from '@tiptap-pro/extension-export-docx'
+
+// Setup you editor
+const editor = new Editor({
+  extensions: [
+    // Other extensions ...
+    ExportDocx.configure({
+      onCompleteExport: (result: string | Buffer<ArrayBufferLike> | Blob | Stream) => {}, // required
+      exportType: 'blob', // optional. Default: 'blob'
+      customNodes: [], // optional. Default: []
+      styleOverrides: {}, // optional. Default: {}
+    }),
+    // Other extensions ...
+  ],
+  // Other editor settings ...
+})
+
+// Declare some functions that will call the exportDocx method from your editor
+
+function handleExportDocx() {
+  // Call your editor's exportDocx method
+  editor
+    .chain()
+    // Method call without any overrides
+    // It will take the configuration set in the configure method
+    .exportDocx()
+    .run()
+}
+
+function handleExportDocxBuffer() {
+  // Call your editor's exportDocx method
+  editor
+    .chain()
+    // Method call with some overrides
+    .exportDocx({
+      // Override the onCompleteExport callback to handle the override exported type
+      onCompleteExport: (result: Buffer) => {
+        // Handle the exported file in a buffer format
+      },
+      // Override the export type
+      exportType: 'Buffer',
+    })
+    .run()
+}
+
+// Call those functions at any point in your application
+handleExportDocx()
+handleExportDocxBuffer()
+```
+
+### 工作原理 [#how-it-works]
+
+上面的示例完全在浏览器中运行，通过 ExportDocx 扩展生成一个 DOCX Blob，因为我们没有覆盖它，而 `exportType` 的默认值就是这个。然后我们以编程方式下载该文件。您可以调整这段逻辑，例如，将 blob 发送到服务器而不是下载。
+
+| 参数 | 描述 |
+|-----------|-------------|
+| onCompleteExport | 转换完成时，我们会收到转换的 `result`，它是回调函数唯一的参数。在此例中，结果是 `Blob`，因为我们已在 `options` 参数的 `exportType` 中声明所需的类型。之后您可以按自己喜欢的方式处理它，例如像上面的示例一样提示下载文件。 |
+| exportType | 我们使用默认的 `blob`，因此转换会返回 `Blob`。 |
+| customNodes | 由于未提供任何自定义节点，因此无需提供自定义节点映射。 |
+| styleOverrides | 我们不会提供样式覆盖设置，因此导出的文档会应用参考 Microsoft Word 常用默认设置定义的默认 `DOCX` 样式。 |
+
+## 服务端导出 [#server-side-export]
+
+对于需要复杂文档生成或希望减小客户端 bundle 体积的应用，你可以在服务器上导出 `.docx` 文件。
+
+为此，你需要从 `@tiptap-pro/extension-export-docx` 包中导入 `exportDocx` 函数，向其传入 Tiptap JSON 内容，并将转换结果返回给客户端。
+
+先来看一下 `exportDocx` 函数签名：
+
+```ts
+/**
+ * Export the current document as a .docx file
+ *
+ * Notes: 'buffer' and 'stream' export types are only available in the server environment
+ * as they use the Node Buffer and Stream APIs respectively
+ *
+ * @param options.document - The JSON representation of the document
+ * @param options.exportType - The type of export to perform
+ * @param options.customNodes - Custom node definitions
+ * @param options.styleOverrides - Style overrides for the exported document
+ * @example exportDocx({ document: editor.getJSON(), exportType: 'blob', customNodes: [], styleOverrides: {} })
+ */
+async function exportDocx ({ document, exportType, customNodes, styleOverrides }: ExportDocxOptions) {}
+```
+
+`exportDocx` 函数会返回一个已准备好并转换为任意格式的 `docx` 文档，这取决于所选择的导出类型。
+
+这里有一个在服务端使用 `Express` 和 `@tiptap-pro/extension-export-docx` 的简单示例：
+
+
+```ts
+import { exportDocx } from '@tiptap-pro/extension-export-docx'
+import express from 'express'
+
+const app = express()
+
+app.post('/export-docx', async (req, res) => {
+  try {
+    // Get Tiptap JSON content from the request or from your database
+    const { content } = req.body
+
+    // Convert Tiptap JSON to DOCX
+    const docxBuffer = await exportDocx({ document: content })
+
+    // Send as a downloadable file
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+    res.setHeader('Content-Disposition', 'attachment; filename="document.docx"')
+    res.send(docxBuffer)
+  } catch (error) {
+    res.status(500).json({ error: error.message })
+  }
+})
+```
+
+## 支持与限制 [#support-and-limitations]
+
+将 Tiptap JSON 导出为 `.docx` 文件可以处理大多数标准 Word 内容，但由于 DOCX 格式与 Tiptap 基于 CSS 的样式存在固有差异，**两者无法一一对应**。
+
+当前支持的功能和已知限制：
+
+| **功能**                      | **支持情况**                                                                |
+|----------------------------------|----------------------------------------------------------------------------|
+| **文本内容**                 | ✓ 基本文本、间距、标点                                         |
+| **文本格式**              | ✓ 粗体、斜体、下划线、删除线、对齐方式、行高           |
+| **块元素**               | ✓ 段落、标题（1–6 级）、引用块、有序列表和无序列表     |
+| **表格**                       | ✓ 基本结构、表头行、跨列合并                                    |
+| **链接**                        | ✓ 超链接                                                               |
+| **媒体（图片）**               | ✓ 内嵌图片，保留尺寸                                          |
+| **样式**                       | ✓ 字体系列*、字体颜色、字号、背景颜色、行高 |
+| **页眉与页脚**            | ~ 开发中                                                           |
+| **节和分页符**       | ~ 开发中                                                           |
+| **脚注与尾注**         | ~ 开发中                                                           |
+| **数学公式**                         | ~ 开发中                                                           |
+| **评论和修订**         | ✗                                                                          |
+| **目录**            | ✗                                                                          |
+| **高级格式**          | ✗ 分栏、文本方向、表单、宏、嵌入脚本                 |
+| **元数据**                     | ✗                                                                          |
+| **文本框、形状、SmartArt** | ✗                                                                          |
+
+<span style={{fontSize: '1rem'}}>* 只要打开 `.docx` 文件的操作系统安装了目标字体，就能支持相应的字体系列。</span>

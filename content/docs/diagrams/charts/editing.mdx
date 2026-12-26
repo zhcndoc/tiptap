@@ -1,0 +1,59 @@
+---
+title: '在图表中编辑'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '在图表中编辑 | Tiptap 图表文档'
+  description: '双击绘制图表中的文本（例如其标题或系列名称），将在其上方打开一个文本字段。'
+  category: 图表
+---
+
+用户双击已绘制图表中的文本（如标题或系列名称）即可在其上方的文本框中输入新内容。无需配置，只要编辑器可编辑就能使用。
+
+<HeaderDemo viewer view="preview" isLarge path="/Extensions/DiagramsRenameInChart" isPro />
+
+## 重命名文本 [#renaming-a-text]
+
+每种文本都通过相应命令处理：
+
+| 双击文本                             | 写入该文本的命令，其中                          |
+| -------------------------------- | --------------------------------------- |
+| 标题                        | `updateChartSpec`, `spec.title`         |
+| 轴标题                    | `updateChartAxis`，作为该轴的 `title`  |
+| 图例中的系列名称      | `updateChartData`，作为其列的标题    |
+| 类别标签，或饼图 | `updateChartData`，作为其行的标签单元格 |
+
+按 Enter 或将焦点移出输入框，会在单个撤销步骤中写入去除首尾空白的文本，并选中图表。文本为空或未更改时不会写入，按 Escape 取消。重命名后的列会保留其 ID，因此其 `spec.series` 条目仍然生效。部分图表的行为有所不同：
+
+- **行作为系列。** 对于 `encoding.seriesIn: 'rows'`，系列名称是行的标签单元格，类别标签是列标题。
+- **[只读](/docs/diagrams/data/sources#read-only)数据源。** 只有标题和轴标题会打开输入框，因为数据由数据源管理。
+- **值标签。** 沿值轴的数字不会被存储，因此双击它们不会打开任何内容。
+- **渲染器。** ECharts 和 D3 会打开输入框。自定义渲染器请参阅[图表中的文本](/docs/diagrams/renderers/custom#text-in-the-chart)。
+
+## 无绘制图表 [#without-a-drawn-chart]
+
+无需编辑器的 `/core` 入口导出了 `renameChartDataText`，可用于重命名图表数据中的系列或类别。它返回修改文本后的新图表数据，原有的 `data` 保持不变。如果目标不是该数据中的系列或类别（如未知列或超出末尾的行），它会返回 `null`。[`updateChartData`](/docs/diagrams/data/overview#updatechartdata) 将结果写入选中的图表。`editor` 来自[第一张图表](/docs/diagrams/getting-started/install#a-first-chart)，其中插入的图表仍处于选中状态。以下代码将其系列 `Revenue` 重命名为 `Sales`：
+
+```ts
+import { parseChartSyntax, renameChartDataText } from '@tiptap-pro/extension-diagrams/core'
+
+const { data } = parseChartSyntax('Month | Revenue\nJan | 120\nFeb | 150\nMar | 110')
+const renamed = renameChartDataText({
+  data,
+  target: { kind: 'series', column: 'revenue' },
+  text: 'Sales',
+})
+editor.commands.updateChartData({ data: renamed ?? data })
+```
+
+| Option     | Type              | Default  | Description                                                                                  |
+| ---------- | ----------------- | -------- | -------------------------------------------------------------------------------------------- |
+| `data`     | `ChartData`       | Required | The Chart Data                                                                               |
+| `encoding` | `ChartEncoding`   | None     | The chart's `spec.encoding`, so `seriesIn: 'rows'` counts                                    |
+| `target`   | `ChartTextTarget` | Required | `{ kind: 'series', column }` with a column id, or `{ kind: 'category', row }` counted from 0 |
+| `text`     | `string`          | Required | The new text                                                                                 |
+
+使用 `data.columns` 中的列 `id`。新图表的 ID 根据列标题生成，例如 `Revenue` 对应 `revenue`；如果标题重复，则生成 `revenue` 和 `revenue-2`。重命名列不会改变其 ID，因此以下示例中的列仍为 `revenue`。
+
+使用 `encoding: { seriesIn: 'rows' }` 时，目标位置按照图表中的数据布局确定。一个系列对应一行，其 `column` 值是标签对应的 ID，例如 `Jan` 对应 `jan`。一个类别对应一列，其 `row` 值从 0 开始计算系列所在的行。

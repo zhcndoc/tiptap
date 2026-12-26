@@ -1,0 +1,435 @@
+---
+title: 在编辑器中导入 .docx
+keywords: [ms word, microsoft word]
+tags:
+  - type: start
+  - type: beta
+  - type: version
+    label: v0.12.3
+meta:
+  title: 导入 DOCX | Tiptap 转换
+  description: 了解如何在我们的文档中使用 Import 扩展将 DOCX（Word）文档导入 Tiptap 编辑器。
+  category: 转换
+extension:
+  name: DOCX import
+  description: '将 Word 文档（DOCX）导入编辑器。'
+  type: extension
+  icon: Upload
+  group: conversion
+  package: '@tiptap-pro/extension-import-docx'
+---
+
+
+<EnterpriseCard variant="docx" renderMode="sidebar" disableWaitlist />
+
+## 要求 [#requirements]
+
+<Accordions>
+  <Accordion title="1. 启用试用或订阅">
+    在您的账户中开始[免费试用](https://cloud.tiptap.dev/v2?trial=true)或[订阅 Start 套餐](https://cloud.tiptap.dev/v2/billing)。
+  </Accordion>
+  <Accordion title="2. 从私有注册表安装">
+    要安装此类前端扩展，请按照 [设置指南](/docs/guides/pro-extensions) 通过身份验证访问 Tiptap 的私有 npm 注册表。
+  </Accordion>
+</Accordions>
+
+<CodeDemo isPro path="/Extensions/ImportDocx" />
+
+使用 `@tiptap-pro/extension-import-docx` 编辑器扩展将 `.docx` 文件转换为 Tiptap JSON 非常简单，该扩展可直接集成到您的 Tiptap 编辑器中。
+
+您也可以通过 [REST API](/docs/conversion/import/docx/rest-api) 导入。这两种方式使用相同的转换服务，并生成完全相同的内容输出。主要区别如下：
+
+|                        | 编辑器扩展                             | REST API                         |
+| ---------------------- | -------------------------------------------- | -------------------------------- |
+| 运行位置                | 你的编辑器（客户端）                    | Tiptap 云（服务端）       |
+| 脚注和尾注 | 通过 Pages 自动应用；数据在回调中提供 | 在响应中返回             |
+| 页眉和页脚    | 通过 Pages 扩展自动应用             | 作为单独的数据字段返回 |
+| 未知内容        | 按你的编辑器架构重新写入         | 原始 JSON，不进行架构过滤    |
+
+如果您需要服务端处理或原始未过滤的 JSON，请选择 REST API。
+
+## 安装 DOCX 导入扩展 [#install-the-docx-import-extension]
+
+转换扩展发布在 Tiptap 的私有 npm 注册表中。请按照 [私有注册表指南](/docs/guides/pro-extensions) 集成这些扩展。
+
+安装 Tiptap 导入扩展包：
+
+```bash
+npm i @tiptap-pro/extension-import-docx
+```
+
+请确保您的编辑器包含处理 DOCX 内容所需的所有 Tiptap 扩展。完整的扩展列表、配置以及各自处理的内容，请参见 [ConvertKit](/docs/conversion/import/docx/convertkit) 页面。
+
+## 所需扩展 [#required-extensions]
+
+安装 [ConvertKit](/docs/conversion/import/docx/convertkit)：它捆绑了导入器所需的每个扩展：标准节点和 mark，`TextStyleKit` 用于颜色/字体/大小/行高/背景，预配置为 `['paragraph', 'heading']` 的 `TextAlign`，带有 `multicolor: true` 的 `Highlight`，带有 DOCX 裁剪属性的 `Image`，用于支持 DOCX 的表格的 `ConvertTableKit`，以及 `PageBreak`：
+
+```ts
+import { ConvertKit } from '@tiptap-pro/extension-convert-kit'
+
+new Editor({ extensions: [ConvertKit] })
+```
+
+如果您需要将捆绑扩展中的某一个替换为自己的实现，可以通过 `ConvertKit.configure({ slot: false })` 禁用任意单个 slot（例如，与 [Pages 扩展](/docs/pages/previous/getting-started/overview) 配合时，设置 `table: false`，并改为注册来自 `@tiptap-pro/extension-pages-tablekit` 的 `TableKit`）。完整的 slot 列表请参见 [ConvertKit 参考文档](/docs/conversion/import/docx/convertkit)。
+
+## 配置 [#configure]
+
+将 Import 扩展添加到您的编辑器设置中。
+
+```ts
+import { ImportDocx } from '@tiptap-pro/extension-import-docx'
+
+const editor = new Editor({
+  extensions: [
+    // 其他扩展 ...
+    ImportDocx.configure({
+      token: 'your-jwt', // 用于身份验证的 JWT（参见身份验证文档）
+      imageUploadConfig: {
+        url: 'https://your-image-upload-endpoint.com',
+      },
+    }),
+    // 其他扩展 ...
+  ],
+  // 其他编辑器设置 ...
+})
+```
+
+| Property            | Description                                                                                                                                                                                                                                                                                                  |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `token`             | 您的服务器为转换服务生成的 JWT。这是请求所需的唯一凭证。请参阅[Authentication](/docs/authentication)，了解如何发出一个。对于每次导入的新令牌，请参阅[传递新令牌](#pass-a-fresh-token-on-each-import)。                                                       |
+| `endpoint`          | The Convert API base URL. Set it only to point at another deployment. When set, it overrides `region`.                                                                                                                                                                                                       |
+| `region`            | The Tiptap Cloud region that runs the conversion, `'eu'` or `'us'`. Defaults to `'eu'`. Ignored when `endpoint` is set.                                                                                                                                                                                      |
+| `imageUploadConfig` | Structured configuration for image uploads during import. See [Image upload configuration](#image-upload-configuration) for details.                                                                                                                                                                         |
+| `prosemirrorNodes`  | Renames the node types the import produces, for schemas that use different names. See [custom node mapping](/docs/conversion/import/docx/custom-node-mapping).                                                                                                                                                    |
+| `prosemirrorMarks`  | Renames the mark types the import produces, and maps Word character styles onto marks. See [custom mark mapping](/docs/conversion/import/docx/custom-mark-mapping).                                                                                                                                               |
+| `cssStyles`         | Opts into extracting the document's default styles as CSS so you can apply them to the editor. See [CSS injection](/docs/conversion/import/docx/css-injection).                                                                                                                                                   |
+| `trackedChanges`    | Decides what happens to Word insertions and deletions: keep them as suggestions, apply them, or discard them. Defaults to `auto`, which chooses based on your schema. See [tracked changes](/docs/conversion/import/docx/tracked-changes).                                                                        |
+| `taskLists`         | Whether Word checkbox lists become `taskList` / `taskItem` nodes. `'auto'` (default) imports them when both nodes are in your editor schema, which is the case with `ConvertKit`. `'import'` forces it, `'ignore'` turns it off. See [Task lists](/docs/conversion/content-types/text-and-formatting/task-lists). |
+
+<include>../../_shared/_regional-endpoints.mdx</include>
+
+## 图片上传配置 [#image-upload-configuration]
+
+`imageUploadConfig` 选项让您可以配置转换服务如何将 DOCX 文件中找到的图片上传到您的服务器。这取代了已弃用的 `imageUploadCallbackUrl` 字符串选项，并使您能够完全控制请求头、HTTP 方法和查询参数。
+
+```ts
+ImportDocx.configure({
+  token: 'your-jwt',
+  imageUploadConfig: {
+    url: 'https://your-server.com/upload-image',
+    headers: {
+      Authorization: 'Bearer your-upload-token',
+      'X-Custom-Header': 'custom-value',
+    },
+    method: 'PUT',
+    queryParams: {
+      bucket: 'images',
+      folder: 'docx-imports',
+    },
+  },
+})
+```
+
+| 属性      | 类型                     | 必需 | Description                                                                                                                                                                                                               |
+| ------------- | ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`         | `string`                 | 是      | 接收上传图片的端点 URL。必须是有效的 HTTP 或 HTTPS URL。生产环境请使用 HTTPS：下面的请求头会随每次上传发送，HTTP 端点会暴露其中携带的凭据。 |
+| `headers`     | `Record<string, string>` | 否       | 转换服务在上传图片时转发的额外 HTTP 请求头。适用于身份验证（例如 Bearer token、API key）。请使用由请求头名称到值组成的普通对象。                                  |
+| `method`      | `string`                 | 否       | 用于上传图片的 HTTP 方法。默认为 `POST`。                                                                                                                                                                |
+| `queryParams` | `Record<string, string>` | 否       | 由转换服务附加到上传 URL 的查询参数。                                                                                                                                                       |
+
+<Callout title="从 imageUploadCallbackUrl 迁移" type="warning">
+  `imageUploadCallbackUrl` 选项已弃用。请改用 `imageUploadConfig`：
+
+```ts
+// 之前（已弃用）
+ImportDocx.configure({
+  imageUploadCallbackUrl: 'https://your-server.com/upload-image',
+})
+
+// 之后
+ImportDocx.configure({
+  imageUploadConfig: {
+    url: 'https://your-server.com/upload-image',
+  },
+})
+```
+
+如果同时提供了 `imageUploadConfig` 和 `imageUploadCallbackUrl`，则以 `imageUploadConfig` 为准，并会输出一条控制台警告。
+
+</Callout>
+
+## 导入 DOCX 文件 [#import-a-docx-file]
+
+配置好扩展后，您就可以导入用户选择的 DOCX 文件。
+
+### 基础导入 [#basic-import]
+
+最简单的方法是直接将文件传递给 `importDocx` 命令。在这里，它会用转换后的内容替换当前编辑器内容，并聚焦编辑器：
+
+```ts
+editor.chain().focus().importDocx({ file }).run()
+```
+
+在大多数情况下，这一行代码就足以让用户导入 `.docx` 文件。该扩展会负责将文件发送到转换端点、获取转换后的 Tiptap JSON，并将其插入编辑器。
+
+### 导入处理 [#import-handling]
+
+为了在导入过程结束后拥有更多控制权，您可以使用 `onImport` 回调来处理转换结果。此回调会提供转换后的内容、发生的任何错误，以及一个名为 `setEditorContent` 的函数，用于将 `context.content` 中的内容插入编辑器。如果您不提供 `onImport` 回调，扩展会自动将内容插入编辑器，但您将无法处理错误或加载状态等其他事项。
+
+```ts
+editor
+  .chain()
+  .importDocx({
+    file,
+    onImport(context) {
+      // 区分联合：先处理失败分支。
+      if (context.error) {
+        showErrorToast({ message: context.error.message })
+        return
+      }
+
+      const { setEditorContent, content } = context
+
+      // 您可以在插入之前修改内容。
+      content.content?.push({
+        type: 'paragraph',
+        content: [{ type: 'text', text: 'Hello!' }],
+      })
+
+      // 例如，您可以更改应用程序的加载状态
+      isLoading = false
+
+      // 插入（可能已修改的）内容。将其传递给回调中提供的
+      // `setEditorContent` 函数，它会正确处理相关联动
+      //（包括在注册了 Pages 时自动应用页眉/页脚）。
+      setEditorContent(content)
+    },
+  })
+  .focus()
+  .run()
+```
+
+在上面的示例中，我们控制的操作包括：
+
+| 操作            | Description                                                                                                                                                                                                                                                                         |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 错误处理       | 如果转换失败，您可以显示提示消息或记录错误。                                                                                                                                                                                                                  |
+| 内容修改 | 您可以根据需要插入额外节点、移除某些节点，或以其他方式调整转换后的 Tiptap JSON。                                                                                                                                                                          |
+| 编辑器插入     | 如果您想依赖扩展的默认插入行为（替换编辑器内容），可以调用回调中提供的 `setEditorContent()` 函数。如果您自行修改了内容，则必须手动使用 `editor.commands.setContent(content)` 进行设置。 |
+
+### 在每次导入时传递新令牌 [#pass-a-fresh-token-on-each-import]
+
+转换令牌应该是短暂的（请参阅[Authentication](/docs/authentication)）。 `ImportDocx.configure()` 中的 `token` 在编辑器的生命周期内保持不变，因此在每次导入之前获取新令牌并将其传递给 `importDocx` 命令。该命令还采用 `imageUploadConfig`，对于检查相同令牌的上传端点：
+
+```ts
+async function importFile(file: File) {
+  // Your server issues a new JWT for the Convert service.
+  const token = await fetchConvertToken()
+
+  editor
+    .chain()
+    .focus()
+    .importDocx({
+      file,
+      token,
+      imageUploadConfig: {
+        url: 'https://your-server.com/upload-image',
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    })
+    .run()
+}
+```
+
+传入命令的值仅应用于本次导入。若命令未接收 `token` 或 `imageUploadConfig`，导入会使用 `ImportDocx.configure()` 中配置的值。每次调用的 `imageUploadConfig` 会完整替换已配置的对象，因此需要重复设置在 `ImportDocx.configure()` 中的 `method`、`queryParams` 或其他 `headers`。
+
+## Headers & Footers [#headers-and-footers]
+
+当导入包含页眉和页脚的 `.docx` 文件时，如果已安装 [Pages 扩展](/docs/pages/previous/getting-started/overview)，导入扩展会自动检测并应用它们。没有 Pages 时，页眉/页脚数据仍会返回给你的 `onImport` 回调（见下方 [手动处理](#manual-handling)），但没有地方可以渲染。请安装 Pages 以便它们在编辑器中可见。
+
+### 自动处理 [#automatic-handling]
+
+如果你的编辑器中注册了 Pages 扩展，在调用 `setEditorContent()` 时，页眉和页脚会自动应用：
+
+```ts
+editor
+  .chain()
+  .importDocx({
+    file,
+    onImport(context) {
+      if (context.error) {
+        console.error(context.error)
+        return
+      }
+
+      // 页眉和页脚会与正文内容一起自动应用
+      context.setEditorContent()
+    },
+  })
+  .focus()
+  .run()
+```
+
+一次导入会定义整个文档。文件未包含的页眉、页脚、脚注或尾注插槽会被清除，因此页面上不会残留上一次导入的内容。如果文件没有首页或奇偶页变体，这些变体也会被关闭。
+
+如果没有安装 Pages 扩展，页眉和页脚数据仍可在 `onImport` 回调中获取，但不会自动应用到编辑器中。
+
+### 手动处理 [#manual-handling]
+
+`onImport` 回调提供所有页眉和页脚字段，供手动处理：
+
+```ts
+editor
+  .chain()
+  .importDocx({
+    file,
+    onImport(context) {
+      if (context.error) {
+        console.error(context.error)
+        return
+      }
+
+      // Access header/footer data directly
+      const {
+        header, // Default header (Tiptap JSON or null)
+        footer, // Default footer (Tiptap JSON or null)
+        headerFirstPage, // First page header (Tiptap JSON or null)
+        footerFirstPage, // First page footer (Tiptap JSON or null)
+        headerOdd, // Odd page header (Tiptap JSON or null)
+        footerOdd, // Odd page footer (Tiptap JSON or null)
+        headerEven, // Even page header (Tiptap JSON or null)
+        footerEven, // Even page footer (Tiptap JSON or null)
+      } = context
+
+      // Set body content without automatic header/footer application
+      editor.commands.setContent(context.content)
+
+      // Apply headers and footers via Pages commands. Clear the slots the
+      // file does not carry, so nothing from a previous import stays.
+      if (header) editor.commands.setHeader(header)
+      else editor.commands.unsetHeader()
+      if (footer) editor.commands.setFooter(footer)
+      else editor.commands.unsetFooter()
+
+      editor.commands.setDifferentFirstPage(Boolean(headerFirstPage || footerFirstPage))
+      if (headerFirstPage) editor.commands.setHeaderFirstPage(headerFirstPage)
+      else editor.commands.unsetHeader('first')
+      if (footerFirstPage) editor.commands.setFooterFirstPage(footerFirstPage)
+      else editor.commands.unsetFooter('first')
+
+      // Word shows the default header on odd pages, so the odd slot falls back to it
+      const hasOddEven = Boolean(headerOdd || headerEven || footerOdd || footerEven)
+      editor.commands.setDifferentOddEven(hasOddEven)
+      const oddHeader = hasOddEven ? (headerOdd ?? header) : null
+      const oddFooter = hasOddEven ? (footerOdd ?? footer) : null
+      if (oddHeader) editor.commands.setHeaderOdd(oddHeader)
+      else editor.commands.unsetHeader('odd')
+      if (headerEven) editor.commands.setHeaderEven(headerEven)
+      else editor.commands.unsetHeader('even')
+      if (oddFooter) editor.commands.setFooterOdd(oddFooter)
+      else editor.commands.unsetFooter('odd')
+      if (footerEven) editor.commands.setFooterEven(footerEven)
+      else editor.commands.unsetFooter('even')
+    },
+  })
+  .focus()
+  .run()
+```
+
+### 可用字段 [#available-fields]
+
+| 字段             | Description                                                                        |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| `header`          | 默认页眉内容，格式为 Tiptap JSON，或 `null`                                   |
+| `footer`          | 默认页脚内容，格式为 Tiptap JSON，或 `null`                                   |
+| `headerFirstPage` | 首页页眉（当 Word 中启用“首页不同”时），或 `null`      |
+| `footerFirstPage` | 首页页脚（当 Word 中启用“首页不同”时），或 `null`      |
+| `headerOdd`       | 奇数页页眉（当 Word 中启用“奇偶页不同”时），或 `null`  |
+| `footerOdd`       | 奇数页页脚（当 Word 中启用“奇偶页不同”时），或 `null`  |
+| `headerEven`      | 偶数页页眉（当 Word 中启用“奇偶页不同”时），或 `null` |
+| `footerEven`      | 偶数页页脚（当 Word 中启用“奇偶页不同”时），或 `null` |
+
+### 页码字段 [#page-number-fields]
+
+Word 页眉和页脚通常包含渲染为实时页码的 `PAGE` 和 `NUMPAGES` 字段代码。默认情况下，安装 [Pages 扩展 ](/docs/pages/previous/getting-started/overview) 时，`importDocx` 会将这些字段转换为文本标记。如果没有页面重命名，转换服务会发出 `{page}` 和 `{numpages}`。 Pages 渲染 `{page}`，但不渲染 `{numpages}`，因为总页数的默认名称是 `{total}`。要在编辑器中显示总计并将其导出为实时 Word 字段，请将 Pages 标记重命名为 `Pages.configure({ placeholders: { total: 'numpages' } })`。
+
+当您重命名这些内置占位符时，导入器会将您的注册表转发给转换服务，以便输出相同的名称：
+
+```ts
+import { Pages } from '@tiptap-pro/extension-pages'
+
+Pages.configure({
+  placeholders: { total: 'pages' },
+})
+
+// 一个 Word `NUMPAGES` 字段现在会以 `{pages}` 的形式导入，编辑器
+// 预览会实时替换它，而导出时会将其还原为 `NUMPAGES`
+// 字段。
+```
+
+此连接是自动的：`importDocx` 会读取 `Pages.options.placeholders` 并将其转发给转换服务。你无需在 `onImport` 回调中做任何事情。
+
+#### 禁用令牌翻译 [#disabling-token-translation]
+
+在导入命令中传入 `placeholders: false` 即可选择不启用。此时，Word 缓存的数值会直接作为纯文本传递。这是历史行为，在下游没有安装 Pages 扩展时很有用：
+
+```ts
+editor.chain().importDocx({ file, placeholders: false }).run()
+```
+
+当省略 `placeholders` 时，只要安装了 Pages 扩展，该命令就会默认选择加入，除非您已禁用 `Pages.configure({ placeholders: false })` 的令牌替换，在这种情况下，该命令将保持关闭状态。无论如何，传递 `true` 强制转换。 `true` 在重命名页面配置时保留令牌名称，否则使用默认名称。显式的 `{ page?, total? }` 重命名映射也会强制进行翻译，并优先于编辑器的页面配置。
+
+## 脚注和尾注 [#footnotes-and-endnotes]
+
+导入 API 会从 DOCX 文件中提取脚注和尾注内容。文档正文中的内联引用会表示为 `footnoteReference` 和 `endnoteReference` 节点，每个节点都带有一个 `noteId` 属性，且注释内容会以这些 id 为键进行提供。
+
+`onImport` 回调的 `ImportContext` 同时包含这两组数据：
+
+```js
+editor
+  .chain()
+  .importDocx({
+    file,
+    onImport(context) {
+      if (context.error) return
+
+      context.footnotes // Record<noteId, JSONContent>, 每个 id 对应的脚注内容
+      context.endnotes // Record<noteId, JSONContent>, 每个 id 对应的尾注内容
+
+      context.setEditorContent(context.content)
+    },
+  })
+  .run()
+```
+
+<Callout title="与 Tiptap Pages 自动应用" type="idea">
+  当 [Pages 扩展](/docs/pages/previous/getting-started/overview) 与 [脚注](/docs/pages/previous/core-concepts/footnotes) 和/或 [尾注](/docs/pages/previous/core-concepts/endnotes) 一起启用时，导入的注释会自动应用：标记会在正文中渲染，脚注内容会进入每页的脚注区域， 尾注内容会进入文档末尾的尾注列表，并且编号与源文档保持一致。无需额外配置。
+</Callout>
+
+如果不使用 Pages，`footnoteReference` / `endnoteReference` 节点需要一个[自定义扩展](/docs/editor/extensions/custom-extensions/extend-existing)才能在编辑器中渲染。`ImportContext` 上的数据已经提供了构建你自己的展示所需的一切。
+
+## 警告和错误 [#warnings-and-errors]
+
+`onImport` context 上的每次导入都会返回一个 `logs` 对象，其中包含 `warn` 和 `error` 数组。警告意味着某些内容没有进入文档，因此值得向上传文件的用户展示。
+
+```ts
+editor
+  .chain()
+  .importDocx({
+    file,
+    onImport(context) {
+      for (const warning of context.logs.warn) {
+        console.warn(warning.message)
+      }
+
+      context.setEditorContent()
+    },
+  })
+  .run()
+```
+
+最常见的警告是图片无法导入，通常意味着没有设置 `imageUploadConfig`。请参阅[图像处理](/docs/conversion/import/docx/image-handling)。
+
+## 支持与限制 [#support-and-limitations]
+
+有关管道各阶段支持哪些文档特性的详细说明，请参见[支持的特性](/docs/conversion/getting-started/feature-support-matrix)矩阵。

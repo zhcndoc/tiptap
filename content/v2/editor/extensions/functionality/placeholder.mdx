@@ -1,0 +1,153 @@
+---
+title: 占位符扩展
+tags:
+  - type: image
+    src: https://img.shields.io/npm/v/@tiptap/extension-placeholder.svg?label=version
+    url: https://www.npmjs.com/package/@tiptap/extension-placeholder
+    label: 版本
+  - type: image
+    src: https://img.shields.io/npm/dm/@tiptap/extension-placeholder.svg
+    url: https://npmcharts.com/compare/@tiptap/extension-placeholder?minimal=true
+    label: 下载量
+meta:
+  title: 占位符扩展 | Tiptap 编辑器文档
+  description: 为您的 Tiptap 编辑器配置一个有用的占位符，以填充空白。了解如何在文档中设置和使用它！
+  category: 编辑器
+extension:
+  name: 占位符
+  link: https://github.com/ueberdosis/tiptap/tree/main/packages/extension-placeholder
+  description: 配置一条有用的占位提示，填补空白。
+  type: extension
+  icon: Ghost
+---
+
+
+该扩展提供了占位符支持。给你的用户一个小提示，告诉他们应该写些什么。如果你愿意，可以自定义一些内容。
+
+<CodeDemo path="/Extensions/Placeholder" />
+
+## 安装 [#install]
+
+```bash
+npm install @tiptap/extension-placeholder
+```
+
+### 额外设置 [#additional-setup]
+
+占位符是通过 CSS 显示的。
+
+**仅在空编辑器的第一行显示占位符。**
+
+```
+.tiptap p.is-editor-empty:first-child::before {
+  color: #adb5bd;
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+```
+
+**在每个新行上显示占位符。**
+
+```
+.tiptap p.is-empty::before {
+  color: #adb5bd;
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+```
+
+## 设置 [#settings]
+
+### emptyEditorClass
+
+如果编辑器为空，添加的 CSS 类。
+
+默认值：`'is-editor-empty'`
+
+```js
+Placeholder.configure({
+  emptyEditorClass: 'is-editor-empty',
+})
+```
+
+### emptyNodeClass
+
+如果节点为空，添加的 CSS 类。
+
+默认值：`'is-empty'`
+
+```js
+Placeholder.configure({
+  emptyNodeClass: 'my-custom-is-empty-class',
+})
+```
+
+### 占位符 [#placeholder]
+
+作为 `data-placeholder` 属性添加的占位符文本。
+
+默认值：`'Write something …'`
+
+```js
+Placeholder.configure({
+  placeholder: '我的自定义占位符',
+})
+```
+
+您甚至可以使用一个函数，根据节点添加占位符：
+
+```js
+Placeholder.configure({
+  placeholder: ({ node }) => {
+    if (node.type.name === 'heading') {
+      return '标题是什么？'
+    }
+
+    return '您能提供更多上下文吗？'
+  },
+})
+```
+
+### showOnlyWhenEditable
+
+仅在编辑器可编辑时显示装饰。
+
+默认值：`true`
+
+```js
+Placeholder.configure({
+  showOnlyWhenEditable: false,
+})
+```
+
+### showOnlyCurrent
+
+仅在当前选定的节点中显示装饰。
+
+默认值：`true`
+
+```js
+Placeholder.configure({
+  showOnlyCurrent: false,
+})
+```
+
+### includeChildren
+
+也为嵌套节点显示装饰。
+
+默认值：`false`
+
+```js
+Placeholder.configure({
+  includeChildren: true,
+})
+```
+
+## 源代码 [#source-code]
+
+[packages/extension-placeholder/](https://github.com/ueberdosis/tiptap/blob/main/packages/extension-placeholder/)

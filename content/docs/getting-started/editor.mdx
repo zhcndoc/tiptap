@@ -1,0 +1,386 @@
+---
+title: 编辑器快速入门
+keywords: [first editor, hello world]
+meta:
+  title: 编辑器快速入门 | Tiptap 中文文档
+  description: 在 React、Vue、Next.js 或原生 JavaScript 中安装开源的 Tiptap 编辑器，创建第一个可以输入内容的编辑器。
+  category: 编辑器
+---
+
+import { BlocksIcon, PaletteIcon, SaveIcon, ServerIcon } from 'lucide-react'
+import { Step, Steps } from 'fumadocs-ui/components/steps'
+import { Tab, Tabs } from '@/components/synced-tabs'
+
+<Intro>
+在应用中开始使用开源的 Tiptap 编辑器。
+</Intro>
+
+只需四步，即可安装编辑器、输入文本、设置格式，并以 Tiptap JSON 形式读取结果。无需注册账户。
+
+Tiptap 不自带工具栏或菜单，这些需要您自己构建。如果希望从现成的界面开始，请使用 [Simple editor](/docs/ui-components/templates/simple-editor)，这是一个免费的 React 模板。
+
+<Steps>
+<Step>
+
+## 安装 Tiptap [#install-tiptap]
+
+选择您的框架，本页的每个步骤都会显示相应代码。对于 Svelte 或 Nuxt 等其他框架，请参阅[框架指南](/docs/editor/getting-started/install)。
+
+<Tabs groupId="framework" persist items={['React', 'Vue', 'Next.js', 'JavaScript']}>
+<Tab value="React">
+
+如果还没有项目，请先创建一个：
+
+```bash
+npm create vite@latest my-editor -- --template react-ts --no-interactive
+cd my-editor
+```
+
+然后安装 Tiptap：
+
+```bash
+npm install @tiptap/react @tiptap/pm @tiptap/starter-kit
+```
+
+</Tab>
+<Tab value="Vue">
+
+如果还没有项目，请先创建一个：
+
+```bash
+npm create vue@latest my-editor -- --ts
+cd my-editor
+```
+
+然后安装 Tiptap：
+
+```bash
+npm install @tiptap/vue-3 @tiptap/pm @tiptap/starter-kit
+```
+
+</Tab>
+<Tab value="Next.js">
+
+如果还没有项目，请先创建一个：
+
+```bash
+npx create-next-app@latest my-editor --yes
+cd my-editor
+```
+
+然后安装 Tiptap：
+
+```bash
+npm install @tiptap/react @tiptap/pm @tiptap/starter-kit
+```
+
+</Tab>
+<Tab value="JavaScript">
+
+如果还没有项目，请先创建一个：
+
+```bash
+npm create vite@latest my-editor -- --template vanilla --no-interactive
+cd my-editor
+```
+
+然后安装 Tiptap：
+
+```bash
+npm install @tiptap/core @tiptap/pm @tiptap/starter-kit
+```
+
+</Tab>
+</Tabs>
+
+编辑器的所有功能（如标题、列表和表格）都由扩展提供。[StarterKit](/docs/editor/extensions/functionality/starterkit) 打包了大多数编辑器需要的扩展，例如标题、列表和粗体文本。
+
+</Step>
+<Step>
+
+## 添加编辑器 [#add-the-editor]
+
+<Tabs groupId="framework" persist items={['React', 'Vue', 'Next.js', 'JavaScript']}>
+<Tab value="React">
+
+创建编辑器组件：
+
+```tsx title="src/Tiptap.tsx"
+import { EditorContent, useEditor } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+
+export default function Tiptap() {
+  const editor = useEditor({
+    extensions: [StarterKit],
+    content: '<p>Hello World!</p>',
+  })
+
+  return <EditorContent editor={editor} />
+}
+```
+
+然后替换 `src/App.tsx` 中的全部内容来显示该组件：
+
+```tsx title="src/App.tsx"
+import Tiptap from './Tiptap'
+
+export default function App() {
+  return <Tiptap />
+}
+```
+
+</Tab>
+<Tab value="Vue">
+
+创建编辑器组件：
+
+```html title="src/components/Tiptap.vue"
+<script setup lang="ts">
+  import { EditorContent, useEditor } from '@tiptap/vue-3'
+  import StarterKit from '@tiptap/starter-kit'
+
+  const editor = useEditor({
+    extensions: [StarterKit],
+    content: '<p>Hello World!</p>',
+  })
+</script>
+
+<template>
+  <EditorContent :editor="editor" />
+</template>
+```
+
+然后替换 `src/App.vue` 中的全部内容来显示该组件：
+
+```html title="src/App.vue"
+<script setup lang="ts">
+  import Tiptap from './components/Tiptap.vue'
+</script>
+
+<template>
+  <Tiptap />
+</template>
+```
+
+</Tab>
+<Tab value="Next.js">
+
+创建编辑器组件。Next.js 在服务端也会渲染组件，因此请设置 `immediatelyRender: false`，让 Tiptap 仅在浏览器中创建编辑器：
+
+```tsx title="components/Tiptap.tsx"
+'use client'
+
+import { EditorContent, useEditor } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+
+export default function Tiptap() {
+  const editor = useEditor({
+    extensions: [StarterKit],
+    content: '<p>Hello World!</p>',
+    immediatelyRender: false,
+  })
+
+  return <EditorContent editor={editor} />
+}
+```
+
+然后替换 `app/page.tsx` 中的全部内容来显示该组件。在新建的 Next.js 项目中，需用 `Suspense` 包裹编辑器，否则 `npm run build` 会失败：
+
+```tsx title="app/page.tsx"
+import { Suspense } from 'react'
+import Tiptap from '../components/Tiptap'
+
+export default function Home() {
+  return (
+    <Suspense>
+      <Tiptap />
+    </Suspense>
+  )
+}
+```
+
+</Tab>
+<Tab value="JavaScript">
+
+在 `index.html` 中，将 `<div id="app"></div>` 替换为用于放置编辑器的元素：
+
+```html title="index.html"
+<div id="editor"></div>
+```
+
+然后用编辑器代码替换 `src/main.js` 中的全部内容：
+
+```js title="src/main.js"
+import './style.css'
+import { Editor } from '@tiptap/core'
+import StarterKit from '@tiptap/starter-kit'
+
+new Editor({
+  element: document.querySelector('#editor'),
+  extensions: [StarterKit],
+  content: '<p>Hello World!</p>',
+})
+```
+
+</Tab>
+</Tabs>
+
+运行 `npm run dev` 并打开输出的地址。您会看到没有边框的“Hello World!”，点击即可输入。
+
+</Step>
+<Step>
+
+## 设置样式 [#style-it]
+
+Tiptap 仅添加编辑器正常工作所需的 CSS，外观由您决定。请将以下规则添加到应用已加载的样式表中。`.tiptap` 类选择用户进行输入的区域：
+
+<Tabs groupId="framework" persist items={['React', 'Vue', 'Next.js', 'JavaScript']}>
+<Tab value="React">
+
+```css title="src/index.css"
+.tiptap {
+  max-width: 40rem;
+  min-height: 10rem;
+  margin: 2rem auto;
+  padding: 1rem;
+  border: 1px solid #ccc;
+  border-radius: 0.5rem;
+  text-align: start;
+}
+```
+
+</Tab>
+<Tab value="Vue">
+
+在新建项目中，请替换此文件的全部内容，因为初始样式会隐藏粗体效果并让编辑器变窄：
+
+```css title="src/assets/main.css"
+.tiptap {
+  max-width: 40rem;
+  min-height: 10rem;
+  margin: 2rem auto;
+  padding: 1rem;
+  border: 1px solid #ccc;
+  border-radius: 0.5rem;
+  text-align: start;
+}
+```
+
+</Tab>
+<Tab value="Next.js">
+
+Tailwind CSS 会移除标题和列表的默认样式，以下规则将它们恢复：
+
+```css title="app/globals.css"
+.tiptap {
+  max-width: 40rem;
+  min-height: 10rem;
+  margin: 2rem auto;
+  padding: 1rem;
+  border: 1px solid #ccc;
+  border-radius: 0.5rem;
+}
+
+.tiptap h1 {
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.tiptap ul {
+  list-style: disc;
+  padding-inline-start: 1.5rem;
+}
+```
+
+</Tab>
+<Tab value="JavaScript">
+
+```css title="src/style.css"
+.tiptap {
+  max-width: 40rem;
+  min-height: 10rem;
+  margin: 2rem auto;
+  padding: 1rem;
+  border: 1px solid #ccc;
+  border-radius: 0.5rem;
+  text-align: start;
+}
+```
+
+</Tab>
+</Tabs>
+
+添加一些带格式的内容，看看样式如何生效：
+
+- **标题：** 在行首输入 `#` 和一个空格。
+- **列表：** 在行首输入 `-` 和一个空格。
+- **粗体：** 选中文本并按 `Cmd+B` 或 `Ctrl+B`。
+
+</Step>
+<Step>
+
+## 读取文档 [#read-the-document]
+
+在编辑器选项的 `content` 旁添加 `onUpdate`。每次更改后，编辑器都会调用它：
+
+```js
+onUpdate: ({ editor }) => {
+  console.log(editor.getJSON())
+},
+```
+
+将“Hello World!”设为粗体后，浏览器控制台会以 Tiptap JSON 的形式显示文档：
+
+```json
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "paragraph",
+      "content": [{ "type": "text", "marks": [{ "type": "bold" }], "text": "Hello World!" }]
+    }
+  ]
+}
+```
+
+您可以将 Tiptap 文档存储在自己的数据库或 [Document Server](/docs/getting-started/document-server) 中。将其存储在 Document Server 中即可获得实时协作和版本历史等内置功能。
+
+</Step>
+</Steps>
+
+## 后续步骤 [#what-to-do-next]
+
+用自己的按钮[构建工具栏](/docs/editor/getting-started/style-editor/custom-menus)。本示例还在 StarterKit 的基础上添加了任务列表和文本样式：
+
+<CodeDemo path="/Examples/Default" />
+
+<Cards>
+  <FeatureCard
+    icon={<BlocksIcon className="text-fd-primary" />}
+    title="添加功能"
+    actions={[{ label: '浏览扩展', href: '/docs/editor/extensions/overview' }]}
+  >
+    选择更多扩展，例如表格、图片和提及。
+  </FeatureCard>
+  <FeatureCard
+    icon={<SaveIcon className="text-fd-primary" />}
+    title="保存文档"
+    actions={[{ label: '保存和加载', href: '/docs/editor/core-concepts/persistence' }]}
+  >
+    存储 Tiptap JSON 并重新加载它。
+  </FeatureCard>
+  <FeatureCard
+    icon={<PaletteIcon className="text-fd-primary" />}
+    title="设置编辑器样式"
+    actions={[{ label: '设置样式', href: '/docs/editor/getting-started/style-editor' }]}
+  >
+    让标题、列表及其他内容与您的设计保持一致。
+  </FeatureCard>
+  <FeatureCard
+    icon={<ServerIcon className="text-fd-primary" />}
+    title="设置 Document Server"
+    actions={[{ label: '启动服务器', href: '/docs/getting-started/document-server' }]}
+  >
+    存储文档，让多人一起编辑。
+  </FeatureCard>
+</Cards>

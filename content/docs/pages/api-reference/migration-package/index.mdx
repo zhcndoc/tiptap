@@ -1,0 +1,55 @@
+---
+title: 迁移包
+description: 查找用于转换 Pages v1 文档的函数、扩展和类型，以及它们各自的导入路径。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 迁移包 | Tiptap Pages 文档
+  description: 查找用于转换 Pages v1 文档的函数、扩展和类型，以及它们各自的导入路径。
+  category: 页面
+---
+
+<Intro>
+转换应用使用 Pages v1（即 `@tiptap-pro/extension-pages` 软件包）保存的文档，让新版 Pages 能够打开它们。
+</Intro>
+
+具体步骤参阅[迁移已保存的文档](/docs/pages/migrate/documents)指南。如果用户共同编辑文档，请参阅[迁移共享文档](/docs/pages/migrate/shared-documents)。需要查询选项、结果或类型时再回到这里。
+
+## 导入路径 [#import-paths]
+
+此软件包有三个导入路径，让服务器可以只加载所需部分：
+
+| 导入路径                                                | 使用场景                                                      | 还需要                                |
+| ---------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------- |
+| `@tiptap-pro/extension-pagination-migration`               | 在脚本中转换已保存的文档                     | `@tiptap-pro/extension-pagination`        |
+| `@tiptap-pro/extension-pagination-migration/collaboration` | 在服务器上转换共享文档                    | 相同的依赖，另加 `yjs` 和 `@tiptap/y-tiptap`    |
+| `@tiptap-pro/extension-pagination-migration/extension`     | 在浏览器中，当编辑器加载内容时进行转换 | 带有 `Pagination` 扩展的编辑器 |
+
+该软件包需要 `@tiptap/core` 和 `@tiptap/pm` 3.31.0 或更高版本，而 Pages 可在 3.29.2 上运行。请先更新这两个包，因为 npm 不允许将此软件包与 3.29 或 3.30 一起安装。
+
+## 函数与扩展 [#functions-and-extension]
+
+| 名称                                                                     | 导入路径      | 作用                                                                  |
+| ------------------------------------------------------------------------ | ---------------- | ----------------------------------------------------------------------------- |
+| [`migrateFromPages()`](/docs/pages/api-reference/migration-package/functions#convert-a-document)                | 主入口             | 转换文档及在文档之外保存的数据                              |
+| [`legacyPagesReport()`](/docs/pages/api-reference/migration-package/functions#count-what-needs-a-conversion)    | 主入口             | 统计需要转换的内容                                               |
+| [`isLegacyPagesDocument()`](/docs/pages/api-reference/migration-package/functions#find-documents-from-pages-v1) | 主入口             | 判断文档是否包含来自 Pages v1 的分页符或注释               |
+| [`migratePagesSharedDocument()`](/docs/pages/api-reference/migration-package/shared-documents)                  | `/collaboration` | 在脚本中转换共享文档                                        |
+| [`hocuspocusPagesMigration()`](/docs/pages/api-reference/migration-package/shared-documents)                    | `/collaboration` | 在 Hocuspocus 服务器加载共享文档时进行转换                 |
+| [`PagesMigration`](/docs/pages/api-reference/migration-package/extension)                                       | `/extension`     | 读取 Pages v1 的 HTML 中的分页符，并可转换编辑器加载的内容 |
+
+[转换会改变哪些内容](/docs/pages/api-reference/migration-package/conversion)介绍了分页符、注释、页眉和页码会发生的变化。
+
+## 类型 [#types]
+
+| 类型                                                                                                                              | 详见                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `LegacyPagesData`, `LegacyHeaderFooter`, `LegacyPageFormat`, `LegacyPageLayout`, `LegacyPlaceholders`                              | [已保存的数据](/docs/pages/api-reference/migration-package/types)                                                      |
+| `LegacyPagesReport`, `LegacyPagesReportOptions`, `LegacyNodeCounts`                                                                | [统计需要转换的内容](/docs/pages/api-reference/migration-package/functions#count-what-needs-a-conversion) |
+| `MigrateFromPagesOptions`, `ParseHTMLOptions`, `SchemaOptions`, `MigrationWarningOptions`                                          | [转换文档](/docs/pages/api-reference/migration-package/functions#convert-a-document)                       |
+| `MigrationWarning`, `UnknownPageFormatWarning`, `PageNumberTokenKeptWarning`                                                       | [警告](/docs/pages/api-reference/migration-package/functions#warnings)                                           |
+| `MigratePagesSharedDocumentOptions`, `PagesSharedDocumentMigration`, `HocuspocusPagesMigrationOptions`, `HocuspocusPagesMigration` | [共享文档](/docs/pages/api-reference/migration-package/shared-documents)                                     |
+| `PagesMigrationOptions`                                                                                                            | [迁移扩展](/docs/pages/api-reference/migration-package/extension)                                         |
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination-migration/docs/README.md. Change it there: the next sync overwrites edits made here. */}

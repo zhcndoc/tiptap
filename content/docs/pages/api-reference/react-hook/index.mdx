@@ -1,0 +1,80 @@
+---
+title: React 钩子
+description: 查询 usePaginationEditor 的参数、选项变化时会重新读取哪些选项、返回值，以及 PaginationContent 的属性。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: React 钩子 | Tiptap Pages 文档
+  description: 查询 usePaginationEditor 的参数、选项变化时会重新读取哪些选项、返回值，以及 PaginationContent 的属性。
+  category: 页面
+---
+
+<Intro>
+在 React 组件中通过 `usePaginationEditor()` 创建带分页的编辑器，并用 `PaginationContent` 显示它。要构建第一个编辑器、工具栏和文档切换功能，请参阅 [React 中的 Pages](/docs/pages/install/react)。
+</Intro>
+
+此组件在合同签署后将编辑器设为只读：
+
+```tsx
+'use client'
+
+import type { JSONContent } from '@tiptap/core'
+import { pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+import { PaginationContent, usePaginationEditor } from '@tiptap-pro/extension-pagination-react'
+import StarterKit from '@tiptap/starter-kit'
+
+interface ContractEditorProps {
+  content: JSONContent
+  isSigned: boolean
+}
+
+export function ContractEditor({ content, isSigned }: ContractEditorProps) {
+  const { editor } = usePaginationEditor({
+    extensions: [StarterKit, Pagination.configure({ setup: pageSetup('A4') })],
+    content,
+    editable: !isSigned,
+  })
+
+  return <PaginationContent editor={editor} className="contract" />
+}
+```
+
+## 参数 [#arguments]
+
+以 `usePaginationEditor(options, deps)` 的形式调用钩子：
+
+| 参数  | 类型                         | 默认值  | 描述                                                                                                                           |
+| --------- | ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `options` | `UsePaginationEditorOptions` | 必填 | [编辑器选项](/docs/pages/api-reference/options#options-of-the-editor)，不含 `element` |
+| `deps`    | `DependencyList`             | `[]`     | 当其中某个值改变时，钩子会像 `useEffect()` 一样创建一个新编辑器                                                  |
+
+## 后续发生变化的选项 [#options-that-change-later]
+
+组件使用其他选项重新渲染时，钩子只将其中一部分传给编辑器：
+
+| 选项                                        | 处理方式                                                                                                |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `editable`                                    | 钩子会将编辑器设为只读或重新设为可编辑，不会调用 `onUpdate`                         |
+| `onUpdate`、`onChange` 及其他事件   | 编辑器调用最近一次渲染时提供的函数，因此函数能读取当前的 props 和状态 |
+| `content`、`extensions` 及所有其他选项 | 在 `deps` 中的值发生变化前，不执行任何操作                                                                    |
+
+钩子创建新编辑器时，编辑器会重新加载 `content`。请传入最近保存的文档，否则用户会丢失编辑。要打开其他文档，请改为[设置 `key`](/docs/pages/install/react#open-another-document)。
+
+## 返回结果 [#result]
+
+钩子返回一个 `UsePaginationEditorResult` 类型的对象，只有一个字段 `editor`。在服务端和首次渲染时，该字段为 `null`，因此请在使用前检查。
+
+当 React 移除组件时，钩子会销毁编辑器。如果只隐藏 `PaginationContent`，钩子不会销毁编辑器，文档也会保持原样。
+
+## 组件属性 [#component-props]
+
+`PaginationContent` 渲染一个包含各页面的 `div`。请使用它代替 `EditorContent`，[React 节点视图](/docs/pages/extension-behavior/custom-nodes/react-nodeviews)也同样如此。其属性的类型为 `PaginationContentProps`：
+
+| 属性             | 类型                  | 描述                                                                                         |
+| ---------------- | --------------------- | --------------------------------------------------------------------------------------------------- |
+| `editor`         | `Editor \| null`      | 必填。钩子返回的 `editor`。值为 `null` 时，`PaginationContent` 渲染一个空 `div` |
+| `ref`            | `Ref<HTMLDivElement>` | 包裹各页面的 `div`。不属于 `PaginationContentProps`                                    |
+| `div` 的属性 |                       | 例如 `className`、`style` 或 `onClick`。不允许使用 `dangerouslySetInnerHTML`                 |
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination-react/docs/README.md. Change it there: the next sync overwrites edits made here. */}

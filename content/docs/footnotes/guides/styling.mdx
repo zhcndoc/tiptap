@@ -1,0 +1,165 @@
+---
+title: 设置脚注样式
+description: 更改脚注和尾注的大小、颜色、分隔线和缩进，在它们上方添加标题，并在内容安全策略下加载样式。
+keywords:
+  - CSS
+  - CSP
+  - nonce
+  - heading
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 设置脚注样式 | Tiptap Footnotes 文档
+  description: 更改脚注和尾注的大小、颜色、分隔线和缩进，在它们上方添加标题，并在内容安全策略下加载样式。
+  category: 脚注
+---
+
+<Intro>
+用几个 CSS 变量或自定义 CSS，让注释与应用的设计保持一致。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/FootnotesStyling" caption={<>在此演示中，选择另一种颜色，然后开启悬挂缩进。</>} />
+
+只有加载 Footnotes 样式后，这些变量才会生效。可以像[第一个编辑器](/docs/footnotes/install#first-editor)中那样使用 `mountFootnoteStyles(document)`，也可以加载 [CSS 文件](#content-security-policy)。在示例中，请将 `.my-editor` 替换为包裹编辑器的元素的类名。
+
+## 大小、颜色和分隔线 [#size-color-and-line]
+
+要缩小注释字号、设置编号颜色和更改注释上方的分隔线，请设置以下变量：
+
+```css
+.my-editor {
+  --tt-footnotes-size: 0.8em;
+  --tt-footnotes-reference-color: #1d4ed8;
+  --tt-footnotes-number-color: #1d4ed8;
+  --tt-footnotes-rule: 2px solid #d6d3d1;
+}
+```
+
+引用标记是正文中的小数字，另一个编号位于注释前。要移除分隔线，请将 `--tt-footnotes-rule` 设为 `none`。
+
+## 悬挂缩进 [#hanging-indent]
+
+如果希望注释每一行都从编号的右侧开始，请让编号单独占一列：
+
+```css
+.my-editor {
+  --tt-footnotes-layout: grid;
+  --tt-footnotes-number-float: none;
+  --tt-footnotes-number-width: 2em;
+}
+
+.my-editor .tiptap-footnotes-note > p {
+  margin: 0 0 0.25em;
+}
+```
+
+第二条规则会移除每个段落上方的间距。如果没有此规则，注释文本的起始位置会低于编号。
+
+使用 Pages 时，Pages 会忽略页底脚注内段落的外边距。要在此处添加间距，请参阅[注释中的间距](/docs/pages/extension-behavior/footnotes#space-in-the-notes)。
+
+## 注释上方的标题 [#title-above-the-notes]
+
+要在每个注释列表上方放置标题，请指定要使用的节点及其文本：
+
+```ts
+Footnotes.configure({
+  defaultPlacement: 'footnote',
+  titleNode: 'heading',
+  titleAttrs: { level: 3 },
+  footnoteTitle: 'Notes',
+  endnoteTitle: 'Sources',
+})
+```
+
+用户插入列表的第一条注释时，编辑器会添加标题。标题保存在文档中，因此用户可以修改或删除它。编辑器不会为已有列表添加标题。
+
+使用 Pages 时，只有尾注列表会显示标题，因为 Pages 会将脚注显示在各页底部。
+
+<Callout title="文档中一旦有了标题，就应保留 titleNode 设置，并在每个浏览器中保持一致。" type="warning">
+如果有人使用其他 `titleNode` 或未设置该选项就打开[共享文档](/docs/footnotes/guides/collaboration)，其编辑器会为所有人删除带有标题的列表及其中的所有注释。为避免这种情况，请[保护注释](/docs/footnotes/guides/collaboration#protect-the-notes-during-an-update)。[Pages](/docs/pages/extension-behavior/footnotes) 会直接拒绝打开此类文档。要停用标题，请先在所有文档中删除标题，再移除该选项。在移除选项之前，编辑器仍会为每个新列表添加标题。
+</Callout>
+
+## 隐藏编号分隔符 [#hide-numbering-breaks]
+
+当[编号分隔符](/docs/footnotes/notes/chapters)为注释开启新章节时，编辑器会在相应位置显示一条虚线。如果要隐藏它，例如在只读视图中，请设置：
+
+```css
+.my-editor {
+  --tt-footnotes-numbering-break-rule: none;
+  --tt-footnotes-numbering-break-space: 0;
+}
+```
+
+## 自定义 CSS [#your-own-css]
+
+变量未涵盖的部分可以针对相应[类名](#classes)编写 CSS。本例用方括号包住引用标记，并且只移除尾注上方的分隔线：
+
+```css
+.my-editor .tiptap-footnotes-reference::after {
+  content: '[' attr(data-tt-footnotes-number) ']';
+}
+
+.my-editor .tiptap-footnotes-collection[data-tt-footnotes-placement='endnote'] {
+  border-top: none;
+}
+```
+
+## 内容安全策略 [#content-security-policy]
+
+如果您的策略禁止内联样式，浏览器也会阻止这些样式，编号就会消失。请传入服务器在策略的 `style-src` 中设置的 nonce：
+
+```ts
+mountFootnoteStyles(document, { nonce })
+```
+
+如果策略只允许使用 CSS 文件，请在构建时用脚本将样式写入文件：
+
+```js title="write-footnote-styles.mjs"
+import { writeFileSync } from 'node:fs'
+import { footnoteStyleRules } from '@tiptap-pro/extension-footnotes'
+
+writeFileSync('public/footnotes.css', footnoteStyleRules())
+```
+
+然后在页面中加载 `footnotes.css`，并移除对 `mountFootnoteStyles()` 的调用。
+
+## CSS 变量 [#css-variables]
+
+| 变量                                     | 默认值                   | 修改的内容                                                   |
+| -------------------------------------------- | ------------------------- | ----------------------------------------------------------------- |
+| `--tt-footnotes-size`                        | `0.875em`                 | 注释的文本大小                                               |
+| `--tt-footnotes-rule`                        | `1px solid currentColor`  | 注释列表上方的分隔线                                        |
+| `--tt-footnotes-space`                       | `2rem`                    | 该线条上方的间距，页底除外               |
+| `--tt-footnotes-layout`                      | `block`                   | 设为 `grid` 以使用悬挂缩进                                       |
+| `--tt-footnotes-number-color`                | `inherit`                 | 注释前编号的颜色                            |
+| `--tt-footnotes-number-size`                 | `0.85em`                  | 该编号相对于注释的大小                         |
+| `--tt-footnotes-number-float`                | `left`                    | 设为 `none` 以使用悬挂缩进                                       |
+| `--tt-footnotes-number-width`                | `1.5em`                   | 悬挂缩进中的编号列宽                    |
+| `--tt-footnotes-gap`                         | `0.4em`                   | 编号与注释之间的间距                             |
+| `--tt-footnotes-number-cursor`               | `pointer`                 | 点击编号会触发操作时，编号上的鼠标指针样式   |
+| `--tt-footnotes-reference-color`             | `inherit`                 | 引用标记的颜色                                            |
+| `--tt-footnotes-reference-raise`             | `-0.45em`                 | 引用标记的高度。值越小，位置越靠上                |
+| `--tt-footnotes-reference-cursor`            | `pointer`                 | 点击引用标记会触发操作时，引用标记上的鼠标指针样式 |
+| `--tt-footnotes-reference-target`            | `-0.7em -0.35em -0.5em`   | 引用标记周围的可点击区域，使用 CSS `inset` 表示             |
+| `--tt-footnotes-numbering-break-rule`        | `1px dashed currentColor` | 编号分隔符的分隔线                                         |
+| `--tt-footnotes-numbering-break-space`       | `0.6em`                   | 分隔线上方的间距                                             |
+| `--tt-footnotes-numbering-break-space-below` | 上方间距的一半      | 分隔线下方的间距                                             |
+| `--tt-footnotes-numbering-break-opacity`     | `0.5`                     | 分隔线的不透明度                                              |
+| `--tt-footnotes-numbering-break-selected`    | `2px solid Highlight`     | 用户点击编号分隔符后的轮廓                     |
+
+## 类名 [#classes]
+
+| 类名                                        | 说明                                                                                         |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `.tiptap-footnotes-reference`                | 引用标记。编号位于 `::after` 中                                                          |
+| `.tiptap-footnotes-collection`               | 包含标题的注释列表                                                                    |
+| `.tiptap-footnotes-note`                     | 单条注释。编号位于 `::before` 中                                                              |
+| `.tiptap-footnotes-numbering-break`          | 编号分隔符的分隔线                                                                      |
+| `.tiptap-footnotes-numbering-break-selected` | 用户点击后的同一条线                                                            |
+| `.tiptap-footnotes-references-clickable`     | [点击引用标记](/docs/footnotes/notes/navigation#click-on-a-number)会触发操作时的编辑器 |
+| `.tiptap-footnotes-marks-clickable`          | 点击注释编号会触发操作时的编辑器                                    |
+
+列表和注释还带有 `data-tt-footnotes-placement` 属性，其值为 `footnote` 或 `endnote`。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-footnotes/docs/guides/styling.md. Change it there: the next sync overwrites edits made here. */}

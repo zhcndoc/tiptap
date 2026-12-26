@@ -1,0 +1,147 @@
+---
+title: '外观'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '外观 | Tiptap 图表文档'
+  description: '更改图表的标题、颜色、边框、图注、系列线条样式以及绘制它的渲染器。'
+  category: 图表
+---
+
+图表规范单独保存图表标题、图例、颜色和边框等设置，与数值分开存储。使用 `updateChartSpec` 可修改这些设置。
+
+<HeaderDemo viewer view="preview" isLarge path="/Extensions/DiagramsAppearance" isPro />
+
+
+## 快速入门 [#quick-start]
+
+在选中的图表上操作，例如完成[图表快速入门](/docs/diagrams/charts/overview#quick-start)后：
+
+```ts
+editor.commands.updateChartSpec({
+  spec: { title: 'Revenue', description: 'Revenue per month', border: true, caption: true },
+})
+```
+
+## 图表规格字段 [#chart-spec-fields]
+
+除 `type` 外的所有字段都可选。无效或未知字段会被丢弃：
+
+| 字段         | 类型                                      | 默认值                                                          | 描述                                                                                                |
+| ------------- | ----------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `type`        | `ChartType`                               | 必填                                                         | 请参阅[图表类型](/docs/diagrams/charts/overview#chart-types)                                                                   |
+| `title`       | `string`                                  | 无                                                             | 位于图表上方。为空时丢弃                                                                          |
+| `description` | `string`                                  | 无                                                             | 替代文本和无障碍描述                                                                        |
+| `caption`     | `boolean`                                 | `false`                                                          | `true` 表示将描述作为图注显示在图表下方                                                  |
+| `legend`      | `{ show, position }`                      | `{ show: true, position: 'bottom' }`                             | `position`：`'top'`、`'right'`、`'bottom'` 或 `'left'`                                                     |
+| `palette`     | `string[]`                                | 优先使用样式的颜色，其次使用 `--tt-chart-series-1` 到 `--tt-chart-series-8` | 系列颜色，以 CSS 颜色表示                                                                               |
+| `background`  | `string`                                  | `--tt-chart-background`                                          | CSS 纯色：十六进制、`rgb()`、`hsl()` 或命名颜色                                                          |
+| `border`      | `boolean`                                 | `false`                                                          | `true` 表示使用 `--tt-chart-border-color` 为图表添加边框。只存储 `true`                                |
+| `style`       | `string`                                  | 无                                                             | 通过 ID 指定已注册的[样式](/docs/diagrams/guides/styling#styles)，例如 `'ocean'`                                 |
+| `stacked`     | `boolean`                                 | `false`                                                          | `true` 表示堆叠柱条和面积                                                                               |
+| `innerRadius` | `number`                                  | `0.55`                                                           | 环形图的内孔大小，限制在半径的 `0` 到 `0.9` 倍之间                                                     |
+| `orientation` | `'vertical' \| 'horizontal'`              | `'vertical'`                                                     | 请参阅[水平条形图](/docs/diagrams/charts/appearance#horizontal-bars)                                                                    |
+| `range`       | `{ min, max }`                            | `{ min: 0, max: 100 }`                                           | 仪表盘的刻度范围，仅当 `max` 大于 `min` 时保留                                                |
+| `series`      | `Record<string, SeriesStyle>`             | 无                                                             | 请参阅[系列线条样式](/docs/diagrams/charts/appearance#series-line-styles)                                                              |
+| `encoding`    | `{ label?, series?, seriesIn? }`          | 每一列                                                     | 请参阅[绘制哪些列](/docs/diagrams/charts/appearance#which-columns-are-drawn)                                                    |
+| `axes`        | `{ x?: ChartAxis, y?: ChartAxis }`        | 无                                                             | 请参阅[坐标轴](/docs/diagrams/charts/axes)                                                                                        |
+| `references`  | `ChartReference[]`                        | 无                                                             | 请参阅[参考线和参考带](/docs/diagrams/charts/references)                                                             |
+| `size`        | `{ width, ratio, locked, align? }`        | 满宽，宽高比为 16:9                                               | 请参阅 [`setDiagramSize`](/docs/diagrams/guides/size-and-view#setdiagramsize)                                                 |
+| `hidden`      | `boolean`                                 | `false`                                                          | 仅显示图表读取的表格，参阅 [`setChartLayout`](/docs/diagrams/data/tables#setchartlayout)             |
+| `renderer`    | `Record<string, Record<string, unknown>>` | 无                                                             | 按渲染器 ID 设置的选项，参阅[更换渲染器时](/docs/diagrams/renderers/overview#when-the-renderer-changes) |
+
+`palette` 和 `background` 会覆盖 `style` 的颜色。由于不存储 `border: false`，因此无法移除 `print` 等自带边框的样式的边框。未知的 `style` 会被忽略。
+
+`legend: { show: false }` 隐藏图例。图例没有有效的 `position` 时，会显示在底部。不是 CSS 颜色或可能加载资源（例如 `url()`）的颜色值会被丢弃。
+
+## 水平条形 [#horizontal-bars]
+
+`spec.orientation: 'horizontal'` 会让柱状图或组合图中的柱条横向排列，类别沿左侧向下排列：
+
+```ts
+editor.commands.updateChartSpec({ spec: { orientation: 'horizontal' } })
+```
+
+Mermaid 渲染器不支持水平柱条，会改用其他渲染器绘制，参阅其[限制](/docs/diagrams/renderers/mermaid#limits)。其他类型忽略 `orientation`，因此更改类型时可以保留该字段。
+
+## 系列线条样式 [#series-line-styles]
+
+`spec.series` 为折线图、面积图或组合图中的每个系列分别设置描边、宽度、标记和曲线。试着在折线图上使用它：
+
+<CodeDemo isPro viewer view="preview" path="/Extensions/DiagramsSeriesStyles" />
+
+键为列 ID。没有对应条目的列会保留渲染器的默认设置：
+
+```ts
+editor.commands.updateChartSpec({
+  spec: { series: { forecast: { line: 'dashed', marker: 'none' } } },
+})
+```
+
+| 字段    | 值                                     |
+| -------- | ------------------------------------------ |
+| `line`   | `'solid'`、`'dashed'` 或 `'dotted'`        |
+| `width`  | 以 CSS 像素为单位，限制在 0.5 到 8 之间。默认为 2 |
+| `marker` | `'none'`、`'circle'` 或 `'square'`         |
+| `smooth` | `true` 表示绘制曲线                       |
+
+`updateChartSpec` 会整体替换 `series`，因此应传入所有要保留的条目。ECharts 和 D3 支持绘制所有字段，Mermaid 不支持带有 `series` 的折线图。Word 在折线图中支持全部四个字段，但在面积图边缘上均不支持。
+
+## 绘制了哪些列 [#which-columns-are-drawn]
+
+`encoding` 按 ID 指定图表绘制哪些列，图表数据仍保留所有列。图表数据包含 `columns`，每列都有 `id`、表头 `label` 和 `role`，角色为 `'label'` 或 `'series'`。其 `rows` 中的每行都为每列保存一个单元格，值为字符串、数字或表示空缺的 `null`。
+
+| 字段      | 类型                  | 默认值               | 描述                                                                     |
+| ---------- | --------------------- | --------------------- | ------------------------------------------------------------------------------- |
+| `label`    | `string`              | `label` 列    | 单元格用于为各行命名的列                                            |
+| `series`   | `string[]`            | 所有 `series` 列 | 按此顺序绘制的列                                                |
+| `seriesIn` | `'columns' \| 'rows'` | `'columns'`           | `'rows'` 表示将每行作为一个系列，以该行标签命名，每列作为一个类别 |
+
+假设有 `month`、`revenue` 和 `costs` 三列，以下代码仅绘制成本：
+
+```ts
+editor.commands.updateChartSpec({ spec: { encoding: { series: ['costs'] } } })
+```
+
+数据中没有的 ID 会被跳过，如果指定的系列一个都不剩，则绘制所有系列。[数据](/docs/diagrams/data/overview#which-columns-are-drawn)章节还介绍了用于设置 `label` 和 `seriesIn` 的命令。
+
+## 其中框架显示 [#where-the-frame-shows]
+
+每个渲染器和每种导出格式都会应用背景。边框和图注会出现在编辑器、HTML、Word 以及导出的 SVG 或图片中，导出为 SVG 或图片时还会保留编辑器中的内边距。
+
+## 选择渲染器 [#choosing-the-renderer]
+
+渲染器是图表库的适配器。内置 ID 为 `'echarts'`、`'d3'` 和 `'mermaid'`。`setChartRenderer` 为图表指定渲染器，只改变绘制方式。如果未指定，或指定的渲染器无法绘制此图表，扩展会自动选择一个，详见[由哪个渲染器绘制图表](/docs/diagrams/renderers/overview#which-renderer-draws-a-chart)。
+
+## 命令 [#commands]
+
+### updateChartSpec
+
+修改图表规范中的字段，包括类型，保留其他字段。每个传入的字段都将整体替换旧值，因此请传入完整的 `legend` 或 `size`。设为 `undefined` 的字段会被移除。
+
+```ts
+editor.commands.updateChartSpec({ spec: { title: 'Revenue', stacked: undefined } })
+```
+
+| 选项 | 类型             | 默认值            | 描述                                                         |
+| ------ | ---------------- | ------------------ | ------------------------------------------------------------------- |
+| `spec` | `ChartSpecPatch` | 必填           | 要更改的[字段](/docs/diagrams/charts/appearance#chart-spec-fields)，每个都可以是 `undefined` |
+| `pos`  | `number`         | 选中的图表 | 图表的位置                                                |
+
+如果 `pos` 处没有图表，或没有选中图表，则返回 `false`。
+
+### setChartRenderer
+
+设置绘制图表的渲染器。`null` 表示恢复默认设置。
+
+```ts
+editor.commands.setChartRenderer({ renderer: 'd3' })
+```
+
+| 选项     | 类型             | 默认值            | 描述                                                                                     |
+| ---------- | ---------------- | ------------------ | ----------------------------------------------------------------------------------------------- |
+| `renderer` | `string \| null` | 必填           | 渲染器 ID 或 `null`。`''` 会存储为 `null`，未注册的 ID 会按 `null` 的方式绘制 |
+| `pos`      | `number`         | 选中的图表 | 图表的位置                                                                            |
+
+如果 `pos` 处没有图表，或没有选中图表，则返回 `false`。

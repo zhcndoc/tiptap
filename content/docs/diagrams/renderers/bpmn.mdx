@@ -1,0 +1,131 @@
+---
+title: 'BPMN'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 'BPMN | Tiptap 图表文档'
+  description: '在文档中显示 BPMN 流程模型，并在 BPMN 建模器中编辑它们。'
+  category: 图表
+---
+
+`@tiptap-pro/extension-diagrams/bpmn` 入口通过 [bpmn-js](https://bpmn.io/toolkit/bpmn-js/) 绘制以 BPMN 2.0 XML（业务流程的标准格式）存储的流程模型，并接入 bpmn-js 建模器来修改它们。它不绘制图表。
+
+<HeaderDemo viewer view="preview" isLarge path="/Extensions/DiagramsBPMN" isPro />
+
+## 快速入门 [#quick-start]
+
+bpmn-js 并非该软件包的依赖。请自行安装、提供其打包文件，并按其许可证使用。`bpmnXml` 表示流程的 XML：
+
+```bash
+npm install bpmn-js
+```
+
+```ts
+import { Diagrams } from '@tiptap-pro/extension-diagrams'
+import { bpmnDiagramRenderer } from '@tiptap-pro/extension-diagrams/bpmn'
+import rendererUrl from '@tiptap-pro/extension-diagrams/bpmn-renderer?url&no-inline'
+import viewerUrl from 'bpmn-js/dist/bpmn-viewer.production.min.js?url&no-inline'
+
+Diagrams.configure({
+  diagramRenderers: [bpmnDiagramRenderer({ viewerUrl, rendererUrl })],
+})
+
+editor.commands.insertFlowDiagram({ source: bpmnXml, format: 'bpmn', title: 'Payment check' })
+```
+
+编辑器显示由 bpmn-js 绘制的流程。[安装 Diagrams](/docs/diagrams/getting-started/install) 提供了包含这些代码的完整编辑器示例。
+
+## 选项 [#options]
+
+| 选项        | 类型             | 默认值  | 描述                                           |
+| ------------- | ---------------- | -------- | ----------------------------------------------------- |
+| `viewerUrl`   | `string`         | 必填 | bpmn-js 查看器或建模器打包文件的 URL             |
+| `rendererUrl` | `string`         | 必填 | `@tiptap-pro/extension-diagrams/bpmn-renderer` 的 URL |
+| `scriptNonce` | `string \| null` | `null`   | 基于 nonce 的内容安全策略使用的 nonce       |
+| `id`          | `string`         | `'bpmn'` | 指定渲染器名称                                    |
+| `label`       | `string`         | `'BPMN'` | 菜单中使用的名称                                   |
+
+## 如何绘制 [#how-it-draws]
+
+bpmn-js 在每个网页的一个隐藏 iframe 中运行，设置 `sandbox="allow-scripts"` 且无法访问网络。`viewerUrl`、`rendererUrl` 或 `scriptNonce` 不同的渲染器各自使用独立的 iframe。首次显示 BPMN 示意图时才会加载，绘图结果按源码缓存。
+
+XML 必须像建模器保存的文件一样包含布局（BPMN DI，即形状的位置）。没有布局的流程无法绘制。示意图使用黑色和独立的白色背景，不受 `--tt-flow-diagram-*` 影响。在 PNG、WebP、JPEG 和 Word 导出中，标签采用 SVG 文本，因此文件的外观与编辑器一致。由于 bpmn-js 在浏览器中进行文本布局，无法在服务端导出。
+
+### bpmn.io 归属 [#the-bpmnio-attribution]
+
+渲染器的规则要求在每张示意图下方和每个导出的文件中添加带 bpmn.io 标志的“Powered by bpmn.io”链接。`rendererRules` 无法移除该链接，参阅[渲染器规则](/docs/diagrams/renderers/custom#rules-of-your-renderer)。
+
+## 什么是 BPMN 源 [#what-a-bpmn-source-is]
+
+BPMN 源码是一个 XML 文档，其根元素为命名空间 `http://www.omg.org/spec/BPMN/20100524/MODEL` 中的 `definitions`。可以使用任意前缀，需在根元素上声明命名空间，并在末尾闭合根元素，例如 `</bpmn:definitions>`。开头可以有 XML 声明和注释。
+
+文档会移除字节顺序标记和首尾空白，其他内容原样保存。尚未建模的流程可以使用空源码。粘贴 BPMN XML 会生成 BPMN 示意图，[`detectDiagramInput`](/docs/diagrams/data/pasting#detectdiagraminput) 对其返回 `{ kind: 'bpmn', source }`。对于其他内容及超过 1,000,000 个字符的源码，`insertFlowDiagram` 和 `updateFlowDiagram` 返回 `false`。
+
+## 在建模器中进行编辑 [#editing-in-the-modeler]
+
+用户在 bpmn-js 建模器中修改 BPMN 示意图。`connectBpmnEditor` 在您构建的 iframe 中运行该建模器。此示例打开 `editor` 中的第一张 BPMN 示意图（必须至少有一张），点击保存时写回 `save()` 返回的内容：
+
+```ts
+import { connectBpmnEditor } from '@tiptap-pro/extension-diagrams/bpmn'
+import rendererUrl from '@tiptap-pro/extension-diagrams/bpmn-renderer?url&no-inline'
+import fontUrl from 'bpmn-js/dist/assets/bpmn-font/css/bpmn-embedded.css?url&no-inline'
+import bpmnStyleUrl from 'bpmn-js/dist/assets/bpmn-js.css?url&no-inline'
+import diagramStyleUrl from 'bpmn-js/dist/assets/diagram-js.css?url&no-inline'
+import modelerUrl from 'bpmn-js/dist/bpmn-modeler.production.min.js?url&no-inline'
+
+const diagram = editor.storage.diagrams.listDiagrams().find(item => item.format === 'bpmn')
+
+const dialog = document.createElement('dialog')
+const frame = document.createElement('iframe')
+const saveButton = document.createElement('button')
+saveButton.textContent = 'Save'
+saveButton.disabled = true
+dialog.append(frame, saveButton)
+document.body.append(dialog)
+dialog.showModal()
+
+const connection = connectBpmnEditor(frame, {
+  modelerUrl,
+  rendererUrl,
+  styleUrls: [diagramStyleUrl, bpmnStyleUrl, fontUrl],
+  source: diagram.source,
+  onReady: () => (saveButton.disabled = false),
+})
+
+// Escape closes the dialog too
+dialog.onclose = () => {
+  connection.destroy()
+  dialog.remove()
+}
+
+saveButton.onclick = async () => {
+  const source = await connection.save()
+  editor.commands.updateFlowDiagram({ pos: diagram.pos, source, format: 'bpmn' })
+  dialog.close()
+}
+```
+
+必须使用内嵌字体样式表，因为建模器的字体必须来自 `data:` URL 或与样式表同源的位置。建模器处理的是副本，因此保存时会覆盖其他人在此期间做出的更改。
+
+### connectBpmnEditor(frame, options) [#connectbpmneditorframe-options]
+
+在 `frame` 中运行建模器，并自行设置其 `sandbox="allow-scripts"` 和 `srcdoc`。
+
+| 选项             | 类型                | 默认值  | 描述                                                               |
+| ------------------ | ------------------- | -------- | ------------------------------------------------------------------------- |
+| `modelerUrl`       | `string`            | 必填 | `bpmn-js/dist/bpmn-modeler.production.min.js` 的 URL                      |
+| `rendererUrl`      | `string`            | 必填 | 渲染器的 `bpmn-renderer` 文件的 URL                                |
+| `styleUrls`        | `readonly string[]` | 必填 | `diagram-js.css`、`bpmn-js.css` 和 `bpmn-font/css/bpmn-embedded.css`     |
+| `scriptNonce`      | `string \| null`    | `null`   | 基于 nonce 的内容安全策略使用的 nonce                           |
+| `source`           | `string`            | `''`     | 要打开的 BPMN XML。为空时打开一个带开始事件的流程            |
+| `onReady()`        | `() => void`        | 无     | 示意图可编辑时调用                                     |
+| `onChange()`       | `() => void`        | 无     | 每次更改后调用                                                 |
+| `onError(message)` | `(message) => void` | 无     | 建模器在 30 秒内未完成加载，或无法打开源码时调用 |
+
+它返回 `{ save, destroy }`：
+
+| 函数    | 返回值                                                                                              |
+| ----------- | ---------------------------------------------------------------------------------------------------- |
+| `save()`    | 解析为 BPMN XML 的 Promise。在 `onReady` 之前、`destroy()` 之后或 XML 不符合 BPMN 格式时拒绝 |
+| `destroy()` | 无返回值。停止监听，清空 iframe，拒绝尚未完成的保存请求                                  |

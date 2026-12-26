@@ -1,0 +1,109 @@
+---
+title: 迁移扩展
+description: 在编辑器打开 Pages v1 文档时进行转换，并在用户加载或粘贴旧版 HTML 时保留分页符。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 迁移扩展 | Tiptap Pages 文档
+  description: 在编辑器打开 Pages v1 文档时进行转换，并在用户加载或粘贴旧版 HTML 时保留分页符。
+  category: 页面
+---
+
+<Intro>
+`PagesMigration` 是一个在编辑器加载 Pages v1 内容时进行转换的扩展。
+</Intro>
+
+在以下任一情况下添加它：
+
+- 您希望[在每份文档打开时进行转换](#convert-a-document-when-it-opens)，不想一次性转换全部文档。
+- 应用会加载 Pages v1 中[带分页符的 HTML](#html-with-old-page-breaks)，或用户会粘贴这类 HTML。
+
+如果您[用脚本转换所有文档](/docs/pages/migrate/documents)并且不加载这类 HTML，就不需要该扩展。
+
+## 在打开文档时进行转换 [#convert-a-document-when-it-opens]
+
+将应用在文档之外保存的数据（例如页眉和注释）作为 `legacy` 传入。此示例中的 `saveConverted()` 表示您自己对后端的调用：
+
+```ts
+import type { JSONContent } from '@tiptap/core'
+import StarterKit from '@tiptap/starter-kit'
+import { Footnotes } from '@tiptap-pro/extension-footnotes'
+import { createPaginationEditor, pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+import type { LegacyPagesData } from '@tiptap-pro/extension-pagination-migration'
+import { PagesMigration } from '@tiptap-pro/extension-pagination-migration/extension'
+
+import { saveConverted } from './backend'
+
+interface Lease {
+  id: string
+  document: JSONContent
+  // Such as { header: 'Lease agreement', pageFormat: 'Letter' }, or null once converted
+  legacy: LegacyPagesData | null
+}
+
+export function openLease(element: HTMLElement, lease: Lease) {
+  return createPaginationEditor({
+    element,
+    extensions: [
+      StarterKit,
+      Footnotes,
+      Pagination.configure({ setup: pageSetup('A4') }),
+      PagesMigration.configure({ legacy: lease.legacy }),
+    ],
+    content: lease.document,
+    onUpdate: ({ editor }) => saveConverted(lease.id, editor.getJSON()),
+  })
+}
+```
+
+编辑器会显示转换后的文档，用户首次编辑后，`onUpdate` 会将它保存。请让 `saveConverted()` 将它写入一个新字段。此后请使用 `legacy: null` 打开该字段，否则下一次编辑会覆盖用户写入的内容。
+
+请将原始文档及其 `legacy` 一起保存，因为只有它们包含页眉和注释文本。
+
+`legacy` 的值告诉扩展是否需要转换文档：
+
+| 文档                                     | `legacy`                                                                                                             |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 来自 Pages v1                                | 包含页眉、注释和页面大小的[已保存数据](/docs/pages/api-reference/migration-package/types)                                                    |
+| 来自 Pages v1，没有在文档外另外保存数据  | `{}`                                                                                                                 |
+| 已转换，或由新版 Pages 创建 | 请使用 `null`，不要使用 `undefined`。否则，没有保存页面大小的文档会采用 `legacy` 中的页眉和页面大小 |
+
+<Callout title="该扩展只转换 content，不转换传给 setContent() 的 JSON。" type="warning">
+将 Pages v1 文档传给 `setContent()` 时，注释可能丢失文本，甚至整份文档可能变为空文档，而下次保存将覆盖已存储的文档。要打开其他文档，请新建编辑器。
+</Callout>
+
+## 含旧版分页符的 HTML [#html-with-old-page-breaks]
+
+没有此扩展时，编辑器会丢弃 Pages v1 HTML 中的分页符。要保留它们，请添加此扩展且不传入选项：
+
+```ts
+const extensions = [StarterKit, Pagination.configure({ setup: pageSetup('A4') }), PagesMigration]
+```
+
+该扩展能读取 `content`、`setContent()`、`insertContent()` 以及用户粘贴的 HTML 中的这些分页符。
+
+**编辑器仍会丢弃此类 HTML 中的脚注和尾注**，即使设置了 `legacy` 也是如此。如果文档包含这些注释，请先使用旧版编辑器的扩展[将 HTML 转换为 JSON](/docs/pages/migrate/documents#documents-saved-as-html)。
+
+## 选项 [#options]
+
+| 选项      | 类型                                  | 默认值 | 描述                                                                                                                           |
+| ----------- | ------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `legacy`    | `LegacyPagesData \| null`             | `null`  | [应用在文档之外保存的数据](/docs/pages/api-reference/migration-package/types)。扩展无需 `parseHTML` 即可读取 HTML 格式的页眉                   |
+| `onWarning` | `(warning: MigrationWarning) => void` | 无    | 每遇到一处无法按保存时的状态进行转换的内容就会调用一次，参阅[函数](/docs/pages/api-reference/migration-package/functions)。仅与 `legacy` 一起使用 |
+
+两个选项的类型均为 `PagesMigrationOptions`。
+
+## 警告和错误 [#warnings-and-errors]
+
+在开发环境中，如果 `content` 是 Pages v1 的 JSON 而 `legacy` 为 `null`，扩展会在控制台中发出警告。此时编辑器可能因 `Invalid JSON content` 错误而停止运行。请设置 `legacy`，或在打开文档前先进行转换。
+
+创建编辑器时可能抛出以下错误：
+
+| 错误                                                | 处理方法                                                                                                                                   |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `The editor has no pageBreak node`                   | 添加 `Pagination`，并从其选项中移除 `pageBreak: false`                                                                             |
+| `The legacy option needs a sectionBreak node`        | 添加 `Pagination`，并从其选项中移除 `sectionBreak: false`                                                                          |
+| `The legacy option cannot migrate a shared document` | 移除 `legacy`，并在任何人打开文档前[在服务器上迁移文档](/docs/pages/migrate/shared-documents) |
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination-migration/docs/extension.md. Change it there: the next sync overwrites edits made here. */}

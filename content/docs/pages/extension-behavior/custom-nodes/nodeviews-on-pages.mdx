@@ -1,0 +1,141 @@
+---
+title: 分页视图中的节点视图
+description: 为延迟加载的图表预留空间，保留跨页拆分的节点视图的状态，并在其中显示页码。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 分页视图中的节点视图 | Tiptap Pages 文档
+  description: 为延迟加载的图表预留空间，保留跨页拆分的节点视图的状态，并在其中显示页码。
+  category: 页面
+---
+
+<Intro>
+让节点视图适应分页，使它有足够空间、不会丢失状态，并能显示正确的页码。对于 React 组件，请参阅 [React 节点视图](/docs/pages/extension-behavior/custom-nodes/react-nodeviews)。
+</Intro>
+
+## 延后变化的高度 [#height-that-changes-late]
+
+如果节点视图绘制后高度发生变化，请调用 `measureAgain()`。否则，它可能会超出页底。以下图表先加载数据：
+
+```ts
+import type { NodeViewRendererProps } from '@tiptap/core'
+
+interface Revenue {
+  month: string
+  amount: number
+}
+
+const loadedCharts = new Map<string, Promise<Revenue[]>>()
+
+function loadChart(url: string) {
+  const chart = loadedCharts.get(url) ?? fetch(url).then(response => response.json())
+
+  loadedCharts.set(url, chart)
+
+  return chart
+}
+
+function createChartView({ editor, node }: NodeViewRendererProps) {
+  const dom = document.createElement('figure')
+
+  dom.textContent = 'Loading chart'
+
+  loadChart(node.attrs.url)
+    .then(revenue => {
+      drawChart(dom, revenue)
+
+      if (!editor.isDestroyed) {
+        editor.storage.pagination.engine?.measureAgain([dom])
+      }
+    })
+    .catch(() => {
+      // Try again when the NodeView is created the next time
+      loadedCharts.delete(node.attrs.url)
+      dom.textContent = 'The chart did not load'
+    })
+
+  return { dom }
+}
+```
+
+`drawChart()` 代表您的图表库。使用 `Map` 存储数据，因为 Pages 随时都可能重新创建节点视图，例如用户滚动到其他位置再返回时。
+
+图片、视频和 iframe 加载时无需调用。如果 iframe 在之后改变高度（例如嵌入的帖子），请调用 `measureAgain()`。
+
+## 状态 [#state]
+
+请在节点视图外部存储状态。一个节点被拆分到两页时，每页都有独立的节点视图。Pages 重新创建节点视图时，新的节点视图最初没有任何状态。
+
+对于随文档保存的状态，请将它存储在属性中，并[从节点视图更改该属性](/docs/pages/positions-and-events/writing)。对于不保存的状态，请为各个节点使用不同的 ID。此处用户将条款标记为已读，两部分就会一起变色：
+
+```ts
+import type { NodeViewRendererProps } from '@tiptap/core'
+
+const readClauses = new Set<string>()
+const readEvents = new EventTarget()
+
+function createClauseView({ node }: NodeViewRendererProps) {
+  const id: string = node.attrs.clauseId
+  const dom = document.createElement('section')
+  const button = document.createElement('button')
+  const contentDOM = document.createElement('div')
+
+  const showState = () => dom.classList.toggle('is-read', readClauses.has(id))
+
+  button.type = 'button'
+  button.contentEditable = 'false'
+  button.textContent = 'Read'
+  button.addEventListener('click', () => {
+    if (!readClauses.delete(id)) {
+      readClauses.add(id)
+    }
+
+    readEvents.dispatchEvent(new Event('change'))
+  })
+
+  readEvents.addEventListener('change', showState)
+  showState()
+  dom.append(button, contentDOM)
+
+  return {
+    dom,
+    contentDOM,
+    // Without this, the editor draws the node again when the class changes
+    ignoreMutation: (mutation: { target: Node }) => !contentDOM.contains(mutation.target),
+    destroy: () => readEvents.removeEventListener('change', showState),
+  }
+}
+```
+
+## 页码 [#page-number]
+
+要在节点视图中显示页码，请根据位置读取页码，并在分页变化时更新它：
+
+```ts
+import type { NodeViewRendererProps } from '@tiptap/core'
+import { pageLabelAt } from '@tiptap-pro/extension-pagination'
+
+function showPageNumber({ editor, getPos }: NodeViewRendererProps, label: HTMLElement) {
+  const update = () => {
+    const position = editor.isDestroyed ? undefined : getPos()
+    const page = position === undefined ? null : pageLabelAt(editor.state.doc, position)
+
+    label.textContent = page ? `Page ${page}` : ''
+  }
+
+  editor.on('transaction', update)
+  // The page is known once the NodeView is in the editor
+  requestAnimationFrame(update)
+
+  return () => editor.off('transaction', update)
+}
+```
+
+在节点视图的 `destroy()` 中调用返回的函数。如果节点视图有 `contentDOM`，请像[状态](#state)一节中那样添加 `ignoreMutation()`。否则每次编号变化都会触发编辑器重新绘制节点视图，形成无限循环。
+
+切勿将页码或高度写入文档。它们会随分页变化，这会导致应用保存并非用户做出的编辑。
+
+要在页眉或页脚中为每一页显示不同的值，请参阅[页码](/docs/pages/layout/page-numbers)。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/extension-behavior/custom-nodes/nodeviews-on-pages.md. Change it there: the next sync overwrites edits made here. */}

@@ -1,0 +1,139 @@
+---
+title: 命令
+description: 列出 Footnotes 的所有命令及其示例链接、较复杂命令的参数，以及命令在调用链和工具栏中的行为。
+keywords:
+  - insertFootnote
+  - footnote commands
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 命令 | Tiptap Footnotes 文档
+  description: 列出 Footnotes 的所有命令及其示例链接、较复杂命令的参数，以及命令在调用链和工具栏中的行为。
+  category: 脚注
+---
+
+<Intro>
+找到用于修改注释的命令，然后通过所在行的链接查看示例。
+</Intro>
+
+## 命令的行为 [#how-commands-behave]
+
+命令没有做出任何更改时返回 `false`，例如光标位于注释内时调用 `insertFootnote()`。如需在这种情况下禁用按钮，请像[工具栏示例](/docs/footnotes/notes/navigation#toolbar)中那样调用 `editor.can()`。
+
+在按钮中以 `focus()` 开始调用链，让用户点击后可以继续输入：
+
+```ts
+editor.chain().focus().insertFootnote().run()
+```
+
+部分命令接受 `footnoteId`，即注释与其引用标记（正文中的小数字）共用的 ID。可通过 [`footnoteAtSelection()`](/docs/footnotes/notes/navigation#toolbar) 获取光标所在注释的 ID，或通过 [`footnoteReferences()`](/docs/footnotes/api-reference/functions#find-notes) 获取所有注释的 ID。
+
+<Callout title="返回 false 不会中止调用链。" type="warning">
+当 `insertFootnote()` 无法在光标处插入注释时，后面的 `insertContent()` 仍会运行并在光标处写入文本。请改为通过 [`content`](#insertfootnote) 传入文本。
+</Callout>
+
+## 注意事项 [#notes]
+
+| 命令                                       | 作用                                                                | 页面                                                        |
+| --------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `insertFootnote(options?)`                    | 在光标处插入脚注或尾注                               | [参数](#insertfootnote)                                |
+| `deleteFootnote(footnoteId)`                  | 删除注释及其在正文中的编号                                    | [删除注释](/docs/footnotes/notes#delete-a-note)           |
+| `setFootnotePlacement(footnoteId, placement)` | 将单条注释转换为 `'footnote'` 或 `'endnote'`                         | [转换注释](/docs/footnotes/notes#convert-a-note)         |
+| `setAllFootnotePlacements(from, to)`          | 将所有脚注转为尾注，或将所有尾注转为脚注            | [转换注释](/docs/footnotes/notes#convert-a-note)         |
+| `setFootnoteMark(footnoteId, mark)`           | 显示 `'*'` 等符号来代替编号，或使用 `null` 显示编号 | [为注释编号](/docs/footnotes/notes/numbering#a-symbol-for-one-note) |
+| `repairFootnotes(options?)`                   | 按引用标记的顺序排列注释                              | [在服务端](/docs/footnotes/guides/on-a-server)                     |
+
+编辑器会自行将注释排序，因此仅当在服务端修改文档时，才需要 `repairFootnotes()`。传入 `{ atStart: true }` 可让其更改不计入撤销历史。
+
+### insertFootnote()
+
+插入带有文本的注释，并指定 ID，方便以后再次查找该注释：
+
+```ts
+import { createFootnoteId } from '@tiptap-pro/extension-footnotes'
+
+const footnoteId = createFootnoteId()
+
+const inserted = editor
+  .chain()
+  .focus()
+  .insertFootnote({
+    placement: 'footnote',
+    content: { type: 'text', text: 'City archive, file 214, page 3.' },
+    createId: () => footnoteId,
+  })
+  .run()
+
+if (inserted) {
+  console.log(`Added the source as ${footnoteId}`)
+}
+```
+
+所有选项均可省略：
+
+| 选项       | 类型                        | 默认值                                              | 描述                                                                                                       |
+| ------------ | --------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `placement`  | `'footnote'` 或 `'endnote'` | [`defaultPlacement`](/docs/footnotes/api-reference/options#notes-and-numbers) | 注释类型                                                                                                  |
+| `content`    | HTML 或 JSON                | 空注释                                        | 注释文本。传入时，命令会将光标放在引用标记之后，而非注释内 |
+| `at`         | `number`                    | 光标                                           | 引用标记的位置                                                                                    |
+| `customMark` | `string` 或 `null`          | `null`                                               | 代替编号的符号，例如 `'*'`                                                                      |
+| `createId`   | `() => string`              | [`createFootnoteId`](/docs/footnotes/api-reference/functions#styles-and-ids)  | 返回注释 ID。如果其他注释已使用该 ID，命令会返回 `false`                                   |
+
+如示例所示，请将用户输入的文本作为 JSON 传入。Tiptap 会将字符串解析为 HTML，因此会把 `<` 读作标签的起始字符。[在服务端](/docs/footnotes/guides/on-a-server)，传入字符串会使该命令抛出错误。
+
+`titles`、`scopes` 和 `allowsReferenceAt` 选项会在单次调用中覆盖[扩展选项](/docs/footnotes/api-reference/options)。
+
+## 章节 [#chapters]
+
+编号分隔符为注释开启新章节。[按章节组织注释](/docs/footnotes/notes/chapters)介绍了以下命令：
+
+| 命令                              | 作用                                  |
+| ------------------------------------ | --------------------------------------------- |
+| `insertNoteNumberingBreak(options?)` | 在光标处开始新章节                 |
+| `updateNoteNumberingBreak(options?)` | 更改光标所在块的分隔符 |
+| `removeNoteNumberingBreak({ at? })`  | 移除光标所在块的分隔符 |
+
+### insertNoteNumberingBreak()
+
+开启一章，使用 \*、†、‡ 为脚注编号，尾注则延续原有编号：
+
+```ts
+editor
+  .chain()
+  .focus()
+  .insertNoteNumberingBreak({
+    footnoteNumbering: { format: 'symbols', start: 1 },
+    restartNumbering: { footnote: true, endnote: false },
+  })
+  .run()
+```
+
+`updateNoteNumberingBreak()` 接受相同的选项，其中 `at` 是包含分隔符的块内的位置。省略某个选项时，命令会保留该项设置。
+
+| 选项              | 类型                                             | 默认值                    | 描述                                                                                                                                                                                    |
+| ------------------- | ------------------------------------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `restartNumbering`  | `boolean` 或由布尔值组成的 `{ footnote, endnote }` | `true`                     | 编辑器是否从头为注释编号                                                                                                                                      |
+| `restartLists`      | `boolean` 或由布尔值组成的 `{ footnote, endnote }` | `true`                     | 编辑器是否在分隔符处列出上一章的注释                                                                                                                          |
+| `footnoteNumbering` | `{ format, start }` 或 `null`                    | `null`                     | 脚注的[编号格式](/docs/number-formats/api-reference/built-in-formats)和起始编号。设为 `null` 时，编辑器沿用分隔符之前的格式 |
+| `endnoteNumbering`  | `{ format, start }` 或 `null`                    | `null`                     | 对尾注进行相同的设置                                                                                                                                                                          |
+| `at`                | `number`                                         | 选区的起点 | 章节起始位置。如果该位置在段落中间，命令会在此处拆分段落                                                                            |
+
+## 移动光标 [#move-the-cursor]
+
+[在注释间移动](/docs/footnotes/notes/navigation)展示了如何在工具栏中使用以下命令：
+
+| 命令                              | 作用                                       |
+| ------------------------------------ | -------------------------------------------------- |
+| `focusFootnote(footnoteId)`          | 将光标移入注释                        |
+| `focusFootnoteReference(footnoteId)` | 从注释移回正文中相应的编号处 |
+| `focusNextFootnote()`                | 移到正文中的下一个编号处             |
+| `focusPreviousFootnote()`            | 移到正文中的上一个编号处         |
+
+## 与 Pages 配合使用 [#with-pages]
+
+使用按页显示文档的 [Pages](/docs/pages/extension-behavior/footnotes) 扩展时，注释和光标命令的行为不变。请向 `at` 传入[文档中的位置](/docs/pages/positions-and-events/writing)，不要使用来自 `editor.state` 的位置。
+
+此时 `insertNoteNumberingBreak()` 不会做任何更改，并返回 `false`。请改用[分节](/docs/pages/extension-behavior/footnotes#numbers)。您仍可以更改或移除文档中已有的分隔符。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-footnotes/docs/api-reference/commands.md. Change it there: the next sync overwrites edits made here. */}

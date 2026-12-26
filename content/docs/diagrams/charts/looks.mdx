@@ -1,0 +1,79 @@
+---
+title: '外观'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '外观 | Tiptap 图表文档'
+  description: '将一张图表的外观（颜色、边框和坐标轴）复制到另一张图表。'
+  category: 图表
+---
+
+外观是图表样式、颜色、边框、图例、线条和标签布局的副本。您可以从一张图表中提取外观并应用到另一张图表，也可以保存外观，在新建图表时使用。
+
+<HeaderDemo viewer view="preview" isLarge path="/Extensions/DiagramsLooks" isPro />
+
+## 快速入门 [#quick-start]
+
+在编辑器中放入两张图表，例如[图表快速入门](/docs/diagrams/charts/overview#quick-start)中的图表，以及用相同方法通过 `insertChart()` 插入的第二张图表：
+
+```ts
+import { chartLook } from '@tiptap-pro/extension-diagrams'
+
+const [first, second] = editor.storage.diagrams.listCharts()
+
+if (first && second) {
+  // Give the second chart the look of the first one
+  const look = chartLook(first.spec, first.data)
+  editor.commands.applyChartLook({ look, pos: second.pos })
+
+  // Insert a new line chart with the same look
+  editor.commands.insertChart({ type: 'line', data: second.data, look })
+
+  // A template also holds the chart type
+  const template = chartLook(first.spec, first.data, { type: true })
+  editor.commands.insertChart({ data: second.data, look: template })
+}
+```
+
+[`listCharts()`](/docs/diagrams/api-reference/storage) 返回所有图表。
+
+## 样式包含的内容 [#what-a-look-holds]
+
+`chartLook(spec, data, options?)` 返回一个 `ChartLook`，其中包含图表已设置的字段：`style`、`palette`、`background`、`border`、`legend`、`axes` 中的网格线、轴线和类别标签布局，以及参考线和系列线条样式。标题、范围、刻度步长和数据仍由每张图表各自保留。
+
+系列样式按位置对应，不考虑列 ID。第一个系列的样式应用到第一个系列。这就是 `chartLook` 需要接收 `data` 的原因。
+
+| 选项       | 类型      | 默认值 | 描述                            |
+| ------------ | --------- | ------- | -------------------------------------- |
+| `references` | `boolean` | `true`  | `false` 表示不包含参考线 |
+| `type`       | `boolean` | `false` | `true` 表示也提取图表类型        |
+
+图表会保留外观中未设置的所有字段。包含类型的外观就是模板：应用该外观或用该外观创建的图表都会变为相应类型，除非单独向 `insertChart` 传入 `type`。
+
+## 保存外观 [#saving-looks]
+
+外观是普通 JSON，因此应用可以将它存储起来并在之后传回。应用外观时，会将其字段复制到图表中，因此文档无需包含已保存的外观。
+
+`@tiptap-pro/extension-diagrams` 中的 `readChartLook(value)` 会丢弃不属于已保存外观的内容，值不是对象时返回 `{}`。`applyChartLook` 和 `insertChart` 都会自行调用它，因此您只需在存储外观之前使用它。
+
+## 外观和风格 [#looks-and-styles]
+
+图表通过 ID（`spec.style`）引用[样式](/docs/diagrams/guides/styling#styles)，无需像外观那样复制字段。因此，修改已注册样式时，所有引用它的图表都会改变。
+
+## 命令 [#commands]
+
+### applyChartLook
+
+为图表应用从其他图表提取的外观或之前保存的外观。以下调用在[快速入门](/docs/diagrams/charts/looks#quick-start)的 `if` 中运行，其中已设置 `look` 和 `second`：
+
+```ts
+editor.commands.applyChartLook({ look, pos: second.pos })
+```
+
+| 选项 | 类型        | 默认值            | 描述                               |
+| ------ | ----------- | ------------------ | ----------------------------------------- |
+| `look` | `ChartLook` | 必填           | 通过 `chartLook` 提取的外观或之前保存的外观 |
+| `pos`  | `number`    | 选中的图表 | 图表的位置                      |
+
+如果 `pos` 处没有图表，或没有选中图表，则返回 `false`。

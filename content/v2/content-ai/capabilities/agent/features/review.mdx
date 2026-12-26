@@ -1,0 +1,98 @@
+---
+title: 审阅更改
+meta:
+  title: 审核更改 | Tiptap Content AI
+  description: 了解如何将 AI Agent 与 AI Changes 扩展集成，以审阅 AI 生成的更改。
+  category: 内容 AI
+---
+
+
+AI Agent 扩展可以与 AI Changes 扩展集成，为 AI 生成的更改提供审阅流程。AI Agent 的更改应用到文档后，用户可以查看、接受或拒绝这些更改。
+
+## 设置 AI 更改集成 [#setting-up-the-ai-changes-integration]
+
+### 第 1 步：安装两个扩展 [#step-1-install-both-extensions]
+
+```bash
+npm install @tiptap-pro/extension-ai-agent @tiptap-pro/extension-ai-changes
+```
+
+### 第 2 步：在编辑器中配置两个扩展 [#step-2-configure-both-extensions-in-your-editor]
+
+```tsx
+import { Editor } from '@tiptap/core'
+import StarterKit from '@tiptap/starter-kit'
+import AiAgent from '@tiptap-pro/extension-ai-agent'
+import AiChanges from '@tiptap-pro/extension-ai-changes'
+
+const provider = new AiAgentProvider({
+  appId: 'YOUR_APP_ID',
+  token: 'YOUR_JWT_TOKEN',
+  // Set autoAccept to "never" to always require review
+  autoAccept: 'never',
+  // Enable AI Changes integration (enabled by default)
+  useAiChangesExtension: true,
+})
+
+const editor = new Editor({
+  extensions: [
+    StarterKit,
+    AiAgent.configure({
+      provider,
+    }),
+    AiChanges.configure({
+      // Optional: Customize the appearance of AI changes to display a popover when a change is selected
+      getCustomDecorations({ change, isSelected, getDefaultDecorations }) {
+        const decorations = getDefaultDecorations()
+        // Add custom decorations if needed
+        return decorations
+      },
+    }),
+  ],
+})
+```
+
+## 审核工作流程如何运作 [#how-the-review-workflow-works]
+
+1. AI Agent 更改文档时，AI Changes 扩展会跟踪这些更改
+2. 如果 `autoAccept` 设置为 `never` 或 `onlyRead`（针对修改内容的更改），这些更改会显示为待处理状态
+3. 提供者的状态变为 `reviewingToolCall`
+4. 用户可以审核这些更改，并决定接受或拒绝
+5. 接受或拒绝后，对话继续进行
+
+## 接受和拒绝更改 [#accepting-and-rejecting-changes]
+
+你可以调用以下方法来接受或拒绝更改：
+
+```tsx
+// Accept all pending changes
+provider.acceptToolCall()
+
+// Reject all pending changes
+provider.rejectToolCall()
+```
+
+<Callout title="注意" type="info">
+  如果工具调用被拒绝，AI Agent 提供程序会尝试借助 AI Changes 扩展，将文档恢复到执行工具调用之前的状态。不过，如果未导入 AI Changes 扩展或将 `useAiChangesExtension` 设为 `false`，AI Agent 将无法自动重置文档状态，因此您需要自行实现相应逻辑来处理被拒绝的工具调用，并将文档恢复到先前的状态。
+</Callout>
+
+在没有 AI 更改扩展的情况下处理被拒绝的工具调用的一种方法是，在工具调用应用前（触发 `beforeToolCall` 事件时）存储文档状态，并在工具调用被拒绝时恢复该状态。
+
+## 自动接受配置 [#auto-accept-configuration]
+
+要控制工具是自动应用还是需要用户审阅，请配置 `autoAccept` 选项。
+
+- `"always"`：自动应用所有工具，无需审阅
+- `"never"`：所有工具调用均需要用户审核和明确接受。
+- `"onlyRead"`：仅修改编辑器内容的工具调用需要审核；读取操作自动接受。
+
+```tsx
+// Configure auto-accept behavior
+const provider = new AiAgentProvider({
+  // ...other options
+  autoAccept: 'onlyRead', // Default setting
+})
+
+// Change auto-accept behavior at runtime
+provider.setAutoAccept('never')
+```

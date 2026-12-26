@@ -1,0 +1,172 @@
+---
+title: 服务端
+description: 在服务器上创建、修改和检查带有页眉、页码和分节的 Pages 文档，无需浏览器。
+keywords:
+  - Node.js
+  - backend
+  - headless
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 在服务端 | Tiptap Pages 文档
+  description: 在服务器上创建、修改和检查带有页眉、页码和分节的 Pages 文档，无需浏览器。
+  category: 页面
+---
+
+<Intro>
+在 Node.js 中创建、修改和检查文档，无需浏览器或编辑器。其 JSON 与浏览器中 `editor.getJSON()` 的返回结果相同。
+</Intro>
+
+## 使用相同的扩展 [#use-the-same-extensions]
+
+将扩展放入浏览器和服务器都会导入的文件中：
+
+```ts title="extensions.ts"
+import { pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+import StarterKit from '@tiptap/starter-kit'
+
+export const setup = pageSetup('A4')
+export const extensions = [StarterKit, Pagination.configure({ setup })]
+```
+
+如果服务器缺少某个扩展，就无法加载含有相应节点或标记的文档，并会抛出“Unknown node type: table”等错误。对于缺失扩展的属性（如 TextAlign 提供的对齐方式），服务器会将其丢弃且不报错。
+
+## 加载和修改文档 [#load-and-change-a-document]
+
+要修改已存储的文档，请用扩展构建模式，加载 JSON 并应用事务。本例在租赁合同末尾添加一条条款：
+
+```ts title="lease.ts"
+import { createSourceSchema } from '@tiptap-pro/extension-pagination'
+import type { JSONContent } from '@tiptap/core'
+import type { Node } from '@tiptap/pm/model'
+import { EditorState } from '@tiptap/pm/state'
+import { extensions } from './extensions.js'
+
+export const schema = createSourceSchema(extensions)
+
+export function withPetClause(doc: Node): Node {
+  const clause = schema.nodeFromJSON({
+    type: 'paragraph',
+    content: [{ type: 'text', text: 'The tenant may keep one cat.' }],
+  })
+
+  return EditorState.create({ doc }).tr.insert(doc.content.size, clause).doc
+}
+
+export function addPetClause(stored: JSONContent): JSONContent {
+  return withPetClause(schema.nodeFromJSON(stored)).toJSON()
+}
+```
+
+如果改为在文档开头插入，而第一个块是 `sectionBreak`，请插在该块之后，因为其中包含最前面几页的页面设置和页眉。
+
+## 页眉和页脚 [#headers-and-footers]
+
+要创建带页眉和页码的文档，请在开头使用 `sectionBreakJSON()`：
+
+```ts
+import { pageSetup, sectionBreakJSON } from '@tiptap-pro/extension-pagination'
+
+const lease = {
+  type: 'doc',
+  content: [
+    sectionBreakJSON({
+      setup: pageSetup('A4'),
+      headers: {
+        default: [{ type: 'paragraph', content: [{ type: 'text', text: 'Lease agreement' }] }],
+      },
+      footers: {
+        default: [
+          {
+            type: 'pageNumberFrame',
+            attrs: { align: 'right' },
+            content: [{ type: 'pageNumber', attrs: { kind: 'page' } }],
+          },
+          { type: 'paragraph' },
+        ],
+      },
+    }),
+    {
+      type: 'paragraph',
+      content: [{ type: 'text', text: 'The lease starts on March 1.' }],
+    },
+  ],
+}
+```
+
+如果新文档只需纸张大小和页边距，请使用 [`withDocumentPageSetup()`](/docs/pages/layout/page-format#new-documents)。
+
+`content` 中每个后续的 `sectionBreakJSON()` 都会开始一个新的[节](/docs/pages/layout/sections)，例如使用横向纸张的部分。除非另行传入页眉和页脚，新节会沿用上一节的设置。
+
+## 检查输入 [#check-input]
+
+在存储来自客户端的 JSON 之前，请检查它是否为不含页面的有效文档：
+
+```ts
+import { isPureSourceDocument } from '@tiptap-pro/extension-pagination'
+import type { JSONContent } from '@tiptap/core'
+import { schema } from './lease.js'
+
+export function checkDocument(input: unknown): JSONContent | null {
+  try {
+    const doc = schema.nodeFromJSON(input)
+    // Throws when a node contains content its type does not allow
+    doc.check()
+    const isValid = doc.type === schema.topNodeType && isPureSourceDocument(doc, schema)
+
+    return isValid ? doc.toJSON() : null
+  } catch {
+    return null
+  }
+}
+```
+
+如果结果为 `null`，请拒绝该文档。链接和图片的地址等属性需要您自行检查。
+
+## 更改共享文档 [#change-a-shared-document]
+
+使用[协作](/docs/pages/guides/collaboration)时，修改包含共享内容的 Yjs 文档，而非已存储的 JSON。通过 `TiptapCollabProvider` 连接，等待其 `synced` 事件，然后将它的 `document` 传给以下函数：
+
+```ts
+import { initProseMirrorDoc, updateYFragment } from '@tiptap/y-tiptap'
+import type { Doc } from 'yjs'
+import { schema, withPetClause } from './lease.js'
+
+export function addPetClauseToShared(document: Doc, field = 'default') {
+  const fragment = document.getXmlFragment(field)
+  const { doc, meta } = initProseMirrorDoc(fragment, schema)
+
+  updateYFragment(document, fragment, withPetClause(doc), meta)
+}
+```
+
+如果在 `createSourceCollaboration()` 中设置了 `field`，请传入相同的 `field`。否则函数会修改编辑器未显示的那部分 Yjs 文档。
+
+<Callout title="缺少扩展会删除内容。" type="warning">
+请用编辑器的全部扩展构建模式。否则，`initProseMirrorDoc()` 会从所有用户的共享文档中移除模式不认识的节点，以及带有未知标记的段落中的文本。它不会抛出错误。
+</Callout>
+
+## 分隔符和分节 [#breaks-and-sections]
+
+在服务端，Pages 的命令不起作用。请使用以下函数，它们会将更改添加到事务 `tr` 中并返回该事务：
+
+| 任务                                | 函数                                                                 |
+| ----------------------------------- | ------------------------------------------------------------------------ |
+| 插入分页符                 | `insertPageBreakTransaction(tr, doc, position, schema)`                  |
+| 开始新的一节                     | `insertSectionBreakTransaction({ tr, documentSetup, position, setup })`  |
+| 更改某节的页面设置  | `setSectionSetupTransaction({ tr, documentSetup, sectionIndex, setup })` |
+| 移除一节                    | `removeSectionTransaction({ tr, documentSetup, sectionIndex })`          |
+| 重复显示表格的表头行    | `setRepeatHeaderRowTransaction(tr, doc, tablePosition, true)`            |
+| 将表格行保留在同一页        | `setRowBreakAcrossPagesTransaction(tr, doc, rowPosition, false)`         |
+| 将列表保留在同一页             | `setListKeepTogetherTransaction(tr, doc, listPosition, true)`            |
+| 允许列表项跨页拆分 | `setListBreakItemsTransaction(tr, doc, listPosition, true)`              |
+| 将分栏布局保留在同一页（即将推出）    | `setColumnLayoutKeepTogetherTransaction(tr, doc, layoutPosition, true)`  |
+
+将 `tr.doc` 作为 `doc` 传入，将 `extensions.ts` 中的 `setup` 作为 `documentSetup` 传入。节从 0 开始计数。
+
+`setSectionSetupTransaction()` 需要完整的 `PageSetup`。如果只传入发生变化的字段（如 `{ format }`），它将抛出异常。从 [`sectionsDeclaredBy(doc)`](/docs/pages/api-reference/engine-and-functions) 获取该节的 `setup`，如果返回 `null` 则使用 `documentSetup`，然后在其中修改相应字段。
+
+分页符需要一个文本块内部的位置，例如段落开头。如果位置在两个块之间，函数不会插入任何内容，`tr.docChanged` 仍为 `false`。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/guides/on-a-server/README.md. Change it there: the next sync overwrites edits made here. */}

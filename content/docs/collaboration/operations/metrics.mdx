@@ -1,0 +1,245 @@
+---
+title: 服务器指标与统计
+meta:
+  title: 指标 | Tiptap 协作文档
+  description: 访问您的 Tiptap 文档服务器的服务器和文档统计数据。了解更多信息，请查看我们的文档！
+  category: API
+---
+
+
+Tiptap 协作 API 提供多个端点，用于访问服务器和单个文档的实时统计和健康信息。云仪表板中还提供了简化版的指标。
+
+这些端点有助于排查问题、监控服务器性能，或者构建分析仪表板，以洞察用户交互和系统状态。将统计信息整合到您的监控系统中，允许您主动管理协作环境的健康。
+
+<Callout title="查看 Postman 集合" type="idea">
+  通过访问我们的 [Postman 集合](https://www.postman.com/tiptap-platform/workspace/tiptap-workspace/request/33042171-1adccc70-772c-464a-8602-1303659f9af6) 来实验 REST API。
+</Callout>
+
+## 访问 API [#access-the-api]
+
+REST API 直接从您的文档服务器暴露，网址为您自定义的 URL：
+
+```bash
+https://YOUR_APP_ID.collab.tiptap.cloud/
+```
+
+将 `YOUR_APP_ID` 替换为您的文档服务器 ID，它在 [Cloud 仪表板](https://cloud.tiptap.dev/v2/configuration/document-server) 中标记为"Document server ID"。
+
+### 认证 [#authentication]
+请采用与 [REST API](/docs/collaboration/documents/rest-api#authentication) 相同的方式验证 API 请求：通过 `Authorization: Bearer <jwt>` 发送带有 `Documents:Api:All` 权限的已签名令牌。您也可以继续将 Tiptap Cloud 控制台[设置](https://cloud.tiptap.dev/v2/configuration/document-server)中的 API 密钥直接放在 `Authorization` 标头中发送。
+
+### 文档标识符 [#document-identifiers]
+如果您的文档标识符包含斜杠 (`/`)，请将其编码为 `%2F`，例如，使用 `encodeURIComponent`。
+
+## 服务器统计端点 [#server-statistics-endpoint]
+
+此端点提供有关 Tiptap 协作服务器的基本统计数据，提供有关整体活动和使用指标的洞察。
+
+```bash
+GET /api/statistics
+```
+
+<Callout title="注意" type="idea">
+  过去 30 天的连接总数和生命周期连接计数以字符串形式呈现，因为它们内部表示为 BigInt 值。
+</Callout>
+
+**示例：** 服务器统计
+```json
+{
+  "totalDocuments": 4,
+  "totalConnections30d": "3",
+  "maxConcurrentConnections30d": 3,
+  "lifetimeConnections": "144",
+  "currentConnectionsCount": 3,
+  "currentLoadedDocumentsCount": 1,
+  "openDocuments": ["testdocument"],
+  "connectionsPerDocument": {
+    "testdocument": 3
+  },
+  "version": "3.33.0"
+}
+```
+
+## 文档统计端点 [#document-statistics-endpoint]
+
+通过标识符检索特定文档的统计信息。使用此端点监控用户与文档的实时互动。
+
+```bash
+GET /api/documents/:identifier/statistics
+```
+
+响应包含以字节为单位的文档存储大小 `size`（未知时为 `0`）、已存储的版本数 `versions`、当前连接数 `currentConnections`，以及所有发送 `x-real-ip` 标头的当前连接的 `connectedIps`。
+
+**示例：** 名为 :identifier 的文档统计
+
+```json
+{
+  "size": 18234,
+  "versions": 12,
+  "currentConnections": 2,
+  "connectedIps": ["127.0.0.1", "10.100.1.23"]
+}
+```
+
+## 服务器健康端点 [#server-health-endpoint]
+
+使用此调用检查与数据库和 Redis 等重要组件的存活性、就绪性和连接性。
+
+```bash
+GET /health
+```
+
+**示例：** Redis 出现问题
+
+```bash
+HTTP 500:
+
+DB:ok
+REDIS:fail
+```
+
+**示例：** 未检测到 Redis
+```bash
+HTTP 200:
+
+DB:ok
+REDIS:inactive
+```
+
+## 连接日志 [#connection-logs]
+
+每台 Document Server 每隔 30 秒记录一次连接计数。计数器在午夜（UTC）重置，因此每天的最后一条记录包含当天的总数。对于超过 14 天的记录，每天只保留最后一条。
+
+每条记录包含：
+
+- `total_connections`：当天建立的连接数。
+- `max_concurrent_connections`：当天的最高并发连接数。
+- `localhost_connections`：当天从 `localhost` 发起的连接数，例如服务器自身发起的连接。
+
+### 每日连接日志 [#daily-connection-logs]
+
+```bash
+GET /api/connection-logs/aggregate
+```
+
+返回每天的最后一条记录，按时间从早到晚排列。
+
+```json
+[
+  {
+    "date": "2026-03-01T00:00:00.000Z",
+    "total_connections": 1520,
+    "max_concurrent_connections": 87,
+    "localhost_connections": 4
+  }
+]
+```
+
+### 某天的最后一条连接日志 [#last-connection-log-of-a-day]
+
+```bash
+GET /api/connection-logs/last?date=2026-03-01
+```
+
+返回指定日期（`YYYY-MM-DD`，UTC）的最后一条记录。如果缺少 `date`，返回 `400`；如果当天没有记录，返回 `404`。
+
+```json
+{
+  "id": 48211,
+  "total_connections": 1520,
+  "max_concurrent_connections": 87,
+  "localhost_connections": 4,
+  "created_at": "2026-03-01T23:59:45.000Z"
+}
+```
+
+### 最大并发连接数 [#maximum-concurrent-connections]
+
+```bash
+GET /api/connection-logs/max-concurrent?from=:from&to=:to
+```
+
+以 `{ "maxConcurrent": 87 }` 的形式返回 `from` 到 `to` 之间（均为可选的 ISO 时间戳）所有记录中的最高并发连接数。每条记录保存从午夜（UTC）开始的峰值，因此如果范围从当天中途开始，结果可能包含当天更早出现的峰值。
+
+### 总连接数 [#total-connections]
+
+```bash
+GET /api/connection-logs/total-connections?from=:from&to=:to
+```
+
+以 `{ "total": 45210 }` 的形式返回 `from` 到 `to` 之间（均为可选的 ISO 时间戳）各天连接数的总和。
+
+计数器按天统计，因此该端点无法统计一天中某段时间内的连接数。对于每一天，它会取范围内各条记录中最大的 `total_connections`，也就是从午夜（UTC）到 `to` 之前最后一条记录的连接数。因此 `from` 只决定包含哪些天，而如果范围在一天中途结束，则最后一天只统计到 `to`。对于超过 14 天的日期，每天只保留最后一条记录（通常略早于午夜）。如果这条记录在范围内，就会计入当天的全部连接，否则整天都不计入。例如，查询很久以前某天 12:00 到 13:00 的范围会返回 `0`，除非当天最后一条记录恰好在这一小时内写入，例如服务器在当天较早时就停止了运行。请使用完整的日期范围（例如 `from=2026-03-01T00:00:00Z&to=2026-03-31T23:59:59Z`）来获取整天的总数。
+
+总数来自采样，并非精确计数。当天总数取自最后一条记录中的计数器，因此在该记录写入后、当天最后几秒内建立的连接不会被计入。
+
+```bash
+curl --location 'https://YOUR_APP_ID.collab.tiptap.cloud/api/connection-logs/total-connections?from=2026-03-01T00:00:00Z&to=2026-03-31T23:59:59Z' \
+--header 'Authorization: Bearer YOUR_JWT'
+```
+
+## 月活跃文档 [#monthly-active-documents]
+
+只要在计费周期内加载（`read`）或存储（`write`）过一份文档，该文档就算作该周期的活跃文档。这些端点按计费周期返回月活跃文档（MAD）。默认情况下，计费周期从每月第一天开始。
+
+### 统计活跃文档 [#count-active-documents]
+
+```bash
+GET /api/mad/count?period=:period&accessType=:accessType
+```
+
+返回一个计费周期内去重后的活跃文档数。
+
+- `period`：计费周期开始时间，以 ISO 时间戳表示。默认为当前周期。
+- `accessType`：仅统计具有该访问类型的文档，可选 `read` 或 `write`。
+
+```json
+{
+  "count": 312,
+  "period": "2026-03-01T00:00:00.000Z"
+}
+```
+
+### 列出活跃文档 [#list-active-documents]
+
+```bash
+GET /api/mad/documents?period=:period&accessType=:accessType&take=100&skip=0
+```
+
+返回一个计费周期内的激活记录，最新的排在前面。`period` 和 `accessType` 参数与计数端点相同。使用 `take`（默认值为 `100`）和 `skip` 分页。`total` 是匹配的激活记录数。
+
+```json
+{
+  "documents": [
+    {
+      "documentName": "document-1",
+      "accessType": "write",
+      "source": "websocket:store",
+      "activatedAt": "2026-03-04T08:12:31.000Z"
+    }
+  ],
+  "total": 312,
+  "period": "2026-03-01T00:00:00.000Z"
+}
+```
+
+### 每个计费周期的活跃文档 [#active-documents-per-billing-period]
+
+```bash
+GET /api/mad/periods?months=12
+```
+
+返回每个计费周期的活跃文档数，最新的排在前面。`months` 设置包含多少个月的历史记录（默认为 `12`）。`total` 统计去重后的文档数，`read` 和 `write` 则按访问类型统计激活次数。
+
+```json
+{
+  "periods": [
+    {
+      "period": "2026-03-01T00:00:00.000Z",
+      "total": 312,
+      "read": 40,
+      "write": 290
+    }
+  ]
+}
+```

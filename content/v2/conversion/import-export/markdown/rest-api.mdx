@@ -1,0 +1,77 @@
+---
+title: 通过 REST API 转换 Markdown
+tags:
+  - type: start
+  - type: beta
+meta:
+    title: Markdown REST API | Tiptap Conversion
+    description: 了解如何在 Tiptap 编辑器中处理 Markdown 文件，包括在编辑器中导入和导出，以及使用 REST API。
+    category: 转换
+---
+
+
+## 要求 [#requirements]
+
+<Accordions>
+    <Accordion title="1. 启用试用或订阅">
+        在您的账户中开始[免费试用](https://cloud.tiptap.dev/v2?trial=true)或[订阅 Start 套餐](https://cloud.tiptap.dev/v2/billing)。
+    </Accordion>
+    <Accordion title="2. 配置 Convert 应用">
+        如果要集成 REST API，请从[控制面板](https://cloud.tiptap.dev/v2/cloud/convert)获取应用 ID 和 Convert 密钥。
+    </Accordion>
+    <Accordion title="3. 从私有注册表安装">
+        要安装前端扩展，请按照[设置指南](/docs/v2/guides/pro-extensions)在 Tiptap 的私有 npm 注册表中完成身份验证。
+    </Accordion>
+</Accordions>
+
+<Callout title="使用 Postman" type="idea"> 在我们的 <a href="https://www.postman.com/docking-module-explorer-14290287/workspace/tiptap-collaboration-public/collection/33042171-cc186a66-df41-4df8-9c6e-e91b20deffe5?action=share&creator=32651125">Postman 集合</a>中试用 Conversion API。 </Callout>
+
+## 导入 API 端点 [#import-api-endpoint]
+`POST /import`
+
+将 .md 文件（或 gfm）转换为 Tiptap JSON。
+
+```bash
+curl -X POST "https://api.tiptap.dev/v1/convert/import?format=md" \
+  -H "Authorization: Bearer <your-jwt-token>" \
+  -H "X-App-Id: <your-app-id>" \
+  -F "file=@/path/to/file.md"
+```
+
+### 导入 API 头部 [#import-api-headers]
+| 头部          | 描述                                                                                                |
+|-----------------|------------------------------------------------------------------------------------------------------------|
+| `Authorization` | `Bearer <your-jwt-token>`                                                                                  |
+| `X-App-Id`      | 从 [https://cloud.tiptap.dev/convert-settings](https://cloud.tiptap.dev/convert-settings) 获取的 Convert 应用 ID |
+
+### 导入 API 字段 [#import-api-fields]
+| 字段                    | 描述                                                                        |
+|--------------------------|------------------------------------------------------------------------------------|
+| `file`                   | 要转换的 Markdown 文件                                                       |
+| `imageUploadCallbackUrl` | 可选端点，用于在 Markdown 文件引用本地图像时处理图像 |
+
+## 导出 API 端点 [#export-api-endpoint]
+`POST /export`
+
+将 Tiptap JSON 转换为 .md 或 .gfm。
+
+```bash
+curl -X POST "https://api.tiptap.dev/v1/convert/export" \
+  -H "Authorization: Bearer <your-jwt-token>" \
+  -H "X-App-Id: <your-app-id>" \
+  -H "Content-Type: application/json" \
+  -d '{"content":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Hello from Tiptap!"}]}]},"format":"md"}' \
+  --output document.md
+```
+
+#### 导出 API 头部 [#export-api-headers]
+| 头部          | 描述                                                                                                |
+|-----------------|------------------------------------------------------------------------------------------------------------|
+| `Authorization` | `Bearer <your-jwt-token>`                                                                                  |
+| `X-App-Id`      | 从 [https://cloud.tiptap.dev/convert-settings](https://cloud.tiptap.dev/convert-settings) 获取的 Convert 应用 ID |
+
+#### 导出 API 字段 [#export-api-fields]
+| 字段     | 描述                                               |
+|-----------|-----------------------------------------------------------|
+| `content` | Tiptap JSON 内容                                       |
+| `format`  | 目标格式，`md` 或 `gfm`，用于 GitHub 风格 Markdown |

@@ -1,0 +1,125 @@
+---
+title: 用于更改列表类型的切换按钮
+meta:
+  title: 列表按钮 | Tiptap UI 组件
+  description: 添加一个按钮到您的 Tiptap 编辑器中，可以在无序列表、有序列表或任务列表之间切换。详细信息请查看文档。
+  category: UI 组件
+component:
+  name: 列表按钮
+  description: 通过按钮在无序、有序或任务列表之间切换。
+  type: component
+  isFree: true
+  isCloud: false
+  isOpen: true
+  isNew: false
+  icon: LayoutList
+---
+
+
+<Callout title="升级到 v3" type="warning">
+  要使用 UI 组件或模板，您需要将编辑器升级到 3.x 版本。详情请参阅[升级指南](https://tiptap.dev/docs/resources/whats-new)。
+</Callout>
+
+用于在无序列表、有序列表和任务列表等不同列表类型之间切换的按钮。
+
+<CodeDemo isScrollable src="https://template.tiptap.dev/preview/tiptap-ui/list-button" />
+
+## 安装 [#install]
+
+可以通过 Tiptap CLI 添加此组件（适用于 Vite 或 Next.js）
+
+```bash
+npx @tiptap/cli add list-button
+```
+
+### 手动集成 [#manual-integration]
+
+对于 Vite 或 Next.js 以外的框架，请从 [https://github.com/ueberdosis/tiptap-ui-components/tree/main/apps/web/src/components/tiptap-ui/list-button) 手动添加此组件。
+
+### 导入样式 [#import-styles]
+
+此组件要求您导入我们添加到 `styles/keyframe-animation.scss` 和 `styles/_variables.scss` 中的样式。
+
+## 用法 [#usage]
+
+```tsx
+import { EditorContent, EditorContext, useEditor } from '@tiptap/react'
+import { StarterKit } from '@tiptap/starter-kit'
+import { TaskList } from '@tiptap/extension-task-list'
+import { TaskItem } from '@tiptap/extension-task-item'
+import { ListButton } from '@/components/tiptap-ui/list-button'
+
+import '@/components/tiptap-node/code-block-node/code-block-node.scss'
+import '@/components/tiptap-node/list-node/list-node.scss'
+import '@/components/tiptap-node/paragraph-node/paragraph-node.scss'
+
+export default function MyEditor() {
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [StarterKit, TaskList, TaskItem.configure({ nested: true })],
+    content: `
+        <ul>
+            <li>
+                <strong>Bold</strong> for emphasis with <code>**</code> or <code>⌘+B</code> or the <code>B</code> button.
+            </li>
+            <li>
+                <em>Italic</em> for subtle nuances with <code>*</code> or <code>⌘+I</code> or the <code>I</code> button.
+            </li>
+            <li>
+                <s>Strikethrough</s> to show revisions with <code>~~</code> or the <code>~~S~~</code> button.
+            </li>
+        </ul>
+        <ul data-type="taskList">
+          <li data-type="taskItem" data-checked="true">
+            <div>Test template</div>
+          </li>
+          <li data-type="taskItem" data-checked="false">
+            <div>
+              <a target="_blank" rel="noopener noreferrer nofollow" href="https://tiptap.dev/pricing">Create account</a>
+            </div>
+          </li>
+          <li data-type="taskItem" data-checked="false">
+            <div>Download free template</div>
+          </li>
+        </ul>
+        `,
+  })
+
+  return (
+    <EditorContext.Provider value={{ editor }}>
+      <div className="tiptap-button-group" data-orientation="horizontal">
+        <ListButton type="bulletList" />
+        <ListButton type="orderedList" />
+        <ListButton type="taskList" />
+      </div>
+
+      <EditorContent editor={editor} role="presentation" />
+    </EditorContext.Provider>
+  )
+}
+```
+
+## 属性 [#props]
+
+| 名称                | 类型                                        | 默认值  | 描述                                        |
+| ------------------- | ------------------------------------------- | -------- | -------------------------------------------------- |
+| editor              | Editor \| null                              | null     | Tiptap 编辑器实例                         |
+| 类型                | 'bulletList' \| 'orderedList' \| 'taskList' | 必填 | 要切换的列表类型                         |
+| hideWhenUnavailable | boolean                                     | false    | 按钮不可用时是否隐藏 |
+| text                | string                                      | -        | 显示在图标旁的文本                 |
+
+## 依赖 [#requirements]
+
+使用的参考组件
+
+- `use-tiptap-editor`（钩子）
+- `tiptap-utils` (工具库)
+- `button` (基础组件)
+- `list-icon` (图标)
+- `list-todo-icon` (图标)
+- `list-ordered-icon` (图标)
+
+开源功能(这些扩展为必需)：
+
+- `@tiptap/extension-task-list`
+- `@tiptap/extension-task-item`

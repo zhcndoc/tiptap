@@ -1,0 +1,621 @@
+---
+title: 使用页眉和页脚扩展您的 DOCX 导出功能
+tags:
+  - type: start
+  - type: beta
+  - type: version
+    label: v0.26.1
+meta:
+    title: 使用页眉和页脚扩展您的 DOCX 导出功能 | Tiptap 转换
+    description: 学习如何使用页眉和页脚扩展您的 DOCX 导出
+    category: 转换
+---
+
+
+<EnterpriseCard variant="docx" renderMode="sidebar" disableWaitlist />
+
+## 要求 [#requirements]
+
+<Accordions>
+    <Accordion title="1. 启用试用或订阅">
+        在您的账户中开始[免费试用](https://cloud.tiptap.dev/v2?trial=true)或[订阅团队计划](https://cloud.tiptap.dev/v2/billing)。
+    </Accordion>
+    <Accordion title="2. 从私有注册表安装">
+        要安装此前端扩展，请按照[设置指南](/docs/guides/pro-extensions)认证 Tiptap 的私有 npm 注册表。
+    </Accordion>
+</Accordions>
+
+`@tiptap-pro/extension-export-docx` 扩展内置支持自定义导出文档的页眉和页脚。
+
+<CodeDemo isPro path="/Extensions/ExportDocxCustomHeaderFooter" />
+
+添加此扩展后，您可以通过以下附加属性配置您的 `ExportDocx`：
+
+## 页眉配置 [#headers-configuration]
+
+`headers` 对象允许您自定义导出 DOCX 文档的页眉：
+
+| 属性 | 类型 | 描述 |
+| --- | --- | --- |
+| `evenAndOddHeaders` | `boolean` | 是否为奇数页和偶数页使用不同的页眉 |
+| `differentFirstPage` | `boolean` | 是否首页使用不同的页眉。当为 `true` 时，首页使用 `first` 值，取代 `default`。 |
+| `default` | `Header \| (() => Promise<Header>)` | 每页的标准默认页眉，或当激活 `evenAndOddHeaders` 选项时用于奇数页的页眉。可以是 `Header` 对象或返回 `Header` 的异步函数 |
+| `first` | `Header \| (() => Promise<Header>)` | 首页的页眉，仅在 `differentFirstPage` 设置为 `true` 时使用。可以是 `Header` 对象或返回 `Header` 的异步函数 |
+| `even` | `Header \| (() => Promise<Header>)` | 当激活 `evenAndOddHeaders` 选项时偶数页的页眉。可以是 `Header` 对象或返回 `Header` 的异步函数 |
+
+## 页脚配置 [#footers-configuration]
+
+`footers` 对象允许您自定义导出 DOCX 文档的页脚：
+
+| 属性 | 类型 | 描述 |
+| --- | --- | --- |
+| `evenAndOddFooters` | `boolean` | 是否为奇数页和偶数页使用不同的页脚 |
+| `differentFirstPage` | `boolean` | 是否首页使用不同的页脚。当为 `true` 时，首页使用 `first` 值，取代 `default`。 |
+| `default` | `Footer \| (() => Promise<Footer>)` | 每页的标准默认页脚，或当激活 `evenAndOddFooters` 选项时用于奇数页的页脚。可以是 `Footer` 对象或返回 `Footer` 的异步函数 |
+| `first` | `Footer \| (() => Promise<Footer>)` | 首页的页脚，仅在 `differentFirstPage` 设置为 `true` 时使用。可以是 `Footer` 对象或返回 `Footer` 的异步函数 |
+| `even` | `Footer \| (() => Promise<Footer>)` | 当激活 `evenAndOddFooters` 选项时偶数页的页脚。可以是 `Footer` 对象或返回 `Footer` 的异步函数 |
+
+# 使用示例 [#usage-examples]
+
+## 扩展配置 [#extension-configuration]
+
+通过 `ExportDocx.configure()` 方法配置页眉和页脚。您可以直接使用 `Docx` 命名空间中的对象，如 `Docx.Header` 和 `Docx.Footer`，以获得完全自定义的控制：
+
+<Callout title="关于页眉和页脚对象的说明" type="info">
+`Header`、`Footer`、`Paragraph` 和 `TextRun` 对象通过 `@tiptap-pro/extension-export-docx` 导出的 `Docx` 命名空间访问。您可以使用任何有效内容自定义它们，包括段落、文本运行等，只要是在 DOCX 页眉或页脚中可用的标准元素。
+</Callout>
+
+```javascript
+import { ExportDocx, Docx } from '@tiptap-pro/extension-export-docx'
+
+const editor = new Editor({
+  extensions: [
+    // ... 其他扩展
+    ExportDocx.configure({
+      onCompleteExport: result => {
+        // 处理导出结果
+        const blob = new Blob([result], {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = 'export.docx'
+        a.click()
+        URL.revokeObjectURL(url)
+      },
+      headers: {
+        evenAndOddHeaders: true,
+        default: new Docx.Header({
+          children: [
+            new Docx.Paragraph({
+              children: [
+                new Docx.TextRun({
+                  text: "默认页眉",
+                  bold: true,
+                }),
+              ],
+            }),
+          ],
+        }),
+        first: new Docx.Header({
+          children: [
+            new Docx.Paragraph({
+              children: [
+                new Docx.TextRun({
+                  text: "首页页眉",
+                  size: 24,
+                  bold: true,
+                }),
+              ],
+            }),
+          ],
+        }),
+        even: new Docx.Header({
+          children: [
+            new Docx.Paragraph({
+              children: [
+                new Docx.TextRun({
+                  text: "偶数页页眉",
+                }),
+              ],
+            }),
+          ],
+        }),
+      },
+      footers: {
+        default: new Docx.Footer({
+          children: [
+            new Docx.Paragraph({
+              children: [
+                new Docx.TextRun({
+                  text: "默认页脚",
+                }),
+              ],
+            }),
+          ],
+        }),
+      },
+    }),
+  ],
+})
+
+// 触发导出
+editor.commands.exportDocx()
+```
+
+### 使用辅助函数（替代方法） [#using-helper-functions-alternative-approach]
+
+为方便处理 Tiptap 风格内容，您可以使用 `convertHeader` 和 `convertFooter` 辅助函数，它们会自动处理 mark 转换、链接和其他 Tiptap 特性。
+
+```javascript
+import { ExportDocx } from '@tiptap-pro/extension-export-docx'
+
+const editor = new Editor({
+  extensions: [
+    // ... 其他扩展
+    ExportDocx.configure({
+      onCompleteExport: result => {
+        // 处理导出结果
+        const blob = new Blob([result], {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = 'export.docx'
+        a.click()
+        URL.revokeObjectURL(url)
+      },
+      headers: {
+        evenAndOddHeaders: true,
+        default: async () =>
+          convertHeader({
+            node: {
+              type: 'paragraph',
+              content: [
+                {
+                  type: 'text',
+                  text: '页眉',
+                  marks: [{ type: 'textStyle', attrs: { color: 'red' } }],
+                },
+              ],
+            },
+          }),
+        first: async () =>
+          convertHeader({
+            node: {
+              type: 'paragraph',
+              content: [
+                {
+                  type: 'text',
+                  text: '首页页眉',
+                  marks: [{ type: 'bold' }],
+                },
+              ],
+            },
+          }),
+        even: async () =>
+          convertHeader({
+            node: {
+              type: 'paragraph',
+              content: [
+                {
+                  type: 'text',
+                  text: '偶数页页眉',
+                  marks: [{ type: 'textStyle', attrs: { color: 'blue' } }],
+                },
+              ],
+            },
+          }),
+      },
+      footers: {
+        default: async () =>
+          convertFooter({
+            node: {
+              type: 'paragraph',
+              content: [
+                {
+                  type: 'text',
+                  text: '页脚',
+                  marks: [{ type: 'textStyle', attrs: { color: 'red' } }],
+                },
+              ],
+            },
+          }),
+        first: async () =>
+          convertFooter({
+            node: {
+              type: 'paragraph',
+              content: [
+                {
+                  type: 'text',
+                  text: '首页页脚',
+                  marks: [{ type: 'bold' }],
+                },
+              ],
+            },
+          }),
+        even: async () =>
+          convertFooter({
+            node: {
+              type: 'paragraph',
+              content: [
+                {
+                  type: 'text',
+                  text: '偶数页页脚',
+                  marks: [{ type: 'textStyle', attrs: { color: 'blue' } }],
+                },
+              ],
+            },
+          }),
+      },
+    }),
+  ],
+})
+
+// 触发导出
+editor.commands.exportDocx()
+```
+
+`convertHeader` 和 `convertFooter` 辅助函数期望传入一个 Tiptap 节点，这里为一个段落，它们会自动处理：
+- Mark 转换（加粗、斜体、颜色等）
+- 链接转换
+- 文本样式和格式
+- 复杂的 Tiptap 节点结构
+
+这使得使用熟悉的 Tiptap JSON 结构创建丰富的页眉和页脚变得更简单。
+
+<Callout title="重要提示！" type="info">
+    请注意，如果使用 `convertHeader` 和 `convertFooter` 辅助函数，就需要使用异步箭头函数。因为 `convertHeader` 和 `convertFooter` 工具函数在内部调用了 `convertParagraph` 辅助函数，而该函数为了支持图片解析，采用异步方式处理图片。
+</Callout>
+
+## 高级示例 [#advanced-examples]
+
+### 使用异步函数的动态页眉和页脚 [#dynamic-headers-and-footers-with-async-functions]
+
+您也可以提供返回 `Header` 或 `Footer` 对象的异步函数。这对于动态内容生成非常有用，例如获取用户数据、格式化当前日期或处理图像。
+
+<Callout title="异步函数的优点" type="info">
+使用异步函数定义页眉和页脚，可以实现强大的用例，例如：从 API 获取用户信息，包含当前时间戳或动态日期，处理和嵌入图像，计算文档统计信息，从数据库或外部服务检索数据。
+</Callout>
+
+```javascript
+import { ExportDocx, Docx } from '@tiptap-pro/extension-export-docx'
+
+// 获取用户信息的函数
+async function getCurrentUser() {
+  // 这里可以是 API 调用、数据库查询等
+  return {
+    name: 'John Doe',
+    department: '工程部',
+    email: 'john.doe@company.com'
+  }
+}
+
+const editor = new Editor({
+  extensions: [
+    // ... 其他扩展
+    ExportDocx.configure({
+      onCompleteExport: result => {
+        // 处理导出结果
+        const blob = new Blob([result], {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = 'export.docx'
+        a.click()
+        URL.revokeObjectURL(url)
+      },
+      headers: {
+        default: async () => {
+          const user = await getCurrentUser()
+          const currentDate = new Date().toLocaleDateString()
+          
+          return new Docx.Header({
+            children: [
+              new Docx.Paragraph({
+                children: [
+                  new Docx.TextRun({
+                    text: `文档由 ${user.name} (${user.department}) 于 ${currentDate} 准备`,
+                    size: 20,
+                  }),
+                ],
+              }),
+            ],
+          })
+        },
+      },
+      footers: {
+        default: async () => {
+          const user = await getCurrentUser()
+          
+          return new Docx.Footer({
+            children: [
+              new Docx.Paragraph({
+                children: [
+                  new Docx.TextRun({
+                    text: `联系方式: ${user.email} | 生成时间: ${new Date().toISOString()}`,
+                    size: 16,
+                    italics: true,
+                  }),
+                ],
+              }),
+            ],
+          })
+        },
+      },
+    }),
+  ],
+})
+
+// 触发导出
+editor.commands.exportDocx()
+```
+
+<Callout title="异步函数的生命周期" type="info">
+    提供的异步函数会在整个文档的转换处理完成后、构造文档之前调用。
+</Callout>
+
+### 静态和动态页眉/页脚混合使用 [#mixed-static-and-dynamic-headersfooters]
+
+您可以将静态页眉/页脚和动态页眉/页脚结合使用于不同页面：
+
+```javascript
+import { ExportDocx, Docx } from '@tiptap-pro/extension-export-docx'
+
+const editor = new Editor({
+  extensions: [
+    // ... 其他扩展
+    ExportDocx.configure({
+      onCompleteExport: result => {
+        // 处理导出结果
+        const blob = new Blob([result], {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = 'export.docx'
+        a.click()
+        URL.revokeObjectURL(url)
+      },
+      headers: {
+        // 静态首页页眉
+        first: new Docx.Header({
+          children: [
+            new Docx.Paragraph({
+              children: [
+                new Docx.TextRun({
+                  text: "公司机密报告",
+                  size: 24,
+                  bold: true,
+                }),
+              ],
+            }),
+          ],
+        }),
+        // 后续页的动态默认页眉
+        default: async () => {
+          const reportData = await fetchReportMetadata()
+          
+          return new Docx.Header({
+            children: [
+              new Docx.Paragraph({
+                children: [
+                  new Docx.TextRun({
+                    text: `${reportData.title} - 生成于 ${reportData.timestamp}`,
+                    size: 18,
+                  }),
+                ],
+              }),
+            ],
+          })
+        },
+      },
+      footers: {
+        default: async () => {
+          const stats = await getDocumentStats()
+          
+          return new Docx.Footer({
+            children: [
+              new Docx.Paragraph({
+                children: [
+                  new Docx.TextRun({
+                    text: `页数: ${stats.pages} | 字数: ${stats.words}`,
+                    size: 14,
+                  }),
+                ],
+              }),
+            ],
+          })
+        },
+      },
+    }),
+  ],
+})
+
+async function fetchReportMetadata() {
+  // 模拟 API 调用
+  return {
+    title: '季度业务报告',
+    timestamp: new Date().toLocaleDateString()
+  }
+}
+
+async function getDocumentStats() {
+  // 模拟文档分析
+  return {
+    pages: 10,
+    words: 2500
+  }
+}
+```
+
+## 页码 [#page-numbering]
+
+导出支持两种方式来生成实时页码字段：
+
+1. **普通文本页眉和页脚中的 `{page}` / `{total}` 标记**：当内容来自 [Pages 扩展](/docs/pages/previous/getting-started/overview) 自动提取时，以及通过 `headers` / `footers` 传入普通文本字符串时，都会自动生效。导出时会将每个标记转换为实时的 `PAGE` / `NUMPAGES` 字段，因此 Word 会显示实际的当前页码和总页数。
+2. **`Docx.PageNumber` API**：当你使用 `new Docx.Header()` / `new Docx.Footer()` 手动构建页眉/页脚内容，或者你需要在字段周围添加超出简单标记的格式时，需要使用此 API。`convertHeader` / `convertFooter` 辅助函数目前不会处理 `Docx.PageNumber` 引用，因此请直接传入 `Docx` 实例。
+
+### 通过 `{page}` / `{total}` 标记显示页码 [#page-numbers-via-page-total-tokens]
+
+纯文本页眉或页脚中的页码占位符（包括通过 `editor.commands.setHeader('Page {page} of {total}')` 从 Pages 扩展自动提取的页眉或页脚）会在导出的 DOCX 中渲染为动态页码域：
+
+```javascript
+import { ExportDocx } from '@tiptap-pro/extension-export-docx'
+
+const editor = new Editor({
+  extensions: [
+    // ... other extensions
+    ExportDocx.configure({
+      onCompleteExport: result => {
+        const blob = new Blob([result], {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = 'export.docx'
+        a.click()
+        URL.revokeObjectURL(url)
+      },
+      // Plain-text headers/footers: `{page}` and `{total}` are converted
+      // to live `PAGE` / `NUMPAGES` fields on export.
+      headers: {
+        default: 'Confidential | Page {page} of {total}',
+      },
+      footers: {
+        default: 'Page {page} of {total}',
+      },
+    }),
+  ],
+})
+
+// Trigger export
+editor.commands.exportDocx()
+```
+
+从 Pages 扩展自动提取页眉和页脚时也会自动执行相同的转换，因此通过 `editor.commands.setFooter('Page {page} of {total}')` 设置的页脚无需额外配置即可导出动态页码。
+
+### 自定义占位符名称 [#custom-token-names]
+
+如果你的编辑器通过 `Pages.configure({ placeholders: { total: 'pages' } })` 重命名了内置标记（参见 [Pages → 重命名占位符](/docs/pages/previous/core-concepts/page-header-footer#renaming-or-disabling-placeholders)），导出也会遵循相同的标记名称：`{pages}` 会变成实时的 `NUMPAGES` 字段，而原始的 `{total}` 将不再被识别。`ExportDocx` 本身没有 `placeholders` 选项；在 Pages 上进行配置可保持编辑器预览与导出的 `.docx` 一致。
+
+当直接调用 `convertHeader` / `convertFooter` 时（例如，在没有编辑器的服务端代码中），你可以显式传入 `placeholders`：
+
+```javascript
+import { convertFooter } from '@tiptap-pro/extension-export-docx'
+
+const footer = await convertFooter({
+  node: { type: 'paragraph', content: [{ type: 'text', text: '第 {page} 页，共 {pages} 页' }] },
+  placeholders: { total: 'pages' },
+})
+```
+
+传入 `placeholders: false` 可禁用替换，并将标记按字面文本输出。如果在直接调用 `convertHeader` / `convertFooter` 时完全省略 `placeholders`，也会禁用替换；你需要显式启用。
+
+### 基础页码 [#basic-page-numbers]
+
+```javascript
+import { ExportDocx, Docx } from '@tiptap-pro/extension-export-docx'
+
+const editor = new Editor({
+  extensions: [
+    // ... other extensions
+    ExportDocx.configure({
+      onCompleteExport: result => {
+        // Handle the export result
+        const blob = new Blob([result], {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = 'export.docx'
+        a.click()
+        URL.revokeObjectURL(url)
+      },
+      headers: {
+        default: new Docx.Header({
+          children: [
+            new Docx.Paragraph({
+              children: [
+                new Docx.TextRun({
+                  children: ['Page ', Docx.PageNumber.CURRENT],
+                }),
+              ],
+            }),
+          ],
+        }),
+      },
+      footers: {
+        default: new Docx.Footer({
+          children: [
+            new Docx.Paragraph({
+              children: [
+                new Docx.TextRun({
+                  children: ['Page ', Docx.PageNumber.CURRENT],
+                }),
+              ],
+            }),
+          ],
+        }),
+      },
+    }),
+  ],
+})
+
+// Trigger export
+editor.commands.exportDocx()
+```
+
+### 显示当前页码和总页数 [#page-numbers-with-total-pages]
+
+```javascript
+import { ExportDocx, Docx } from '@tiptap-pro/extension-export-docx'
+
+const editor = new Editor({
+  extensions: [
+    // ... other extensions
+    ExportDocx.configure({
+      onCompleteExport: result => {
+        // Handle the export result
+        const blob = new Blob([result], {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = 'export.docx'
+        a.click()
+        URL.revokeObjectURL(url)
+      },
+      footers: {
+        default: new Docx.Footer({
+          children: [
+            new Docx.Paragraph({
+              children: [
+                new Docx.TextRun({
+                  children: [
+                    'Page ',
+                    Docx.PageNumber.CURRENT,
+                    ' of ',
+                    Docx.PageNumber.TOTAL_PAGES,
+                  ],
+                }),
+              ],
+            }),
+          ],
+        }),
+      },
+    }),
+  ],
+})
+
+// Trigger export
+editor.commands.exportDocx()
+```

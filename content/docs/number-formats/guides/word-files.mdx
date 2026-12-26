@@ -1,0 +1,154 @@
+---
+title: Word 文件中的编号格式
+description: 了解 Word 文件保留哪些页码和注释编号，以及如何在自定义 DOCX 转换器中转换编号格式和列表层级。
+keywords:
+  - DOCX
+  - OOXML
+  - numFmt
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: Word 文件中的编号格式 | Tiptap Number Formats 文档
+  description: 了解 Word 文件保留哪些页码和注释编号，以及如何在自定义 DOCX 转换器中转换编号格式和列表层级。
+  category: 编号格式
+---
+
+<Intro>
+了解导出到 Word 或从 Word 导入后哪些页码和注释编号的外观保持不变，以及如何在自己的转换器中转换编号格式。
+</Intro>
+
+## Word 文件保留的内容 [#what-a-word-file-keeps]
+
+Tiptap 使用即将推出的 Conversion v3 打开和导出 Word 文件。Pages 的 [Word 文档](/docs/pages/guides/word)指南介绍了如何设置。
+
+| 编号                                                    | 导出后                                                            | 导入后                                                             |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| 页码、脚注和尾注                             | 除 [Word 不支持的格式](#formats-word-lacks)外保持不变 | 如果格式为[内置格式](/docs/number-formats/api-reference/built-in-formats)，则保持不变 |
+| 采用[自定义格式](/docs/number-formats/formats/define)的页码和注释 | 1, 2, 3                                                                    | 文件中不含您的自定义格式                                            |
+
+<Callout title="导出时不会将您的自定义格式写入 Word 文件。" type="warning">
+请同时将文档保存为 JSON。重新导入导出的文件时，无法恢复自定义格式，因为文件中并不包含这些格式。
+</Callout>
+
+如果需要在页码前添加符号，例如 § 1，请将符号直接输入页眉或页脚，数字部分使用内置格式。
+
+## Word 缺少的格式 [#formats-word-lacks]
+
+Word 没有为以下格式定义名称，因此导出时会改为 1、2、3：
+
+- 希腊字母：`lowerGreek`、`upperGreek`
+- 数字和数码：`arabicIndic`、`persian`、`bengali`、`armenian`、`cjkDecimal`
+- 日文字母：`hiragana`、`katakana`
+
+## 在自定义转换器中处理单个格式 [#one-format-in-your-own-converter]
+
+如果自行编写转换器，[Pages 会转换分节](/docs/pages/guides/own-docx-converter)及其页码和注释编号。Pages 不会转换文档存储的格式，您需要自行转换。这里的 `doc` 是已加载的文档，`invoice` 是文档为 001、002、003 存储的格式：
+
+```ts
+import {
+  fromOoxmlNumberFormat,
+  numberFormatContextOf,
+  toOoxmlNumberFormat,
+} from '@tiptap-pro/extension-number-formats'
+
+const context = numberFormatContextOf(doc)
+
+toOoxmlNumberFormat('lowerAlpha', context) // { val: 'lowerLetter' }
+toOoxmlNumberFormat('invoice', context) // { val: 'custom', format: '001, 002, 003, ...' }
+
+fromOoxmlNumberFormat('lowerLetter') // { format: 'lowerAlpha' }
+fromOoxmlNumberFormat('custom', '001, 002, 003, ...') // { definition: { system: 'numeric', … } }
+```
+
+`toOoxmlNumberFormat` 会使用自定义格式的 `fallback` 写入其他自定义格式，没有回退设置时会写为 1、2、3。如果读取的格式在这里没有对应项，`fromOoxmlNumberFormat` 就会返回 `null`。随后 `fromOoxmlListLevel` 将 Word 中的名称存为该层级的 `numberFormat`。
+
+## 在自定义转换器中处理列表 [#lists-in-your-own-converter]
+
+Word 使用九个层级描述列表，每级对应 `w:abstractNum` 中的一个 `w:lvl`。要写入这些层级，请传入最外层列表的层级：
+
+```ts
+import {
+  listLevelsOf,
+  numberFormatContextOf,
+  toOoxmlListLevels,
+} from '@tiptap-pro/extension-number-formats'
+import type { OoxmlListLevel } from '@tiptap-pro/extension-number-formats'
+import type { Node } from '@tiptap/pm/model'
+import { defaultLevels } from './extensions.js'
+
+export function toWordLevels(doc: Node, list: Node): OoxmlListLevel[] {
+  const [first, ...others] = listLevelsOf(list.attrs.listLevels) ?? defaultLevels
+  const { numberFormat, numberTemplate, start } = list.attrs
+
+  // What the list sets for itself wins over its level
+  const own = {
+    ...first,
+    ...(numberFormat && { format: numberFormat }),
+    ...(numberTemplate && { template: numberTemplate }),
+    ...(start !== 1 && { start }),
+  }
+
+  return toOoxmlListLevels([own, ...others], numberFormatContextOf(doc))
+}
+```
+
+`extensions.ts` 文件导出[列表的默认层级](/docs/number-formats/guides/on-a-server)。如果嵌套列表自行设置了 `numberFormat`、`numberTemplate` 或 `start`，请使用 `toOoxmlListLevel()` 转换这些属性。
+
+要读取列表，请将它的层级转换为 `listLevels` 属性。`schema` 来自[服务端的编号格式](/docs/number-formats/guides/on-a-server#write-a-number)：
+
+```ts
+import {
+  fromOoxmlListLevels,
+  setNumberFormatTransaction,
+} from '@tiptap-pro/extension-number-formats'
+import type { OoxmlListLevel } from '@tiptap-pro/extension-number-formats'
+import type { JSONContent } from '@tiptap/core'
+import { EditorState } from '@tiptap/pm/state'
+import { schema } from './numbers.js'
+
+export function toDocument(levels: OoxmlListLevel[], items: JSONContent[]): JSONContent {
+  const read = fromOoxmlListLevels(levels, 'word-1')
+
+  const doc = schema.nodeFromJSON({
+    type: 'doc',
+    content: [{ type: 'orderedList', attrs: { listLevels: read.levels }, content: items }],
+  })
+  const { tr } = EditorState.create({ doc })
+
+  // Store the formats Word calls custom, such as 001, 002, 003
+  for (const [name, definition] of Object.entries(read.definitions)) {
+    setNumberFormatTransaction(tr, name, definition)
+  }
+
+  return tr.doc.toJSON()
+}
+
+const lease = toDocument(
+  [
+    { numFmt: 'decimal', lvlText: '%1.' },
+    { numFmt: 'lowerLetter', lvlText: '(%2)' },
+  ],
+  [
+    {
+      type: 'listItem',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Rent' }] }],
+    },
+  ],
+)
+```
+
+`fromOoxmlListLevels` 将 Word 文本 `(%2)` 转换成模板 `({2})`。请为文件中的每个列表指定不同的前缀来代替 `word-1`。否则，一个列表的格式会覆盖另一个列表中的同名格式。
+
+每个层级都包含以下字段：
+
+| 字段          | 在 Word 中的形式                   |
+| -------------- | ------------------------- |
+| `numFmt`       | `w:numFmt` 的 `w:val`     |
+| `customFormat` | `w:numFmt` 的 `w:format`  |
+| `lvlText`      | `w:lvlText` 的 `w:val`    |
+| `start`        | `w:start` 的 `w:val`      |
+| `isLgl`        | `w:isLgl`                 |
+| `lvlRestart`   | `w:lvlRestart` 的 `w:val` |
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-number-formats/docs/guides/word-files.md. Change it there: the next sync overwrites edits made here. */}

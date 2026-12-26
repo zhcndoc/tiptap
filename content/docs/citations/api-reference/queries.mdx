@@ -1,0 +1,35 @@
+---
+title: '引用查询与订阅'
+description: '读取引用快照、订阅变更和导出协作 JSON。'
+meta:
+  title: '引用查询与订阅 | Tiptap Smart Citations 文档'
+  description: '读取引用快照、订阅变更和导出协作 JSON。'
+  category: Smart Citations
+---
+
+从 `@tiptap-pro/extension-smart-citations` 导入 `getCitation`、`getCitations`、`getSources` 和 `subscribeCitations`。传入配置了 Smart Citations 的编辑器。有关结果结构，请参阅[引用快照字段](/docs/citations/api-reference/types)。
+
+查询读取当前编辑器和来源的状态，不会派发事务。缺少扩展时会抛出 `CitationError`。如果编辑器已销毁，`subscribeCitations` 也会抛出异常。
+
+| 导出 | 结果 |
+| --- | --- |
+| `getCitation({ editor, id })` | 一个 `Citation` 快照，如果 ID 不存在则为 `undefined`。 |
+| `getCitations({ editor, filter })` | 冻结的 `readonly Citation[]`，先按第一个范围的位置排序，再按 ID 排序。可选的 `CitationFilter` 在同时提供 `status` 和 `sourceId` 时会组合使用这两个条件。 |
+| `getSources(editor)` | 按插入顺序排列的冻结 `readonly SourceSnapshot[]`。 |
+| `subscribeCitations({ editor, listener })` | 取消订阅函数。监听器接收一个包含只读 `changedIds` 和 `removedIds` 数组的 `CitationChange`。 |
+
+编辑文档或更新来源导致引用发生变化时，监听器就会运行。范围变化也算在内。单独移动光标不会触发通知。卸载并重新挂载编辑器后订阅仍然有效。销毁编辑器会解绑监听器，可以安全地多次调用取消订阅函数。Smart Citations 会先通知其他监听器，再在微任务中报告监听器错误。
+
+有关订阅的设置和清理，请参阅[审阅侧边栏示例](/docs/citations/guides/review-sidebar)。
+
+### 导出协作 JSON [#export-collaborative-json]
+
+使用 `getCollaborativeCitationJSON(options)` 导出合并了节点引用的 ProseMirror JSON。`GetCollaborativeCitationJSONOptions` 接受 Tiptap Collaboration 所用的 `fragment: XmlFragment`。直接导出普通 Yjs 片段可能会遗漏从其他协作者处合并的节点引用。
+
+请使用[协作配置](/docs/citations/guides/collaboration)中的 Yjs 文档和 `field`。如果您直接向 `Collaboration.configure()` 传入了 `fragment`，这里也要传入同一个片段。
+
+```ts
+import { getCollaborativeCitationJSON } from '@tiptap-pro/extension-smart-citations/collaboration'
+
+const json = getCollaborativeCitationJSON({ fragment: ydoc.getXmlFragment(field) })
+```

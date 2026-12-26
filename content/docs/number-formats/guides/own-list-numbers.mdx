@@ -1,0 +1,105 @@
+---
+title: 自定义列表编号
+description: 在列表项前显示 § 1、(a) 或 1)，从其他数字开始为列表编号，以及在中断后继续编号。
+keywords:
+  - restart numbering
+  - continue numbering
+  - start at
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 自定义列表编号 | Tiptap Number Formats 文档
+  description: 在列表项前显示 § 1、(a) 或 1)，从其他数字开始为列表编号，以及在中断后继续编号。
+  category: 编号格式
+---
+
+<Intro>
+使用 § 1、(a) 或 Clause 4 为列表编号，让列表从 5 开始编号，或在中断后继续编号。只有添加了[安装页面](/docs/number-formats/install)中的扩展和 CSS，编辑器才会显示编号。
+</Intro>
+
+## 单个层级 [#one-level]
+
+要更改光标所在列表的某个层级，请调用 `setListLevel()`。第 1 级是最外层列表，第 2 级是它内部的列表。项目符号列表也计为一个层级：
+
+```ts
+editor.commands.setListLevel(2, { format: 'lowerAlpha', template: '({2})' })
+```
+
+该列表第 2 级的所有项目都会显示 (a)、(b)、(c)。`format` 是一种[内置格式](/docs/number-formats/api-reference/built-in-formats)或[自定义格式](/docs/number-formats/formats/define)。`template` 是编号的文本，编辑器会将其中的 `{2}` 替换为第 2 级的编号。
+
+| 编号 | 层级 | 传入的内容                                    |
+| ------ | ----- | ----------------------------------------------- |
+| 1)     | 1     | `{ template: '{1})' }`                          |
+| § 1    | 1     | `{ template: '§ {1}' }`                         |
+| A.     | 1     | `{ format: 'upperAlpha' }`                      |
+| 1.a    | 2     | `{ format: 'lowerAlpha', template: '{1}.{2}' }` |
+
+[编号模板](/docs/number-formats/api-reference/number-templates)列出了模板可以包含的所有内容。
+
+`setListLevel()` 会替换整个层级。如需仅更改格式，请同时传入该层级的其他字段：
+
+```ts
+const { doc, selection } = editor.state
+const list = editor.storage.listNumbering.levelsAt(doc, selection.from)
+
+editor.commands.setListLevel(2, { ...list?.levels?.[1], format: 'upperAlpha' })
+```
+
+## 全部层级 [#all-levels]
+
+要构建自己的样式，请为每个层级编写一个对象，并将它们传给 `setListLevels()`：
+
+```ts
+const leaseLevels = [
+  { template: '§ {1}' },
+  { template: '({2})' },
+  { format: 'lowerAlpha', template: '{3})' },
+]
+
+editor.commands.setListLevels(leaseLevels)
+```
+
+光标所在列表依次显示 § 1、(1) 和 a)。更深层级显示 1.、2.、3.。要以这种方式为所有列表编号，请在 `ListNumbering.configure()` 中设置 `defaultLevels: leaseLevels`。
+
+## 单个嵌套列表 [#one-nested-list]
+
+要对一个嵌套列表采用不同于同级其他列表的编号方式，请将光标放入该列表并更改其属性：
+
+```ts
+editor.commands.updateAttributes('orderedList', {
+  numberFormat: 'upperAlpha',
+  numberTemplate: 'Option {2}',
+})
+```
+
+此列表会显示 Option A、Option B。模板中的数字必须是列表所处的层级，这里为 2。否则所有项目会显示相同的编号，或都不显示编号。要恢复使用外层列表的样式，请将两个属性都设为 `null`。
+
+<Callout title="正在使用 Pages？" type="warning">
+如果光标位于列表延续到下一页的部分，`updateAttributes()` 不会生效。请改为在[自定义命令](/docs/pages/extension-behavior/custom-nodes#let-the-user-choose)中调用它。起始编号同样适用。
+</Callout>
+
+## 起始编号 [#start-number]
+
+要让光标所在的列表从 5 开始编号，请设置其 `start`：
+
+```ts
+editor.commands.updateAttributes('orderedList', { start: 5 })
+```
+
+## 继续编号 [#count-on]
+
+当两个列表之间出现段落或标题时，编辑器会从 1 开始为第二个列表重新编号。要延续编号，请检查列表之间的内容：
+
+- **属于某个列表项的段落。** 将它放在该列表项内的第一段之后。
+- **其他任何内容。** 将第二个列表的 `start` 设为下一个编号。用户向第一个列表添加项目时，编辑器不会更新 `start`，因此需要重新设置。
+
+如果合同的各条是列表的第 1 级，条内的各款就可以跨条连续编号。将第 2 级的 `restart` 设为 `false`：
+
+```ts
+editor.commands.setListLevel(2, { template: 'Clause {2}', restart: false })
+```
+
+第 1 条包含第 1 款和第 2 款，第 2 条的首款为第 3 款。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-number-formats/docs/guides/own-list-numbers.md. Change it there: the next sync overwrites edits made here. */}

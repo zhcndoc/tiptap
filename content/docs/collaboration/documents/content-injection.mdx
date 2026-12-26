@@ -1,0 +1,603 @@
+---
+title: 注入内容 REST API
+tags:
+  - type: team
+meta:
+  title: 注入内容 API | Tiptap 协作文档
+  description: 使用注入内容 API，通过 JSON 更新管理您的协作文档。了解更多信息，请查看我们的文档！
+  category: 协作
+---
+
+
+要在服务器端注入内容到文档中，请使用本文档中描述的 PATCH 端点。此功能支持版本历史记录、跟踪更改以及通过此端点添加的内容。
+
+
+## 要求 [#requirements]
+
+<Accordions>
+    <Accordion title="1. 启用试用或订阅">
+        在您的账户中[开始免费试用](https://cloud.tiptap.dev/v2?trial=true)或[订阅团队计划](https://cloud.tiptap.dev/v2/billing)。
+    </Accordion>
+    <Accordion title="2. 启动 Document Server">
+        在您的仪表板中 [添加环境](https://cloud.tiptap.dev/v2/configuration/document-server) 并配置您的 [文档服务器](https://cloud.tiptap.dev/v2/configuration/document-server)。
+    </Accordion>
+    <Accordion title="3. 身份验证">
+        以 `Authorization: Bearer <jwt>` 的形式发送[已签名的令牌](/docs/authentication)。对于更新和二进制 Yjs 请求，请使用在 `"*"` 上拥有不受限制的 `Documents:Api:All` 权限的服务端令牌。
+    </Accordion>
+</Accordions>
+
+更新文档的端点还允许 JSON 更新以修改您在协作服务器上的文档，包括本地部署和云端：
+
+- 在任何文档服务器端添加 `json`、`binary` 或 `base64` 内容。
+- 使用 [UniqueID 扩展](/docs/editor/extensions/functionality/uniqueid) 向特定节点注入内容。
+- 用户仍然可以实时协作，因为内容在注入过程中。
+- 跟踪用户和注入内容的更改，完全兼容 [快照](/docs/collaboration/documents/snapshot)。
+
+### 用例 [#use-cases]
+
+内容注入 REST API 可以实现一些方便但复杂的用例：
+
+- 文档内容的实时翻译。
+- 在服务器端以编程方式标记或操作文档内容。
+- 集成服务器端组件，例如执行 SQL 查询并显示结果。
+- 版本历史集成和无冲突的并发编辑合并。
+
+## 创建文档 [#create-a-document]
+
+如需使用 `format=json` 创建文档，可以使用[限定作用域的令牌](/docs/collaboration/getting-started/authenticate#audience-and-actions)，授予它对该文档的 `Documents:Api:Write` 权限，并在 `sub` 中包含用户 ID。
+
+```bash
+POST /api/documents/:identifier?format=:format
+```
+
+在请求体中发送 Yjs 更新或 Tiptap JSON 文档。要创建空文档，请将 `Y.encodeStateAsUpdate(new Y.Doc())` 作为二进制更新发送。如果您的套餐支持 JSON 内容注入，也可以使用 `?format=json` 并发送 `{"type":"doc","content":[]}`。
+
+- `204` 表示文档创建成功。
+- `400` 可能表示请求体缺失或为空。
+- `402` 表示已达到套餐的文档数量上限，或套餐不包含 `format=json` 所需的 JSON 内容注入功能。
+- `409` 表示文档已存在。要覆盖它，请先删除原文档。
+- `422` 表示服务器无法应用提供的载荷。
+
+`format` 参数接受与更新端点相同的值（`binary`、`base64` 或 `json`）。创建端点还接受以下查询参数：
+
+| 参数 | 类型 | 默认值 | 描述 |
+| --- | --- | --- | --- |
+| `user` | `string` | — | 与此次更改关联的用户 ID。 |
+| `skipVersioning` | `1` | — | 如果传递此参数，此次更改不会触发自动版本控制。 |
+| `multi` | `0` \| `1` | `0` | 仅与 `format=json` 一起使用。设为 `1` 时，请求体为以片段名称为键的 JSON 对象，您可以用不同内容填充多个片段。请参阅[用不同内容更新多个片段](#update-multiple-fragments-with-different-content)。 |
+
+
+## 更新文档 [#update-a-document]
+
+要在协作服务器上更新现有文档，您可以使用 `PATCH` 方法和以下 API 端点：
+
+```bash
+PATCH /api/documents/:identifier?format=:format
+```
+
+此端点接受 Yjs 更新消息并将其应用到指定文档。
+
+### 查询参数 [#query-parameters]
+
+| 参数 | 类型 | 默认值 | 描述 |
+| --- | --- | --- | --- |
+| `format` | `string` | — | 更新的格式：`json`、`binary`（Yjs 的 `Y.encodeStateAsUpdate`），或 `base64`（以 Base64 编码的二进制状态）。 |
+| `mode` | `string` | `default` | 更新策略：`default` 合并节点，`append` 仅追加，`node` 用负载替换匹配的节点，`attrs` 替换匹配节点的属性，`delete` 删除匹配的节点（无需负载）。参见 [模式](#modes)。 |
+| `nodeAttributeName` | `string` | — | 将更新限制为具有此名称属性的节点。与 `nodeAttributeValue` 结合使用。 |
+| `nodeAttributeValue` | `string` | — | 将更新限制为具有此值属性的节点。与 `nodeAttributeName` 结合使用。您可以传递多个值：`?nodeAttributeValue=a&nodeAttributeValue=b`。 |
+| `checksum` | `string` | — | 仅当文档当前状态与此校验和匹配时才应用更新（在获取文档响应中作为 `x-FRAGMENTNAME-checksum` 返回）。否则返回 `409 Checksum mismatch`。 |
+| `user` | `string` | — | 与此次更改关联的用户 ID。 |
+| `skipVersioning` | `1` | — | 如果传递此参数，此次更改不会触发自动版本控制。 |
+| `upsert` | `0` \| `1` | `0` | 当为 `1` 时，如果文档尚不存在，则创建文档，而不是返回 `404`。 |
+| `fragment` | `string` | `default` | 要更新的 Yjs 片段。通过传递多个值，可以用相同内容更新多个片段（当 `format=json` 时）：`?fragment=a&fragment=b`。 |
+| `multi` | `0` \| `1` | `0` | 仅与 `format=json` 一起使用。当为 `1` 时，请求体是一个以片段名为键的 JSON 对象，可在单个请求中用不同内容更新多个片段。仅与默认模式兼容。参见 [使用不同内容更新多个片段](#update-multiple-fragments-with-different-content)。 |
+| `mergeAttributes` | `0` \| `1` | `0` | 仅与 `mode=attrs` 一起使用。当为 `1` 时，请求负载中未包含的属性将被保留。当为 `0`（默认）时，缺失的属性将被删除。 |
+| `multiUpdates` | `true` | — | 仅与 `mode=attrs` 和 `format=json` 一起使用。允许在单个请求中更新多个具有不同属性值的节点。请求体必须是一个包含 `{ where, attrs }` 对象的 JSON 数组。参见 [多重更新](#multi-updates)。 |
+
+更新成功后，服务器会返回 HTTP 状态码 `204`。可能返回的错误状态码如下：
+
+- `400`：同时使用了 `checksum` 和多个片段，或将 `multi=1` 与 `mode`、`nodeAttributeName` / `nodeAttributeValue`、`checksum` 或 `multiUpdates` 一起使用。
+- `402`：通过 JSON 更新所需的功能尚未在您的套餐中启用。
+- `404`：文档不存在，且未传入 `upsert=1`。
+- `409`：文档已与 `checksum` 不匹配。
+- `422`：载荷无效，或无法应用更新。
+
+**示例：** 更新文档的 `curl` 命令
+
+```bash
+curl --location --request PATCH 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME' \\
+--header 'Authorization: Bearer YOUR_JWT' \\
+--data '@yjsUpdate.binary'
+```
+
+## 通过 JSON 更新 [#update-via-json]
+
+通过 JSON 更新时，服务器计算当前文档状态与提供的 JSON 之间的差异，然后内部计算所需的 Yjs 更新以达到目标状态。
+
+为了确保精确更新，尤其是针对特定节点的更改，建议使用 `nodeAttributeName` 和 `nodeAttributeValue` 参数。这些参数可以由 Tiptap 的 [UniqueID Extension](/docs/editor/extensions/functionality/uniqueid) 或自定义实现生成。 请注意，这仅在使用 mode=default 时适用于顶层节点。
+
+Omitting these parameters may result in overwriting any updates made between fetching the document and issuing the update call. The `get document` call returns a header `x-${fragmentName}-checksum` which can be used to detect conflicts by passing it to the update call as `?checksum=${checksum}`. If the document has been updated since the last fetch, the update will fail with a `409 Checksum mismatch.` status. [`document.saved` 和 `content.changed` webhooks](/docs/collaboration/core-concepts/webhooks#conflict-safe-updates-from-a-webhook) 为其 `checksums` 对象中的每个字段携带相同的校验和，因此您可以在其 webhook 之后立即更新文档，而无需先获取它。
+
+### 模式 [#modes]
+
+`mode` 参数控制内容如何应用到文档：
+
+#### 默认模式 [#default-mode]
+
+将负载中的节点合并到文档中。这是未指定模式时的默认行为。
+
+```bash
+curl --location --request PATCH 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/my-doc?format=json' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '{
+  "type": "doc",
+  "content": [
+    {
+      "type": "paragraph",
+      "content": [{ "type": "text", "text": "合并的内容" }]
+    }
+  ]
+}'
+```
+
+#### 追加模式 [#append-mode]
+
+将节点追加到文档的 JSON 表示中，而不更改现有节点。
+
+```bash
+curl --location --request PATCH 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/my-doc?format=json&mode=append' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '{
+  "type": "doc",
+  "content": [
+    {
+      "type": "paragraph",
+      "content": [{ "type": "text", "text": "该段落将追加到末尾" }]
+    }
+  ]
+}'
+```
+
+#### 节点模式 [#node-mode]
+
+将匹配 `nodeAttributeName`/`nodeAttributeValue` 的节点替换为负载中的节点。
+
+```bash
+curl --location --request PATCH 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/my-doc?format=json&mode=node&nodeAttributeName=id&nodeAttributeValue=abc-123' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '{
+  "type": "paragraph",
+  "attrs": { "id": "abc-123" },
+  "content": [{ "type": "text", "text": "这将替换整个匹配的节点" }]
+}'
+```
+
+#### 属性模式 [#attrs-mode]
+
+将匹配节点的所有属性替换为请求负载（仅发送属性对象）。有关 `mergeAttributes` 的详细信息，请参阅[仅更新节点属性](#update-only-node-attrs)。
+
+```bash
+curl --location --request PATCH 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/my-doc?format=json&mode=attrs&nodeAttributeName=id&nodeAttributeValue=abc-123' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '{
+  "textAlign": "center",
+  "indent": 2
+}'
+```
+
+#### 删除模式 [#delete-mode]
+
+删除匹配 `nodeAttributeName`/`nodeAttributeValue` 的节点。不需要负载。
+
+```bash
+curl --location --request PATCH 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/my-doc?format=json&mode=delete&nodeAttributeName=id&nodeAttributeValue=abc-123' \
+--header 'Authorization: Bearer YOUR_JWT'
+```
+
+### 有用的参数组合 [#useful-parameter-combinations]
+
+#### 跟踪谁做了更改 [#track-who-made-a-change]
+
+将用户 ID 与注入的内容关联，用于审计跟踪和版本历史。
+
+```bash
+curl --location --request PATCH 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/my-doc?format=json&user=bot-user-1' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '{
+  "type": "doc",
+  "content": [
+    {
+      "type": "paragraph",
+      "content": [{ "type": "text", "text": "由机器人注入" }]
+    }
+  ]
+}'
+```
+
+#### 跳过自动版本控制 [#skip-auto-versioning]
+
+注入内容而不创建新的版本快照。
+
+```bash
+curl --location --request PATCH 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/my-doc?format=json&skipVersioning=1' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '{
+  "type": "doc",
+  "content": [
+    {
+      "type": "paragraph",
+      "content": [{ "type": "text", "text": "静默更新" }]
+    }
+  ]
+}'
+```
+
+#### 更新特定片段 [#update-a-specific-fragment]
+
+定位特定的 Yjs 片段而不是默认片段，或同时更新多个片段。
+
+```bash
+# 更新单个片段
+curl --location --request PATCH 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/my-doc?format=json&fragment=sidebar' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '{
+  "type": "doc",
+  "content": [
+    {
+      "type": "paragraph",
+      "content": [{ "type": "text", "text": "侧边栏内容" }]
+    }
+  ]
+}'
+```
+
+```bash
+# 使用相同内容更新多个片段
+curl --location --request PATCH 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/my-doc?format=json&fragment=header&fragment=footer' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '{
+  "type": "doc",
+  "content": [
+    {
+      "type": "paragraph",
+      "content": [{ "type": "text", "text": "共享内容" }]
+    }
+  ]
+}'
+```
+
+#### 使用不同内容更新多个片段 [#update-multiple-fragments-with-different-content]
+
+要在单个请求中使用**不同**内容更新多个片段，请传入 `multi=1`（配合 `format=json`），并发送一个以片段名称为键的 JSON 对象。每个值都是该片段完整的 Tiptap JSON 内容，并使用默认模式合并到对应片段中。
+
+与 `?fragment=a&fragment=b`（将*相同*的载荷应用到每个列出的片段）不同，`multi=1` 允许你为每个片段发送不同内容。
+
+`multi=1` 仅适用于默认模式。它不能与 `mode`、`nodeAttributeName`/`nodeAttributeValue`、`checksum` 或 `multiUpdates` 组合使用——否则会返回 `400`。它可以与 `user`、`skipVersioning` 和 `upsert` 组合使用。
+
+```bash
+curl --location --request PATCH 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/my-doc?format=json&multi=1' \
+--header 'Authorization: YOUR_SECRET' \
+--header 'Content-Type: application/json' \
+--data '{
+  "default": {
+    "type": "doc",
+    "content": [
+      { "type": "paragraph", "content": [{ "type": "text", "text": "片段 default 中的文本" }] }
+    ]
+  },
+  "otherFragment": {
+    "type": "doc",
+    "content": [
+      { "type": "paragraph", "content": [{ "type": "text", "text": "片段 otherFragment 中的文本" }] }
+    ]
+  }
+}'
+```
+
+#### 使用校验和进行冲突安全更新 [#conflict-safe-update-with-checksum]
+
+仅当自上次获取以来文档未更改时才应用更新。
+
+```bash
+# 1. 获取文档并记录校验和头（x-default-checksum）。当使用 ?format=json 获取文档时，该头存在。如果您想获取不同片段的校验和，请发送 &fragment=customfragmentname
+# 2. 在更新调用中使用该校验和
+curl --location --request PATCH 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/my-doc?format=json&checksum=THE_CHECKSUM_VALUE' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '{
+  "type": "doc",
+  "content": [
+    {
+      "type": "paragraph",
+      "content": [{ "type": "text", "text": "仅在文档未更改时应用" }]
+    }
+  ]
+}'
+```
+
+#### 合并属性而不删除现有属性 [#merge-attributes-without-deleting-existing-ones]
+
+更新匹配节点上的特定属性，同时保留所有其他现有属性。
+
+```bash
+curl --location --request PATCH 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/my-doc?format=json&mode=attrs&nodeAttributeName=id&nodeAttributeValue=abc-123&mergeAttributes=1' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '{
+  "textAlign": "center"
+}'
+```
+
+### 完整示例 [#full-example]
+
+**示例：** 使用 JSON 更新文档
+
+```typescript
+// 定义文档名称、密钥和应用程序 ID
+const docName = '' // 如有必要，请进行 URI 编码
+const secret = ''
+const appId = ''; // 来自 Cloud 仪表板的文档服务器 ID;
+
+// 构建基本 URL
+const url = `https://${appId}.collab.tiptap.cloud`
+
+// 获取当前文档的 JSON 表示
+const docJson = await axios.get(`${url}/api/documents/${docName}?format=json`, {
+    headers: {
+    Authorization: secret
+  },
+})
+
+// 提取文档的 JSON 内容
+const tiptapJson = docJson.data
+const nodes = tiptapJson.content
+
+// 使用唯一标识符查找并记录特定节点
+const query = nodes.find(n => n.attrs?.identifier === 'fe5c0789-85d9-4877-a2c3-bccf5d874866').content[0].text
+const resultTable = nodes.find(n => n.attrs?.identifier === '246368b6-0746-4ca1-a16f-8d964aff4041')
+
+console.log(`查询：${query}`)
+console.log(JSON.stringify(resultTable.content))
+
+// 向结果表节点附加新内容
+resultTable.content.push({
+  // 新表行内容在此
+  {
+    "type": "tableRow",
+    "content": [
+      {
+        "type": "tableCell",
+        "attrs": {
+          "colspan": 1,
+          "rowspan": 1
+        },
+        "content": [
+          {
+            "type": "paragraph",
+            "attrs": {
+              "textAlign": "left"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Jan"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "tableCell",
+        "attrs": {
+          "colspan": 1,
+          "rowspan": 1
+        },
+        "content": [
+          {
+            "type": "paragraph",
+            "attrs": {
+              "textAlign": "left"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "Thurau"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "tableCell",
+        "attrs": {
+          "colspan": 1,
+          "rowspan": 1
+        },
+        "content": [
+          {
+            "type": "paragraph",
+            "attrs": {
+              "textAlign": "left"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "jan@janthurau.de"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+})
+
+// 将更新后的 JSON 发送回服务器以应用更改
+await axios.patch(`${url}/api/documents/${docName}?format=json`, tiptapJson, {
+  headers: {
+    Authorization: secret
+  }
+})
+```
+
+### 仅更新节点属性 [#update-only-node-attrs]
+
+如果只想更新节点属性，可以使用 `?mode=attrs` 查询参数。这样只会更新节点的属性，不影响其内容。在此模式下，`nodeAttributeName` 和 `nodeAttributeValue` 参数适用于任意层级的节点，包括非顶层节点。
+
+默认会替换匹配节点上的所有属性，载荷中未包含的属性会被删除。要保留现有属性并只更新载荷中指定的属性，请传入 `?mergeAttributes=1`。
+
+如果不指定节点过滤条件（`nodeAttributeName`、`nodeAttributeValue`），则会更新所有节点。
+
+```
+curl --location --request PATCH '/api/documents/:identifier?format=json&nodeAttributeName=id&nodeAttributeValue=12&mode=attrs' \
+--data '{
+  "indent": 12,
+  "textAlign": "right"
+}'
+```
+
+### 多重更新 [#multi-updates]
+
+当使用 `mode=attrs` 时，您可以通过传递 `multiUpdates=true` 在单个请求中更新具有不同属性值的多个节点。您不是在查询参数中使用 `nodeAttributeName`/`nodeAttributeValue` 来定位节点，而是在请求体中提供一个更新对象数组。每个对象指定一个 `where` 子句来匹配节点以及要应用的 `attrs`。
+
+`where` 子句中的所有条件使用 AND 逻辑连接——节点必须匹配每个指定的属性才能被更新。
+
+```bash
+curl --location --request PATCH 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/my-doc?format=json&mode=attrs&multiUpdates=true' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '[
+  {
+    "where": {
+      "id": "id123"
+    },
+    "attrs": {
+      "textAlign": "center"
+    }
+  },
+  {
+    "where": {
+      "name": "customname"
+    },
+    "attrs": {
+      "indent": 2
+    }
+  }
+]'
+```
+
+您可以将 `multiUpdates` 与其他参数如 `user`、`skipVersioning`、`fragment` 和 `mergeAttributes` 结合使用：
+
+```bash
+curl --location --request PATCH 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/my-doc?format=json&mode=attrs&multiUpdates=true&user=bot-user-1&mergeAttributes=1' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '[
+  {
+    "where": {
+      "id": "node-1",
+      "type": "heading"
+    },
+    "attrs": {
+      "level": 2
+    }
+  },
+  {
+    "where": {
+      "id": "node-2"
+    },
+    "attrs": {
+      "textAlign": "right"
+    }
+  }
+]'
+```
+
+## 文档字段 [#document-fields]
+
+这些端点允许您读取和更新文档上的自定义 Yjs 字段。当您使用自定义 Yjs 类型（例如 `Y.getMap('configuration')`）并希望通过 API 获取或更新值时，这非常有用。
+
+### 获取文档字段 [#get-a-document-field]
+
+```bash
+GET /api/documents/:identifier/fields?field=:field&type=:type
+```
+
+返回自定义 Yjs 字段的当前值。
+
+#### 查询参数 [#query-parameters-1]
+
+| 参数 | 类型 | 默认值 | 描述 |
+| --- | --- | --- | --- |
+| `field` | `string` | — | 自定义字段的名称。 |
+| `type` | `string` | — | 自定义字段的 Yjs 类型。支持的值：`map`、`array`。传递错误的类型将返回不正确的结果。注意，调用此端点将在文档上创建该类型（如果它不存在）。为相同的字段名称切换类型将产生意外的副作用。 |
+
+端点返回 HTTP 状态码 `200` 及转换为 JSON 的字段。`type=map` 对应对象，`type=array` 对应数组。如果 `field` 或 `type` 缺失或无效，返回 `400`。文档不存在时返回 `404`，文档无法加载时返回 `500`。
+
+```bash
+curl --location 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/my-doc/fields?field=configuration&type=map' \
+--header 'Authorization: Bearer YOUR_JWT'
+```
+
+### 更新文档字段 [#update-a-document-field]
+
+```bash
+PATCH /api/documents/:identifier/fields?field=:field&type=:type
+PUT /api/documents/:identifier/fields?field=:field&type=:type
+```
+
+更新文档上的自定义 Yjs 字段。
+
+- **`PATCH`** 将请求体合并到现有字段值中 —— 仅更新您发送的键，保留现有键。
+- **`PUT`** 完全替换字段 —— 请求体中不存在的键将被删除。
+
+#### 查询参数 [#query-parameters-2]
+
+| 参数 | 类型 | 默认值 | 描述 |
+| --- | --- | --- | --- |
+| `field` | `string` | — | 自定义字段的名称。 |
+| `type` | `string` | — | 自定义字段的 Yjs 类型。目前仅支持 `map` 类型进行更新。 |
+| `user` | `string` | — | 要与更改关联的用户 ID。 |
+| `skipVersioning` | `1` | — | 如果传入，此更改不会触发自动版本控制。 |
+
+端点返回 HTTP 状态码 `200` 及转换为 JSON 的更新后字段。如果 `field` 或 `type` 缺失或无效，或者请求体不是由支持的值构成的 JSON 对象，则返回 `400`。文档不存在时返回 `404`，将有效请求体写入字段失败时返回 `422`。服务器会在写入前检查请求体，因此结构错误的请求体（例如数组）始终返回 `400`。
+
+#### 示例：使用 PATCH 合并值 [#example-merge-values-with-patch]
+
+```bash
+curl --location --request PATCH 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/my-doc/fields?field=configuration&type=map' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '{
+  "key": "newValue",
+  "array": [1, 2, 3],
+  "object": {
+    "id": 62,
+    "position": ""
+  },
+  "arrayOfObjects": [
+    { "id": 61 }
+  ]
+}'
+```
+
+#### 示例：使用 PUT 替换所有值 [#example-replace-all-values-with-put]
+
+```bash
+curl --location --request PUT 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/my-doc/fields?field=configuration&type=map' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '{
+  "key": "newValue"
+}'
+```
+
+任何未包含在 `PUT` 请求体中的现有键都将从字段中删除。

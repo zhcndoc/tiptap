@@ -1,0 +1,70 @@
+---
+title: 按指定格式输出数字
+description: 在代码中按与文档相同的方式将数字输出为 IV、d 或 04，并了解遇到 0 或未知格式时的行为。
+keywords:
+  - Roman numerals
+  - letters
+  - convert
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 按指定格式输出数字 | Tiptap Number Formats 文档
+  description: 在代码中按与文档相同的方式将数字输出为 IV、d 或 04，并了解遇到 0 或未知格式时的行为。
+  category: 编号格式
+---
+
+<Intro>
+在代码中将数字转换为文本，例如将 4 转换为 IV，用于标签、目录或导出。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/NumberFormatsWrite" caption={<>在此演示中，添加一个标题，然后选择另一种格式。</>} />
+
+## 代码生成的标签 [#labels-from-code]
+
+将数字和[格式](/docs/number-formats/api-reference/built-in-formats)名称传给 `formatNumber()`。以下示例为租赁合同的附件添加标签：
+
+```ts
+import { formatNumber } from '@tiptap-pro/extension-number-formats'
+
+const exhibits = ['Floor plan', 'Inventory', 'House rules']
+
+const labels = exhibits.map(
+  (title, index) => `Exhibit ${formatNumber(index + 1, 'upperAlpha')}: ${title}`,
+)
+// ['Exhibit A: Floor plan', 'Exhibit B: Inventory', 'Exhibit C: House rules']
+```
+
+此函数无需编辑器或扩展，因此也能[在服务端](/docs/number-formats/guides/on-a-server)运行。
+
+## 与文档保持一致 [#same-as-the-document]
+
+文档可以[存储自己的格式和语言](/docs/number-formats/formats/store)。只有将它们作为第三个参数传入时，`formatNumber()` 才会使用它们：
+
+```ts
+import { formatNumber, numberFormatContextOf } from '@tiptap-pro/extension-number-formats'
+
+const context = numberFormatContextOf(editor.state.doc)
+
+// In a German document: 'zweite'
+const label = formatNumber(2, 'ordinalText', context)
+```
+
+生成每个标签时都请重新读取上下文，因为用户可能会更改语言。
+
+## 零和未知格式 [#zero-and-unknown-formats]
+
+如果 `formatNumber()` 无法用指定格式表示某个数字，它会返回其他文本，不会报错：
+
+| 情况                                   | 示例                                     | 结果 |
+| -------------------------------------- | ------------------------------------------- | ------ |
+| 零、负数或 `NaN`      | `formatNumber(0, 'upperRoman')`             | `I`    |
+| 小数                             | `formatNumber(4.7, 'upperRoman')`           | `IV`   |
+| 超过格式上限的数字 | `formatNumber(21, 'decimalEnclosedCircle')` | `21`   |
+| 未知格式                      | `formatNumber(4, 'upperroman')`             | `4`    |
+
+`formatNumber()` 会将零按 1 输出，因此在可能出现零的场景下（例如“0 exhibits”），请自行处理零。
+
+要确定某种格式是否存在，例如检查保存的设置中的名称，请调用 `isNumberFormat(name, context)`。对于[自定义格式](/docs/number-formats/formats/define)，您可以决定如何输出超过上限的数字。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-number-formats/docs/write-counts/format-a-number.md. Change it there: the next sync overwrites edits made here. */}

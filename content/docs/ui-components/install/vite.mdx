@@ -1,0 +1,68 @@
+---
+title: Vite
+meta:
+  title: Vite | Tiptap UI 组件
+  description: 在你的 Vite 项目中安装并配置 Tiptap UI 组件。
+  category: UI 组件
+---
+
+## 创建 React 项目 [#create-a-react-project]
+
+```bash
+npm create vite@latest my-app -- --template react-ts
+cd my-app
+npm install
+```
+
+## 配置导入别名 [#configure-the-import-alias]
+
+在 `tsconfig.json` 和 `tsconfig.app.json` 的 `compilerOptions` 下添加此映射。CLI 会读取根配置，TypeScript 则根据应用配置检查应用的导入。
+
+```json
+{
+  "paths": {
+    "@/*": ["./src/*"]
+  }
+}
+```
+
+将相同的别名添加到 `vite.config.ts`。保留项目已在使用的插件。
+
+```ts
+import { fileURLToPath, URL } from 'node:url'
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  plugins: [react()],
+  resolve: {
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+    },
+  },
+})
+```
+
+## 安装并渲染编辑器 [#install-and-render-the-editor]
+
+```bash
+npx @tiptap/cli@latest add simple-editor
+```
+
+在 `src/App.tsx` 中渲染已安装的编辑器。
+
+```tsx
+import { SimpleEditor } from '@/components/tiptap-templates/simple/simple-editor'
+
+export default function App() {
+  return <SimpleEditor />
+}
+```
+
+运行 `npm run dev` 并打开 `/`。运行 `npm run build` 构建生产版本。
+
+## 添加样式 [#add-styles]
+
+CLI 会查找 `src/index.css`、`src/main.css` 或 `src/App.css`。请确保应用导入了包含共享样式导入语句的样式表。[样式设置](/docs/ui-components/getting-started/style)
+
+如果已有编辑器，可以安装单独的控件。[标题按钮](/docs/ui-components/components/heading-button)

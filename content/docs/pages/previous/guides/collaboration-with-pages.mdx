@@ -1,0 +1,258 @@
+---
+title: '为 Pages 添加协作功能'
+tags:
+  - type: alpha
+meta:
+  title: Pages 协作 | Tiptap Pages 文档
+  description: 了解如何使用 Pages 扩展为你的分页编辑器添加实时协作（包括页眉、页脚、四种子类型（默认、首页、奇偶页），以及文档级页面几何设置，如纸张格式和边距）。
+  category: Pages
+full: true
+---
+
+
+Pages 原生支持在 **主文档正文**、**每个页眉/页脚子编辑器** 以及 **文档级页面几何设置**（页面格式、页面间距、页眉/页脚边距覆盖）上的实时协作。每种页眉/页脚子类型（默认、首页、奇数页、偶数页）都有自己独立的 Y 字段，因此多个用户可以同时编辑它们，并实时看到远程更改同步到打开的编辑器以及每一页上渲染的页面级预览中。在一个客户端上切换页面格式或拖动边距滑块，会更新所有已连接客户端上的布局。
+
+<CodeDemo isPro path="/Extensions/PagesCollaboration" />
+
+---
+
+## 工作原理 [#how-it-works]
+
+当在父级编辑器上接入 `@tiptap/extension-collaboration` 时，Pages 扩展会通过 `headerFooterExtensions` 回调将 `Y.Doc` 交给你，这样你就可以为每个页眉/页脚子编辑器附加一个 `Collaboration` 扩展。该包不包含 `yjs` 或 `@tiptap/extension-collaboration`；这些依赖由你的应用自行管理，并通过回调进行挂载。
+
+每种页眉/页脚子类型（默认、首页、奇偶页，以及页眉和页脚两者）都会独立协作。配置项 `differentFirstPage` / `differentOddEven` 和文档级页面几何设置（`pageFormat`、`pageGap`、`headerTopMargin`、`footerBottomMargin`）都会在客户端之间自动同步：在一个客户端上切换某个标志或更改格式，会在一帧内同步到其他客户端。即使没有打开任何覆盖层，远程编辑也会传播到每个客户端的页面级预览中。
+
+如果你还在父级编辑器上接入了 `@tiptap/extension-collaboration-caret`（在 Tiptap v2 中是 `CollaborationCursor`），那么远程光标和用户标签会显示在主文档正文中。回调上下文通过 `ctx.cursor` 暴露 provider 和本地用户，但请注意下面的注意事项：推荐的设置是只在主编辑器上保留 awareness，而不要在子编辑器上启用。
+
+---
+
+## 1. 需求 [#1-requirements]
+
+- 支持协作的 Tiptap Pro 套餐
+- Access to Tiptap Cloud or your own collaboration backend
+- Pages 所需的软件包：`@tiptap-pro/extension-convert-kit`、`@tiptap-pro/extension-pages-tablekit`、`@tiptap-pro/extension-pages`
+- 协作提供程序：`@tiptap-pro/provider`（或自定义提供程序）以及 `@tiptap/extension-collaboration` 和 `yjs`
+
+## 2. 安装所需包 [#2-install-the-required-packages]
+
+```bash
+npm install @tiptap-pro/extension-convert-kit \
+            @tiptap-pro/extension-pages-tablekit \
+            @tiptap-pro/extension-pages \
+            @tiptap-pro/provider \
+            @tiptap/extension-collaboration \
+            yjs
+```
+
+## 3. 设置您的协作提供者 [#3-set-up-your-collaborative-provider]
+
+```ts
+import { TiptapCollabProvider } from '@tiptap-pro/provider'
+import * as Y from 'yjs'
+
+const doc = new Y.Doc()
+
+const provider = new TiptapCollabProvider({
+  name: 'document.name', // 用于同步的唯一文档标识符
+  appId: 'your-app-id', // 来自 Cloud 仪表盘，或在本地部署时使用 `baseURL`
+  token: 'your-jwt', // 由您的服务器生成的 JWT
+  document: doc,
+})
+```
+
+## 4. 使用 Pages 栈和协作配置您的编辑器 [#4-configure-your-editor-with-the-pages-stack-and-collaboration]
+
+使用 `headerFooterExtensions` 的**回调形式**。Pages 会针对每个子类型（`default`、`first`、`odd`、`even` × `header`、`footer`）调用一次回调，并传入一个上下文，用于描述协作是否启用，以及该子编辑器应绑定到哪个 Y 字段。返回该子类型的扩展，其中当 `ctx.isCollaborative` 为 true 时包含一个 `Collaboration` 扩展。
+
+```ts
+import { Editor } from '@tiptap/core'
+import Collaboration from '@tiptap/extension-collaboration'
+import { ConvertKit } from '@tiptap-pro/extension-convert-kit'
+import { TableKit } from '@tiptap-pro/extension-pages-tablekit'
+import { Pages } from '@tiptap-pro/extension-pages'
+
+const editor = new Editor({
+  extensions: [
+    ConvertKit.configure({ table: false }),
+    TableKit,
+    Pages.configure({
+      pageFormat: 'A4',
+      // ⚠️ 不要在这里传入 `header` / `footer` 默认值；请参见下面的“预期效果”。
+      // 在开启协作时，Y 是页眉/页脚内容的唯一事实来源；默认值会与之竞争，
+      // 并且在远程清空后可能会再次出现。
+      headerFooterExtensions: ctx => {
+        // 将主编辑器的扩展栈复制到每个子编辑器中，使它们的 schema、
+        // marks 和表格行为保持一致。
+        const base = [ConvertKit.configure({ table: false }), TableKit]
+
+        if (!ctx.isCollaborative || !ctx.ydoc) {
+          // 父编辑器未开启协作，因此返回基础扩展栈。
+          return base
+        }
+
+        return [
+          ...base,
+          Collaboration.configure({
+            document: ctx.ydoc,
+            field: ctx.field,
+          }),
+        ]
+      },
+    }),
+    Collaboration.configure({
+      document: doc,
+      // Pages waits for this provider to sync before it writes the page setup.
+      provider,
+    }),
+  ],
+})
+```
+
+Pass your `provider` to `Collaboration`, as in the example above, so Pages waits for its first sync before it writes the page setup from `Pages.configure()` and fills in only the settings the document does not have yet.
+
+<Callout title="One callback, eight sub-editors" type="info">
+  Your callback is called once per `(editorType, subType)` pair, eight times in total. Each
+  invocation receives a distinct `ctx.field` so the matching sub-editor stays in sync with its own
+  slice of the document. Subtypes that aren't currently being edited still receive remote updates
+  in the background, so the page-level preview reflects changes immediately on every client.
+</Callout>
+
+### 使用 `CollaborationCaret` 添加 awareness [#adding-awareness-with-collaborationcaret]
+
+安装 `@tiptap/extension-collaboration-caret`（Tiptap v2 中的 `@tiptap/extension-collaboration-cursor`），并将其附加到**主编辑器**。这样，远程光标和用户标签就会出现在主文档正文中：
+
+```ts
+import Collaboration from '@tiptap/extension-collaboration'
+import CollaborationCaret from '@tiptap/extension-collaboration-caret'
+
+const localUser = { name: 'Alice', color: '#3b82f6' }
+
+const editor = new Editor({
+  extensions: [
+    ConvertKit.configure({ table: false }),
+    TableKit,
+    Pages.configure({
+      headerFooterExtensions: ctx => {
+        const base = [ConvertKit.configure({ table: false }), TableKit]
+        if (!ctx.isCollaborative || !ctx.ydoc) return base
+        // 这里只同步内容；请参见下面的说明，
+        // 为什么这里有意不转发 CollaborationCaret。
+        return [...base, Collaboration.configure({ document: ctx.ydoc, field: ctx.field })]
+      },
+    }),
+    Collaboration.configure({ document: doc }),
+    // 主文档正文上的 awareness。
+    CollaborationCaret.configure({ provider, user: localUser }),
+  ],
+})
+```
+
+<Callout title="为什么我们不把 CollaborationCaret 放到每个子编辑器上" type="warning">
+  `y-prosemirror` 的 awareness 对每个客户端只有**一个光标槽位**。当一个 provider 同时服务主编辑器和 8 个页眉/页脚子编辑器时，每个 `yCursorPlugin` 实例都会写入同一个槽位，然后每个编辑器又会尝试将其他实例的位置按不同的 Y 字段进行解码。渲染回退会在整个页眉 / 页脚内容上绘制一条很宽的“选区”条，而不是细小的光标。
+
+  请只在主编辑器上保留 `CollaborationCaret`。每个页眉/页脚子编辑器中的内容仍会正常同步；只是当你在覆盖层中编辑时，看不到远程光标。如果你想进行实验，`ctx.cursor` 仍会传入回调，你可以把它转发给单个规范的子编辑器，但不要把它转发给全部八个。
+</Callout>
+
+---
+
+## 同步内容 [#what-syncs]
+
+### 内容 [#content]
+
+- **所有八个页眉/页脚子编辑器。** 默认 / 首页 / 奇偶页 × 页眉 / 页脚：每个子类型都会保持同步。
+- **每个客户端上的实时预览，即使覆盖层已关闭。** 当客户端 A 在页眉中输入时，客户端 B 渲染后的页面级页眉会在一个帧内更新。B 无需打开覆盖层即可看到变化。
+- **清空的内容会保持清空。** 在一个客户端上删除所有页眉内容后，其他每个客户端上渲染出来的页眉都会保持为空白。
+- **远程内容增高时会自动调整高度。** 如果远程用户添加了足够多的行，导致页眉超出当前预留空间，那么每个客户端的页面布局都会调整，避免正文重叠。
+
+### 子类型切换 [#subtype-toggles]
+
+- **`differentFirstPage`**（以及对应的 `differentFirstPageFooter`）在一个客户端上一起切换时，其他客户端也会同步切换，符合 Microsoft Word 的“同时切换”行为。
+- **`differentOddEven`**（以及对应的 `differentOddEvenFooter`）：同样如此。
+
+### 文档级页面几何 [#document-level-page-geometry]
+
+- **`pageFormat`**：内置格式（`A4`、`Letter`、`Legal`，…）以及自定义 `PageFormat` 对象。
+- **`pageGap`**：页面之间的垂直间距。
+- **`headerTopMargin`**：从页面顶部到页眉内容距离的显式覆盖值。
+- **`footerBottomMargin`**：从页脚到底部页面边缘距离的显式覆盖值。
+
+下面是一些实用示例：
+
+```ts
+// 在一个客户端上触发这些操作中的任意一个，都会传播到每个已连接客户端。
+editor.commands.setPageFormat('Letter')
+editor.commands.setPageGap(80)
+editor.commands.setHeaderTopMargin(40)
+editor.commands.setFooterBottomMargin(40)
+```
+
+`reset*` 边距命令传播的是**重置**，而不是格式默认值：`resetHeaderTopMargin()` 会清除每个客户端上的覆盖值，因此它们都会回退到格式自身的默认值（格式顶部边距的 50%）：
+
+```ts
+editor.commands.resetHeaderTopMargin()
+editor.commands.resetFooterBottomMargin()
+```
+
+### 可选：awareness [#optional-awareness]
+
+如果你在父编辑器上接入 `@tiptap/extension-collaboration-cursor`，远程光标和标签也会出现在页眉/页脚覆盖层中。参见下面的 [添加 `CollaborationCursor`](#adding-collaborationcursor)。
+
+## 不同步的内容 [#what-does-not-sync]
+
+以下内容按设计保持为每个客户端独立，因为它们描述的是*你*如何查看文档，而不是文档本身：
+
+- **`zoom`**: 不同的屏幕尺寸需要不同的缩放。一个用户设置为 80%，另一个设置为 100% 是完全可以且有用的。
+- **`accentColor` / `headerAccentColor` / `footerAccentColor`**: 页面外壳的覆盖层（光标、工具栏边框、标签背景）只会显示在*你的*编辑上。按用户设置可以让人们为无障碍访问选择高对比度选项。
+- **`pageGapBackground`**: 页面区域外的视觉外壳，理由与强调色相同。
+- **`editableHeader` / `editableFooter`**: 这些是权限控制。它们应当来自你应用的认证/角色模型（管理员可以编辑，查看者不可以），而不是来自按文档共享的 Y 状态。否则，任何用户都可能把所有人都锁在外面。
+
+如果你需要共享这些内容中的任意一项（例如，你希望所有客户端看到相同的强调色），请通过你自己的应用状态来同步它们。
+
+## 注意事项 [#caveats]
+
+- **如果没有报告同步的提供程序，Pages 会立即写入页面设置。** 加入的客户端可以为每个人替换文档的页面设置。没有 `synced` 标志的自定义提供程序在此处算作没有提供程序。 Pages 从 `Collaboration` 读取提供程序，然后从 `CollaborationCaret` 读取提供程序，并且在开发过程中，当它发现没有报告同步的情况时，它会记录一条警告。
+- **Don't pass `header` / `footer` defaults in `Pages.configure()` when collaboration is on.** With collaboration enabled the header/footer content is owned by Y, and a configured default can re-appear after another client has cleared the content. Leave the defaults out; if you need a starter value, set it once via `editor.commands.setHeader(...)` after the provider has synced.
+- **The package does not bundle `yjs` or `@tiptap/extension-collaboration`.** They're peer dependencies: install them in your application and attach `Collaboration` through the `headerFooterExtensions` callback.
+- **Toggling `differentOddEven` does not copy content across the wire.** When you enable it, no content is pre-populated from the default header into the odd slot for other clients. Each client sees what's actually been edited into each subtype.
+
+---
+
+## 回调上下文 [#the-callback-context]
+
+该回调会接收一个包含为某个 subtype 配置协作所需全部信息的上下文：
+
+```ts
+import type { HeaderFooterExtensionsContext } from '@tiptap-pro/extension-pages'
+
+interface HeaderFooterExtensionsContext {
+  /** 此次调用对应哪个子编辑器。 */
+  editorType: 'header' | 'footer'
+  /** 哪个 subtype（default / first / odd / even）。 */
+  subType: 'default' | 'first' | 'odd' | 'even'
+  /** 当父编辑器安装了 Collaboration 时为 true。 */
+  isCollaborative: boolean
+  /** 来自父级 Collaboration 扩展的 Y.Doc 实例，或 null。 */
+  ydoc: import('yjs').Doc | null
+  /** 要绑定子编辑器 Collaboration 扩展的 Y 字段名。 */
+  field: string
+  /** 来自父级 CollaborationCursor 的可见性信息，或 null。 */
+  cursor: { provider: unknown; user: unknown } | null
+}
+```
+
+将 `ctx.field` 直接传入 `Collaboration.configure({ document: ctx.ydoc, field: ctx.field })`，扩展会自动将每个 subtype 路由到 `Y.Doc` 中各自的片段。
+
+---
+
+## 顺畅使用的小贴士 [#tips-for-a-smooth-experience]
+
+- **在允许编辑之前，先等待 provider 同步完成。** 一个常见做法是使用 `connected` 标志来控制 `<EditorContent>` 的显示，并在 provider 的 `onSynced` 回调中将其切换。
+- **在回调的 `base` 中镜像主编辑器的扩展。** 传入相同的 `ConvertKit` / `TableKit` 配置，这样子编辑器就能接受相同的 marks 和 nodes。
+- **持久化由你负责。** Tiptap Cloud / 你的 provider 会持久化 `Y.Doc`，这会自动覆盖页眉/页脚内容、已同步的切换状态，以及文档级页面几何信息（格式、间距、边距覆盖）。如果你还希望保留一个非协作的备用快照，那么你只需要单独持久化主文档正文。
+- **在两个浏览器窗口中测试。** 在两个标签页中打开同一文档，并检查完整的同步范围：在一个窗口的页眉中输入内容，观察另一个窗口在不打开覆盖层的情况下页面级预览更新；切换“不同首页”标志，观察两个按钮同时变化；在一个窗口更改页面格式，观察另一个窗口的页面重新排版；在一个窗口拖动边距滑块，观察另一个窗口的页面 CSS 重新计算。
+
+## 下一步 [#next-steps]
+
+- 查看 [Pages 选项](/docs/pages/previous/core-concepts/options) 以了解布局控制
+- 查看 [页面页眉和页脚](/docs/pages/previous/core-concepts/page-header-footer) 以了解编辑体验、锁定、通过程序打开/关闭，以及对 DOCX 友好的行为
+- 查看 [Tiptap 协作文档](https://tiptap.dev/collaboration) 以了解高级协作用法

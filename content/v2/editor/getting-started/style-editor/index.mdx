@@ -1,0 +1,137 @@
+---
+title: 自定义编辑器样式
+meta:
+  title: 样式化你的编辑器 | Tiptap 编辑器文档
+  description: 使用普通 HTML、自定义类或 Tailwind CSS 为你的 Tiptap 编辑器应用自定义样式。详情请参阅文档。
+  category: 编辑器
+---
+
+import { ArrowRightIcon } from 'lucide-react'
+import contentTemplatesImage from '@/assets/content-templates.png'
+
+Tiptap 是无头的，这意味着它不提供样式。您可以完全控制编辑器的外观。通过以下方法，可以为编辑器应用自定义样式。
+
+<FeatureCard
+  image={contentTemplatesImage.src}
+  imageAlt="Tiptap 用户界面模板"
+  imagePosition="side"
+  title="想走捷径？"
+  actions={[{ label: "试用演示", href: "https://templates.tiptap.dev/" }, { label: "获取访问权限", href: "https://cloud.tiptap.dev/react-templates" }]}
+>
+  使用我们的 UI 模板，加快在 React 应用中集成 Tiptap 的速度。您可以直接部署模板，也可以按需自定义。
+</FeatureCard>
+
+## 使用普通 HTML 样式 [#style-plain-html]
+
+整个编辑器是在一个带有类名 `.tiptap` 的容器中渲染的。你可以利用这一点，将样式应用到编辑器内容中：
+
+```css
+/* 仅作用于编辑器 */
+.tiptap p {
+  margin: 1em 0;
+}
+```
+
+<Callout title="使用 CSS 模块样式" type="warning">
+  在 [CSS 模块](https://github.com/css-modules/css-modules)中，类名会被修改以实现局部作用域，这可能导致针对 `.tiptap` 类的样式无法生效。请使用全局样式或 `:global(.tiptap)` 修饰符，确保正确应用样式。
+</Callout>
+
+如果你在其他地方渲染存储的内容，可能不会有 `.tiptap` 容器，因此你可以在全局为相关的 HTML 标签添加样式：
+
+```css
+/* 全局样式 */
+p {
+  margin: 1em 0;
+}
+```
+
+## 添加自定义类 [#add-custom-classes]
+
+你可以完全控制渲染过程，包括向所有元素添加类。
+
+### 扩展 [#extensions]
+
+大多数扩展允许你通过 `HTMLAttributes` 选项向渲染的 HTML 元素添加属性。你可以利用这一点添加自定义类（或其他属性）。当你使用 [Tailwind CSS](https://tailwindcss.com/) 时，这非常有用。
+
+```js
+new Editor({
+  extensions: [
+    Document,
+    Paragraph.configure({
+      HTMLAttributes: {
+        class: 'my-custom-paragraph',
+      },
+    }),
+    Heading.configure({
+      HTMLAttributes: {
+        class: 'my-custom-heading',
+      },
+    }),
+    Text,
+  ],
+})
+```
+
+渲染出的 HTML 如下：
+
+```html
+<h1 class="my-custom-heading">示例文本</h1>
+<p class="my-custom-paragraph">哇，这真是自定义的。</p>
+```
+
+如果扩展已经定义了类名，你添加的类会被追加。
+
+### 编辑器 [#editor]
+
+你甚至可以给包含编辑器的元素传递类：
+
+```js
+new Editor({
+  editorProps: {
+    attributes: {
+      class: 'prose prose-sm sm:prose lg:prose-lg xl:prose-2xl mx-auto focus:outline-none',
+    },
+  },
+})
+```
+
+## 自定义 HTML [#customize-html]
+
+或者你可以自定义扩展的标记。以下示例将创建一个自定义粗体扩展，不渲染 `<strong>` 标签，而渲染 `<b>` 标签：
+
+```js
+import Bold from '@tiptap/extension-bold'
+
+const CustomBold = Bold.extend({
+  renderHTML({ HTMLAttributes }) {
+    // 原始：
+    // return ['strong', HTMLAttributes, 0]
+    return ['b', HTMLAttributes, 0]
+  },
+})
+
+new Editor({
+  extensions: [
+    // …
+    CustomBold,
+  ],
+})
+```
+
+你应该将自定义扩展放在单独的文件中，以便更好地组织，但你已经明白了。
+
+## 使用 Tailwind CSS 样式 [#style-using-tailwind-css]
+
+编辑器同样兼容 Tailwind CSS。下面示例展示了使用 `@tailwindcss/typography` 插件样式的用法。
+
+<CodeDemo path="/Experiments/Tailwind?inline=false" />
+
+### 智能提示 [#intellisense]
+
+如果使用 [TailwindCSS Intellisense](https://marketplace.visualstudio.com/items?itemName=bradlc.vscode-tailwindcss)，请将以下代码片段添加到 `.vscode/setting.json` 中，以便在 Tiptap 对象内启用智能提示：
+
+```json
+"tailwindCSS.experimental.classRegex": [
+  "class:\\s*?[\"'`]([^\"'`]*).*?,"
+]
+```

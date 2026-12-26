@@ -1,0 +1,529 @@
+---
+title: 比较文档版本
+tags:
+  - type: team
+meta:
+  title: Snapshot Compare 扩展 | Tiptap 编辑器文档
+  description: 比较文档快照，查看两个版本之间的更改。
+  category: 协作
+extension:
+  name: SnapshotCompare
+  description: '比较文档快照，查看两个版本之间的更改。'
+  type: extension
+  icon: FileStack
+---
+
+
+Snapshot Compare 允许你并排查看两个文档版本并突出显示所有更改。使用它来跟踪编辑、审查贡献并恢复早期状态。
+
+此扩展为[文档历史记录](/docs/v2/collaboration/documents/history)添加了更多功能。
+
+
+## 要求 [#requirements]
+
+<Accordions>
+    <Accordion title="1. 启用试用或订阅">
+        在您的账户中[开始免费试用](https://cloud.tiptap.dev/v2?trial=true)或[订阅团队计划](https://cloud.tiptap.dev/v2/billing)。
+    </Accordion>
+    <Accordion title="2. 启动 Document Server">
+        在你的仪表板中 [添加环境](https://cloud.tiptap.dev/v2/configuration/document-server) 并配置你的 [文档服务器](https://cloud.tiptap.dev/v2/configuration/document-server)。
+    </Accordion>
+    <Accordion title="3. 从私有注册表安装">
+        要安装此扩展，请按照 [设置指南](/docs/v2/guides/pro-extensions) 进行身份验证以访问 Tiptap 的私有 npm 注册表。
+    </Accordion>
+</Accordions>
+
+<CodeDemo isPro path="/Extensions/SnapshotCompare" />
+
+## 访问私有注册表 [#access-the-private-registry]
+Snapshot Compare 扩展已发布在 Tiptap 的私有 npm 注册表中。通过遵循 [私有注册表指南](/docs/v2/guides/pro-extensions) 集成该扩展。如果你已经验证了你的 Tiptap 账号，可以直接进入 [#安装](#install)。
+
+## 安装 [#install]
+
+从我们的私有注册表安装扩展：
+
+```bash
+npm install @tiptap-pro/extension-snapshot-compare
+```
+
+## 设置 [#settings]
+
+你可以使用以下选项配置 `SnapshotCompare` 扩展：
+
+| 设置              | 类型                   | 默认值    | 描述                                                       |
+| -------------------- | ---------------------- | ---------- | ----------------------------------------------------------------- |
+| provider             | `TiptapCollabProvider` | `null`     | Collaboration provider 实例                               |
+| mapDiffToDecorations | `function`             | `() => {}` | 控制将 diff 映射到装饰以显示其内容 |
+
+```js
+const provider = new TiptapCollabProvider({
+  // ...
+})
+
+const editor = new Editor({
+  // ...
+  extensions: [
+    // ...
+    SnapshotCompare.configure({
+      provider,
+    }),
+  ],
+})
+```
+
+#### 使用 `mapDiffToDecorations` 进行 diff 装饰 [#using-mapdifftodecorations-for-diff-decorations]
+
+该扩展具有默认映射 (`defaultMapDiffToDecorations`) 来表示 diffs 作为 ProseMirror 装饰。  
+对于更复杂的集成和控制，你可以使用 `mapDiffToDecorations` 选项自定义此映射。
+
+**示例：** 对内联插入应用自定义预定义背景颜色
+
+```ts
+SnapshotCompare.configure({
+  mapDiffToDecorations: ({ diff, tr, editor, defaultMapDiffToDecorations }) => {
+    if (diff.type === 'inline-insert') {
+      // return prosemirror decoration(s) or null
+      return Decoration.inline(
+        diff.from,
+        diff.to,
+        {
+          class: 'diff',
+          style: {
+            backgroundColor: diff.attribution.color.backgroundColor,
+          },
+        },
+        // pass the diff as the decoration's spec, this is required for `extractAttributeChanges`
+        { diff },
+      )
+    }
+
+    // fallback to the default mapping
+    return defaultMapDiffToDecorations({
+      diff,
+      tr,
+      editor,
+      attributes: {
+        // add custom attributes to the decorations
+        'data-tiptap-user-id': myUserIdMapping[diff.attribution.userId],
+      },
+    })
+  },
+})
+```
+
+## 存储 [#storage]
+
+`SnapshotCompare` 存储对象包含以下属性：
+
+| 键             | 类型                  | 描述                                   |
+| --------------- | --------------------- | --------------------------------------------- |
+| isPreviewing    | `boolean`             | 指示 diff 视图是否处于激活状态     |
+| diffs           | `Diff[]`              | 在 diff 视图中显示的 diffs |
+| previousContent | `JSONContent \| null` | 应用 diff 视图之前的内容  |
+
+使用 `isPreviewing` 属性检查 diff 视图是否当前处于激活状态：
+
+```ts
+if (editor.storage.snapshotCompare.isPreviewing) {
+  // diff 视图当前处于激活状态
+}
+```
+
+使用 `diffs` 属性访问在 diff 视图中显示的 diffs：
+
+```ts
+editor.storage.snapshotCompare.diffs
+```
+
+属性 `previousContent` 由扩展内部使用，用于在退出 diff 视图时恢复内容。通常，你不需要直接与之交互。
+
+## 命令 [#commands]
+
+| 命令           | 描述                                                        |
+| ----------------- | ------------------------------------------------------------------ |
+| `compareVersions` | 比较两个版本并在编辑器中渲染 diff          |
+| `showDiff`        | 给定更改跟踪变换，在编辑器中显示 diff |
+| `hideDiff`        | 隐藏 diff 并恢复之前的内容                     |
+
+### compareVersions
+
+使用 `compareVersions` 命令计算并显示两个文档版本之间的差异。
+
+```ts
+editor.chain().compareVersions({
+  fromVersion: 1,
+})
+```
+
+#### 选项 [#options]
+
+你可以传入额外的选项以更好地控制 diff 过程：
+
+| 键               | 描述                                                                              |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| `fromVersion`     | 比较的起始版本。`fromVersion` 和 `toVersion` 之间的顺序是灵活的 |
+| `toVersion`       | 要比较的结束版本（默认：最新版本）                                      |
+| `hydrateUserData` | 向每个用户的更改添加上下文数据                                               |
+| `onCompare`       | 手动处理 diff 结果                                                       |
+| `enableDebugging` | 启用详细日志记录以进行故障排查                                               |
+
+#### 使用 `hydrateUserData` 添加元数据 [#using-hydrateuserdata-to-add-metadata]
+
+每个 diff 具有 `attribution` 字段，允许你使用 `hydrateUserData` 回调函数添加附加元数据。
+
+<Callout title="注意" type="info">
+  请注意，`userId` 由 `TiptapCollabProvider` 填充，应该用于识别进行更改的用户。如果提供者未提供 `user` 字段，则 `userId` 将为 `null`。[有关更多信息，请参见 TiptapCollabProvider 文档](/docs/v2/collaboration/provider/integration)。
+</Callout>
+
+**示例：** 基于用户为 diffs 着色
+
+```ts
+const colorMapping = new Map([
+  ['user-1', '#ff0000'],
+  ['user-2', '#00ff00'],
+  ['user-3', '#0000ff'],
+])
+
+editor.chain().compareVersions({
+  fromVersion: 1,
+  toVersion: 3,
+  hydrateUserData: ({ userId }) => {
+    return {
+      color: {
+        backgroundColor: colorMapping.get(userId),
+      },
+    }
+  },
+})
+
+editor.storage.snapshotCompare.diffs[0].attribution.color.backgroundColor // '#ff0000'
+```
+
+#### 使用 `onCompare` 自定义 diff 过程 [#using-oncompare-to-customize-the-diffing-process]
+
+如果你需要更好地控制 diff 过程，可以使用 `onCompare` 选项接收结果并自行处理。
+
+**示例：** 按用户过滤 diffs
+
+```ts
+editor.chain().compareVersions({
+  fromVersion: 1,
+  toVersion: 3,
+  onCompare: (ctx) => {
+    if (ctx.error) {
+      // 处理 diff 过程中的错误
+      console.error(ctx.error)
+      return
+    }
+
+    // 过滤 diffs 以仅显示特定用户的更改
+    const diffsToDisplay = ctx.diffSet.filter((diff) => diff.attribution.userId === 'user-1')
+
+    editor.commands.showDiff(ctx.tr, { diffs: diffsToDisplay })
+  },
+})
+```
+
+### showDiff
+
+使用 `showDiff` 命令在编辑器中显示 diff，使用更改跟踪变换 (`tr`)。这代表自上一个快照以来对文档所做的所有更改。你可以使用此变换在编辑器中显示 diff。
+
+通常，在使用 `compareVersions`、`onCompare` 自定义或过滤 diffs 后使用此命令。
+
+`showDiff` 命令临时替换当前编辑器内容为 diff 视图，显示版本之间的差异。它还会缓存当前在编辑器中显示的内容，以便你稍后可以恢复它。
+
+```ts
+// 这将显示在编辑器中记录的更改跟踪变换的变更
+editor.commands.showDiff(tr)
+```
+
+### 选项 [#options-1]
+
+你可以传入额外的选项以控制如何显示 diffs：
+
+| 键   | 描述                    |
+| ----- | ------------------------------ |
+| diffs | 一个要可视化的 diffs 数组 |
+
+**示例：** 显示特定的 diffs
+
+```ts
+// 这将仅显示由 ID 为 'user-1' 的用户所做的 diffs
+const diffsToDisplay = tr.toDiff().filter((diff) => diff.attribution.userId === 'user-1')
+
+editor.commands.showDiff(tr, { diffs: diffsToDisplay })
+```
+
+### hideDiff
+
+使用 `hideDiff` 命令隐藏 diff 并恢复之前的内容。
+
+```ts
+// 这将隐藏 diff 视图并恢复之前的内容
+editor.commands.hideDiff()
+```
+
+## 使用 NodeView（高级） [#working-with-nodeview-advanced]
+
+在使用 [自定义节点视图](/docs/v2/editor/extensions/custom-extensions/node-views) 时，默认的 diff 映射可能无法按预期工作。你可以自定义映射并直接在自定义节点视图中渲染 diffs。
+
+使用 `extractAttributeChanges` 助手提取节点中的属性更改。这使你能够访问节点的先前和当前属性，从而可能突出显示自定义节点视图中的属性更改。
+
+<Callout title="注意" type="info">
+  当将 diffs 映射到装饰时，你需要将 `diff` 作为装饰的 `spec` 传递。这对于 `extractAttributeChanges` 的正常工作是必需的。
+</Callout>
+
+**示例：** 自定义标题节点视图以显示更改
+
+```ts
+import { extractAttributeChanges } from '@tiptap-pro/extension-snapshot-compare'
+
+const Heading = BaseHeading.extend({
+  addNodeView() {
+    return ReactNodeViewRenderer(({ node, decorations }) => {
+      const { before, after, isDiffing } = extractAttributeChanges(decorations)
+
+      return (
+        <NodeViewWrapper style={{ position: 'relative' }}>
+          {isDiffing && before.level !== after.level && (
+            <span
+              style={{
+                position: 'absolute',
+                right: '100%',
+                fontSize: '14px',
+                color: '#999',
+                backgroundColor: '#f0f0f070',
+              }}
+              // 显示级别属性的变化
+            >
+              #<s>{before.level}</s>
+              {after.level}
+            </span>
+          )}
+          <NodeViewContent as={`h${node.attrs.level ?? 1}`} />
+        </NodeViewWrapper>
+      )
+    })
+  },
+})
+```
+
+## 技术细节 [#technical-details]
+
+### Diff
+
+`Diff` 是一个表示文档中所做更改的对象。它包含以下属性：
+
+| 属性              | 类型                                                                                                                    | 描述                                                                                           |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `type`                | `'inline-insert'` \| `'inline-delete'` \| `'block-insert'` \| `'block-delete'` \| `'inline-update'` \| `'block-update'` | 所做更改的类型                                                                               |
+| `from`                | `number`                                                                                                                | 更改的起始位置                                                                      |
+| `to`                  | `number`                                                                                                                | 更改的结束位置                                                                        |
+| `content`             | `Fragment`                                                                                                              | 添加或删除的内容                                                                 |
+| `attribution`         | `Attribution`                                                                                                           | 有关更改的元数据，例如执行更改的用户                                       |
+| `attributes?`         | `Record<string, any>`                                                                                                   | 更改 **后** 的属性；仅对 `'inline-update'` 和 `'block-update'` diffs 可用  |
+| `previousAttributes?` | `Record<string, any>`                                                                                                   | 更改 **前** 的属性；仅对 `'inline-update'` 和 `'block-update'` diffs 可用 |
+
+### DiffSet
+
+`DiffSet` 是一个 `Diff` 对象数组，每个对象对应于特定的更改，例如插入、删除或更新。你可以迭代数组以检查单个更改或基于 diff 类型应用自定义逻辑。
+
+```ts
+const diffsToDisplay = diffSet.filter((diff) => diff.attribution.userId === 'user-1')
+
+// 在编辑器中显示过滤后的 diffs
+editor.commands.showDiff(tr, { diffs: diffsToDisplay })
+```
+
+### Attribution
+
+`Attribution` 对象包含有关更改的元数据。它包括以下属性：
+
+| 属性 | 类型                     | 描述                                        |
+| -------- | ------------------------ | -------------------------------------------------- |
+| `type`   | `'added'` \| `'removed'` | 指示所做更改的类型                  |
+| `userId` | `string` \| `undefined`  | 执行更改的用户的 ID             |
+| `id`     | `Y.ID` \| `undefined`    | 执行更改的用户的 Y.js 客户端 ID |
+
+你可以扩展 `Attribution` 接口以包括其他属性：
+
+```ts
+declare module '@tiptap-pro/extension-snapshot-compare' {
+  interface Attribution {
+    userName: string
+  }
+}
+```
+
+### ChangeTrackingTransform
+
+`ChangeTrackingTransform` 是一个记录对文档所做更改的类（基于 ProseMirror 的 `Transform`）。  
+它表示一个变换，其步骤描述了从文档的一个版本到另一个版本所做的所有更改。它具有以下属性：
+
+| 属性 | 类型                   | 描述                                                       |
+| -------- | ---------------------- | ----------------------------------------------------------------- |
+| `steps`  | `ChangeTrackingStep[]` | 表示对文档所做更改的步骤数组 |
+| `doc`    | `Node`                 | 应用更改**之后**的文档              |
+| `before` | `Node`                 | 应用更改**之前**的文档             |
+
+### ChangeTrackingStep
+
+`ChangeTrackingStep` 是一个基于 ProseMirror 的 `ReplaceStep` 类表示的类，代表对文档所做的单更改。它具有以下属性：
+
+| 属性      | 类型          | 描述                                             |
+| ------------- | ------------- | ------------------------------------------------------- |
+| `attribution` | `Attribution` | 有关更改的元数据，例如执行更改的用户 |
+
+### 类型 [#types]
+
+以下是 `SnapshotCompare` 扩展的完整 TypeScript 定义：
+
+```ts
+declare module '@tiptap/core' {
+  interface Commands<ReturnType> {
+    snapshotCompare: {
+      /**
+       * Given a change tracking transform, show the diff within the editor
+       */
+      showDiff: (tr: ChangeTrackingTransform, options?: { diffs?: DiffSet }) => ReturnType
+      /**
+       * Hide the diff and restore the previous content
+       */
+      hideDiff: () => ReturnType
+      /**
+       * Diffs two versions and renders the diff into the editor
+       */
+      compareVersions: <
+        T extends Pick<Attribution, 'color'> & Record<string, any> = Pick<Attribution, 'color'> &
+          Record<string, any>,
+      >(options: {
+        /**
+         * The version to start the diff from
+         */
+        fromVersion: number
+        /**
+         * The version to end the diff at
+         * If not provided, the latest snapshot will be used
+         */
+        toVersion?: number
+        /**
+         * Allows adding contextual data to each users changes
+         */
+        hydrateUserData?: (context: {
+          /**
+           * The type of event
+           */
+          type: 'added' | 'removed'
+          /**
+           * The userId that manipulated this content
+           */
+          userId: string | undefined
+          /**
+           * The yjs identifier of the content
+           */
+          id?: y.ID
+        }) => T
+        /**
+         * If provided, allows customizing the behavior of rendering the diffs to the editor.
+         * @note The default behavior would be to just display the diff immediately.
+         */
+        onCompare?: (
+          context:
+            | {
+                error?: undefined
+                /**
+                 * The editor instance
+                 */
+                editor: Editor
+                /**
+                 * All of the changes as a transform with attribution metadata
+                 */
+                tr: ChangeTrackingTransform<Attribution & T>
+                /**
+                 * The changes represented as an array of diffs
+                 */
+                diffSet: DiffSet<Attribution & T>
+              }
+            | {
+                error: Error
+              },
+        ) => void
+        /**
+         * Verbosely log the diffing process to help track down where things went wrong
+         */
+        enableDebugging?: boolean
+      }) => ReturnType
+    }
+  }
+}
+
+export type SnapshotCompareOptions = {
+  /**
+   * The tiptap provider instance. This is required for the extension to compute the diffs, but not to display them.
+   * It is also possible to pass a TiptapCollabProvider instance.
+   */
+  provider: TiptapCollabProvider | null
+  /**
+   * This allows you to control mapping of a diff into a decoration to display the content of that diff
+   */
+  mapDiffToDecorations?: (options: {
+    /**
+     * The diff to map to a decoration
+     */
+    diff: Diff
+    /**
+     * The editor instance
+     */
+    editor: Editor
+    /**
+     * The change tracking transform
+     */
+    tr: ChangeTrackingTransform
+    /**
+     * The default implementation of how to map a diff to a decoration
+     */
+    defaultMapDiffToDecorations: typeof defaultMapDiffToDecorations
+  }) => ReturnType<typeof defaultMapDiffToDecorations>
+}
+
+export type SnapshotCompareStorageInactive = {
+  /**
+   * Whether the diff view is currently active
+   */
+  isPreviewing: false
+  /**
+   * The content before the diff view was applied
+   */
+  previousContent: null
+  /**
+   * The change tracking transform that was applied
+   * It is currently empty because the diff view is not active
+   */
+  diffs: DiffSet
+  /**
+   * The change tracking transform that was applied
+   */
+  tr: null
+}
+
+export type SnapshotCompareStorageActive = {
+  /**
+   * Whether the diff view is currently active
+   */
+  isPreviewing: true
+  /**
+   * The content before the diff view was applied
+   */
+  previousContent: JSONContent
+  /**
+   * The change tracking transform that was applied
+   */
+  diffs: DiffSet
+  /**
+   * The change tracking transform that was applied
+   */
+  tr: ChangeTrackingTransform
+}
+
+export type SnapshotCompareStorage = SnapshotCompareStorageInactive | SnapshotCompareStorageActive
+```

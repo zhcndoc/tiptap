@@ -1,0 +1,231 @@
+---
+title: '流程图'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '流程图 | Tiptap 图表文档'
+  description: '在 Tiptap 文档中插入和修改流程图、时序图或 BPMN 流程。'
+  category: 图表
+---
+
+流程示意图展示步骤、状态或事物及其相互关系，例如流程图或时序图。它以文本编写，由 Diagrams 扩展绘制，因此始终可以编辑。每次更改都能撤销。
+
+<HeaderDemo viewer view="preview" isLarge path="/Extensions/DiagramsMermaid" isPro />
+
+`flowDiagram` 节点保存这些文本，称为源码。源码可以是用 `A --> B` 等文本行描述示意图的 Mermaid 文本、draw.io XML，或用于业务流程的 BPMN 2.0 XML，参阅[格式](/docs/diagrams/flow-diagrams/formats)。
+
+## 快速入门 [#quick-start]
+
+示意图需要一个示意图渲染器，通过相应的库绘图。这里的渲染器用于 Mermaid，需要安装 `mermaid` 包。[安装 Diagrams](/docs/diagrams/getting-started/install#install) 介绍如何访问注册表，`?url` 导入则采用 Vite 能识别的形式：
+
+```ts
+import { Diagrams } from '@tiptap-pro/extension-diagrams'
+import { mermaidDiagramRenderer } from '@tiptap-pro/extension-diagrams/mermaid'
+import rendererUrl from '@tiptap-pro/extension-diagrams/mermaid-renderer?url&no-inline'
+import mermaidUrl from 'mermaid/dist/mermaid.min.js?url'
+
+const diagrams = Diagrams.configure({
+  diagramRenderers: [mermaidDiagramRenderer({ mermaidUrl, rendererUrl })],
+})
+```
+
+将 `diagrams` 放入 `new Editor()` 的 `extensions` 后，以下代码会插入一张图注为“How an order moves”的流程图：
+
+```ts
+editor.commands.insertFlowDiagram({
+  source: 'flowchart LR\n  A[Order] --> B{Paid?}\n  B -->|yes| C[Ship]',
+  title: 'How an order moves',
+})
+```
+
+[第一张示意图](/docs/diagrams/getting-started/install#a-first-diagram)给出了完整的编辑器示例。[Mermaid](/docs/diagrams/renderers/mermaid#quick-start) 介绍了 `mermaidUrl`、`rendererUrl` 和其他打包工具。
+
+## 流程图相关页面 [#more-about-diagrams]
+
+[在示意图中编辑](/docs/diagrams/flow-diagrams/editing)介绍如何修改文本和移动形状，[根据表格绘制示意图](/docs/diagrams/flow-diagrams/from-table)介绍如何通过表格绘制流程图，[渲染器](/docs/diagrams/renderers/overview#which-renderer-to-use)则介绍每种示意图渲染器能绘制哪些内容。
+
+## Mermaid 流程图类型 [#mermaid-kinds]
+
+Mermaid 源码的第一行指定类型，例如 `flowchart` 或 `sequenceDiagram`。示意图可以包含 Mermaid 11.17 支持的任何类型，但会转换为[图表](/docs/diagrams/flow-diagrams/overview#diagram-or-chart)的五种类型除外：
+
+| 类型            | 第一行                                                                       |
+| --------------- | -------------------------------------------------------------------------------- |
+| `flowchart`     | `flowchart`, `graph`                                                             |
+| `sequence`      | `sequenceDiagram`                                                                |
+| `state`         | `stateDiagram-v2`, `stateDiagram`                                                |
+| `class`         | `classDiagram`, `classDiagram-v2`                                                |
+| `er`            | `erDiagram`                                                                      |
+| `journey`       | `journey`                                                                        |
+| `gantt`         | `gantt`                                                                          |
+| `mindmap`       | `mindmap`                                                                        |
+| `timeline`      | `timeline`                                                                       |
+| `quadrant`      | `quadrantChart`                                                                  |
+| `git`           | `gitGraph`                                                                       |
+| `kanban`        | `kanban`                                                                         |
+| `architecture`  | `architecture-beta`, `architecture`                                              |
+| `block`         | `block-beta`, `block`                                                            |
+| `c4`            | `C4Context`, `C4Container`, `C4Component`, `C4Dynamic`, `C4Deployment`           |
+| `requirement`   | `requirementDiagram`, `requirement`                                              |
+| `packet`        | `packet-beta`, `packet`                                                          |
+| `venn`          | `venn-beta`                                                                      |
+| `ishikawa`      | `ishikawa-beta`, `ishikawa`                                                      |
+| `treeView`      | `treeView-beta`                                                                  |
+| `wardley`       | `wardley-beta`                                                                   |
+| `cynefin`       | `cynefin-beta`                                                                   |
+| `swimlane`      | `swimlane-beta`                                                                  |
+| `railroad`      | `railroad-beta`, `railroad-ebnf-beta`, `railroad-abnf-beta`, `railroad-peg-beta` |
+| `eventModeling` | `eventmodeling`                                                                  |
+
+Kind 列是 `listDiagrams()` 返回的 `kind`。`@tiptap-pro/extension-diagrams` 中的 `MERMAID_DIAGRAM_KINDS` 保存此表。`@tiptap-pro/extension-diagrams/core` 中的 `mermaidDiagramKind(source)` 返回源码的类型或 `null`。
+
+mermaid.js 和在 Web Worker 中运行的 Mermaid 渲染器 [Pele](/docs/diagrams/renderers/pele#next-to-mermaidjs) 可以绘制这些类型。表格中未列出的类型请参阅[由哪个渲染器绘制示意图](/docs/diagrams/renderers/custom-diagrams#which-renderer-draws-a-diagram)。
+
+## 图表或流程图 [#diagram-or-chart]
+
+Mermaid 的 `pie`、`xychart`、`sankey-beta`、`radar-beta` 和 `treemap-beta` 会转换为数据可编辑的 `chart` 节点，参阅 [`importMermaidChart`](/docs/diagrams/charts/overview#importmermaidchart)。示意图命令会拒绝这些源码。
+
+## 更改流程图 [#changing-a-diagram]
+
+[`updateFlowDiagram`](/docs/diagrams/flow-diagrams/overview#updateflowdiagram) 更改示意图的源码或标题，[`setFlowDiagramView`](/docs/diagrams/flow-diagrams/overview#setflowdiagramview) 则在绘图和源码之间切换。如果表单在每次输入时都调用 `updateFlowDiagram`，撤销操作会将 500 毫秒内的更改合并为一步。
+
+扩展在每次更改后都会重新绘制示意图，以反映最新的源码。使用默认启用的 [`lazyRendering`](/docs/diagrams/api-reference/options#lazyrendering) 时，远离视口的示意图会在靠近时重绘。Mermaid 源码有语法错误时会显示错误消息，直到源码恢复有效。
+
+### 为所有流程图选择图形或源码视图 [#diagram-or-source-for-every-diagram]
+
+如需切换所有示意图的视图，请链式调用 `setFlowDiagramView`。更改视图不会移动任何示意图，因此位置仍然有效：
+
+```ts
+const chain = editor.chain()
+for (const { pos } of editor.storage.diagrams.listDiagrams()) {
+  chain.setFlowDiagramView({ pos, view: 'code' })
+}
+chain.run()
+```
+
+## 列出流程图 [#listing-diagrams]
+
+`editor.storage.diagrams.listDiagrams()` 按文档顺序返回所有示意图：
+
+| 字段             | 内容                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------- |
+| `pos`、属性 | 所在位置，各项[属性](/docs/diagrams/flow-diagrams/overview#how-a-diagram-is-stored)均作为字段返回，例如 `source` |
+| `kind`            | Mermaid 类型，源码为空、类型不在表中或格式为 XML 时为 `null`            |
+| `drawable`        | 相应格式的示意图渲染器能否绘制该源码，源码为空时为 `false`   |
+| `link`            | [用于绘制示意图的表格](/docs/diagrams/flow-diagrams/from-table)，或 `null`                                    |
+| `lanes`           | 从表格绘制的示意图中的泳道名称，其他情况下为空                           |
+
+## 缩放和最大化 [#zoom-and-maximize]
+
+`editor.storage.diagrams` 中的 [`setZoom`、`getZoom` 和 `setMaximized`](/docs/diagrams/guides/size-and-view) 接受示意图的 `{ pos }`。`getMaximized()` 返回最大化的图表或示意图的位置，或 `null`。
+
+## 导出 [#export]
+
+[导出](/docs/diagrams/export)包含示意图，在 Word 中示意图会变为 PNG 图片。mermaid.js、draw.io 和 BPMN 示意图渲染器只能在浏览器中绘图。因此在服务端，`editor.storage.diagrams.export()` 遇到示意图会抛出异常，`exportDocx()` 则会略过示意图并在 `notes` 中注明。Pele 的 [`renderPeleDiagram`](/docs/diagrams/renderers/pele#on-a-server) 可以在服务端绘制 Mermaid。
+
+## 示意图的存储方式 [#how-a-diagram-is-stored]
+
+`flowDiagram` 节点有以下属性：
+
+| 属性           | 默认值     | 内容                                                                          |
+| ------------------- | ----------- | -------------------------------------------------------------------------------- |
+| `format`            | `'mermaid'` | `'mermaid'`、`'drawio'`、`'bpmn'` 或某个示意图渲染器能绘制的格式 ID |
+| `source`            | `''`        | Mermaid 文本或 XML。超过 50,000 个字符的 Mermaid 文本会被截断    |
+| `title`             | `null`      | 示意图下方的图注。空文本变为 `null`                         |
+| `description`       | `null`      | 替代文本和无障碍描述                                              |
+| `view`              | `'diagram'` | `'diagram'` 或 `'code'`，参阅 [`setFlowDiagramView`](/docs/diagrams/flow-diagrams/overview#setflowdiagramview)         |
+| `options`           | `{}`        | 自定义键会保留。扩展会设置接下来的三个键                     |
+| `options.size`      | 无        | [尺寸](/docs/diagrams/guides/size-and-view#setdiagramsize)                                   |
+| `options.link`      | 无        | [用于绘制示意图的表格](/docs/diagrams/flow-diagrams/from-table)                                      |
+| `options.positions` | 无        | [已移动形状](/docs/diagrams/flow-diagrams/editing#moving-shapes)的偏移量                          |
+
+文档不存储绘制后的示意图、屏幕上的尺寸或加载状态。
+
+### 源码是数据 [#source-is-data]
+
+源码不会作为代码在应用的网页中运行。命令写入源码时，扩展会移除 `%%{…}%%` 指令（例如 `%%{init: …}%%`）和 frontmatter 块，因为这些内容可能改变 Mermaid 的运行方式。
+
+除非您另行提供标题，否则会使用 frontmatter 中的 `title` 作为标题。颜色来自[绘制示意图](/docs/diagrams/api-reference/selectors#diagram-drawing)中的 `--tt-flow-diagram-*` 自定义属性。
+
+### 在 HTML 和纯文本中 [#in-html-and-plain-text]
+
+在 HTML 中，示意图是一个 `<figure data-type="flow-diagram">`，源码位于 `<pre><code class="language-mermaid">` 中，语言也可以是 `language-drawio` 或 `language-bpmn`，标题则位于 `<figcaption>` 中。没有扩展时，源码仍是代码块，重新粘贴该 HTML 即可还原示意图。
+
+在纯文本中，Mermaid 示意图表示为 `[diagram: title]` 和源码，没有标题时仅保留源码。其他格式只表示为 `[diagram: title]` 或 `[diagram]`。
+
+## 命令 [#commands]
+
+以下命令在无法执行时都返回 `false`，不做任何更改。
+
+### insertFlowDiagram
+
+在选区或 `pos` 处插入示意图并选中它，除非 `select` 为 `false`。
+
+```ts
+editor.commands.insertFlowDiagram({
+  source: 'flowchart LR\n  order[Order placed] --> ship[Shipped]',
+  title: 'Order flow',
+})
+```
+
+| 选项        | 类型             | 默认值       | 描述                                                           |
+| ------------- | ---------------- | ------------- | --------------------------------------------------------------------- |
+| `source`      | `string`         | 必填      | Mermaid 源码或与 `format` 对应的 XML。允许空源码   |
+| `format`      | `string`         | `'mermaid'`   | `'drawio'`、`'bpmn'` 或已注册的示意图渲染器列出的格式 |
+| `title`       | `string \| null` | `null`        | 示意图标题                                                   |
+| `description` | `string \| null` | `null`        | 替代文本                                                              |
+| `pos`         | `number`         | 选区 | 插入位置                                             |
+| `select`      | `boolean`        | `true`        | `false` 保持选区原位                              |
+
+示意图会替换空段落或所选文本，如果选中的是节点，则插入到该节点之后。在代码块外[粘贴](/docs/diagrams/data/pasting)示意图源码会运行此命令。
+
+对于图表源码、`zenuml` 等[表格](/docs/diagrams/flow-diagrams/overview#mermaid-kinds)中没有的类型、与其 `format` 不符的 XML 源码或超过 1,000,000 个字符的源码，返回 `false`。较长的 Mermaid 源码会截断为 50,000 个字符。
+
+### updateFlowDiagram
+
+更改选中示意图或 `pos` 处示意图的源码、格式、标题或描述。
+
+```ts
+editor.commands.updateFlowDiagram({ title: 'Order flow, revised' })
+```
+
+| 选项        | 类型             | 默认值              | 描述                                                                                       |
+| ------------- | ---------------- | -------------------- | ------------------------------------------------------------------------------------------------- |
+| `source`      | `string`         | 不变            | 新源码。形状的移动位置和尺寸会保留。不同的源码会结束[表格关联](/docs/diagrams/flow-diagrams/from-table) |
+| `format`      | `string`         | 不变            | 新格式。需要相应格式的 `source`                                                     |
+| `title`       | `string \| null` | 不变            | 新标题。`null` 将其移除                                                                  |
+| `description` | `string \| null` | 不变            | 新描述。`null` 将其移除                                                            |
+| `pos`         | `number`         | 选中的示意图 | 示意图的位置                                                                            |
+
+没有示意图、新源码的类型无法按示意图格式绘制，或更改 `format` 却未提供 `source` 时，返回 `false`。
+
+### setFlowDiagramView
+
+显示绘制出的示意图或其源码。视图会被存储，因此所有人看到的视图相同。
+
+```ts
+editor.commands.setFlowDiagramView({ view: 'code' })
+```
+
+| 选项 | 类型                  | 默认值              | 描述                                                    |
+| ------ | --------------------- | -------------------- | -------------------------------------------------------------- |
+| `view` | `'diagram' \| 'code'` | 必填             | `'diagram'` 显示绘制出的示意图，`'code'` 显示源码 |
+| `pos`  | `number`              | 选中的示意图 | 示意图的位置                                         |
+
+没有示意图时返回 `false`。
+
+### convertCodeBlockToDiagram
+
+将选区所在或 `pos` 处任意语言的代码块替换为根据其中 Mermaid 源码生成的示意图，并选中它。
+
+```ts
+if (editor.can().convertCodeBlockToDiagram()) editor.commands.convertCodeBlockToDiagram()
+```
+
+| 选项 | 类型     | 默认值       | 描述                      |
+| ------ | -------- | ------------- | -------------------------------- |
+| `pos`  | `number` | 选区 | 代码块内的位置 |
+
+[在代码块中按 Mod-Enter](/docs/diagrams/data/quick-input#mod-enter-in-a-code-block) 也会执行它。
+
+对于图表源码以及任何非 Mermaid 示意图的内容，返回 `false`。

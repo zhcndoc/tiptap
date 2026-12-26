@@ -1,0 +1,87 @@
+---
+title: 页面
+description: 在用户写作时分页显示 Tiptap 文档，支持页眉、页脚、页码、分节、脚注和打印。
+keywords:
+  - pagination
+  - paged editor
+  - page layout
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: Pages | Tiptap Pages 文档
+  description: 在用户写作时分页显示 Tiptap 文档，支持页眉、页脚、页码、分节、脚注和打印。
+  category: 页面
+---
+
+<Intro>
+Pages 让 Tiptap 编辑器像文字处理软件一样分页显示文档。[安装 Pages](/docs/pages/install) 来构建您的第一个编辑器，或[将现有编辑器改为分页显示](/docs/pages/install/existing-editor)。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationOverview" caption={<>在此演示中，在表格中输入内容，直到表格延续到下一页，双击页眉进行编辑，然后滚动到横向页面。</>} />
+
+<Callout title="正在从 Pages v1 迁移？" type="info">
+如果应用使用 `@tiptap-pro/extension-pages`，请先了解[有哪些变化](/docs/pages/migrate)。
+</Callout>
+
+## 功能一览 [#what-you-get]
+
+在做决定前，请查看[已知限制](/docs/pages/limitations)。
+
+- **页面设置：**[纸张大小和页边距](/docs/pages/layout/page-format)、[将部分页面设为横向](/docs/pages/layout/sections#landscape-for-one-part)、[分栏文本](/docs/pages/layout/section-columns)和[分页符](/docs/pages/layout/breaks)。
+- **页眉和页脚：** 在每页显示[标题或徽标](/docs/pages/layout/header-and-footer)和[页码](/docs/pages/layout/page-numbers)。
+- **跨页内容：**[表格](/docs/pages/extension-behavior/tables)可以重复显示表头行，Pages 会在您允许的位置拆分[自定义节点](/docs/pages/extension-behavior/custom-nodes)。使用 Footnotes 扩展后，Pages 会在引用[脚注](/docs/pages/extension-behavior/footnotes)的页面上显示相应脚注。
+- **打印和文件：**[打印或保存为 PDF](/docs/pages/layout/printing-and-pdf)。Conversion v3 即将支持打开和保存 [Word 文档](/docs/pages/guides/word)。
+- **大型文档和共享文档：**[上百页的文档](/docs/pages/guides/long-documents)和[多人共同编辑一份文档](/docs/pages/guides/collaboration)。
+
+## 初步了解 [#first-look]
+
+Pages 正处于[试用阶段](https://tiptap.dev/contact-sales?form=pilot-program)。加入计划并[设置私有注册表](/docs/pages/install)后，请安装以下软件包：
+
+```bash
+npm install @tiptap-pro/extension-pagination @tiptap-pro/extension-number-formats @tiptap/core @tiptap/pm @tiptap/starter-kit
+```
+
+然后用 `createPaginationEditor()` 替换 `new Editor()`，并设置纸张大小：
+
+```ts
+import { createPaginationEditor, pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+import StarterKit from '@tiptap/starter-kit'
+
+const editor = createPaginationEditor({
+  element: document.body.appendChild(document.createElement('div')),
+  extensions: [StarterKit, Pagination.configure({ setup: pageSetup('A4') })],
+  content: '<h1>Lease agreement</h1><p>The lease starts on March 1, 2026.</p>',
+})
+```
+
+[完整示例](/docs/pages/install#first-editor)还支持保存文档，并提供了 React 版本。
+
+## 编辑器中有哪些变化 [#what-changes-in-your-editor]
+
+您仍然使用 `editor.getJSON()` 或 `editor.getHTML()` 保存文档，保存的文档中不包含分页后的页面。对光标位置执行操作的按钮仍然照常工作。
+
+区别在于 `editor.state` [包含分页后的页面](/docs/pages/positions-and-events)。代码从光标位置向上遍历时会遇到页面节点，需要[跳过这些节点](/docs/pages/positions-and-events/reading#block-with-the-cursor)。
+
+## 常见任务 [#common-tasks]
+
+| 目标                                   | 前往                                                                                             |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| 通过工具栏更改纸张大小 | [从工具栏设置尺寸和页边距](/docs/pages/layout/page-format#size-and-margins-from-a-toolbar) |
+| 在每页显示“第 3 页，共 12 页”    | [第 3 页，共 12 页](/docs/pages/layout/page-numbers#page-3-of-12)                                      |
+| 从新的一页开始章节        | [从新的一页开始](/docs/pages/layout/breaks#start-on-a-new-page)                              |
+| 将表格行保留在同一页         | [让表格行保持在同一页上](/docs/pages/extension-behavior/tables#keep-a-row-on-one-page)            |
+| 让页面适应窗口          | [适应宽度](/docs/pages/layout/zoom#fit-to-width)                                              |
+| 更改纸张和文本颜色      | [纸张和文本颜色](/docs/pages/layout/page-colors#paper-and-text-color)                       |
+| 以深色模式显示页面          | [深色模式](/docs/pages/guides/styling#dark-mode)                                                 |
+| 在应用中显示当前页    | [当前页和总页数](/docs/pages/positions-and-events/reading#current-page-and-page-count)      |
+| 通过代码插入文本                | [在指定位置插入](/docs/pages/positions-and-events/writing#insert-at-a-position)                    |
+| 不使用浏览器创建文档   | [在服务器上](/docs/pages/guides/on-a-server)                                                     |
+| 查询选项或命令       | [选项](/docs/pages/api-reference/options)、[命令](/docs/pages/api-reference/commands)             |
+
+## 术语 [#terms]
+
+- **[节](/docs/pages/layout/sections)：** 文档中有独立页面设置的部分，例如一个横向页面。
+- **[无分页](/docs/pages/layout/page-format#pageless)：** 文档显示为不分页的单栏，适合在手机等设备上使用。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/README.md. Change it there: the next sync overwrites edits made here. */}

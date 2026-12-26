@@ -1,0 +1,278 @@
+---
+title: 在弹出框中编辑注释
+description: 允许用户在编号旁的弹出框中修改注释，每次更改都会立即写入文档。
+keywords:
+  - popup
+  - inline editing
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 在弹出框中编辑注释 | Tiptap Footnotes 文档
+  description: 允许用户在编号旁的弹出框中修改注释，每次更改都会立即写入文档。
+  category: 脚注
+---
+
+<Intro>
+用户点击注释编号时打开一个小型编辑器，让他们无需离开当前句子即可修改注释。
+</Intro>
+
+如需查看类似的弹出框，请在[悬停预览注释](/docs/footnotes/guides/hover-preview)的演示中选择“就地编辑”。
+
+{/* steps */}
+1. **列出注释所需的扩展。** 小型编辑器需要与[主编辑器](/docs/footnotes/install#first-editor)相同的扩展和选项，但要排除 Footnotes：
+
+   ```ts title="note-extensions.ts"
+   import StarterKit from '@tiptap/starter-kit'
+
+   // Undo and the empty last paragraph belong to the main editor
+   export const noteExtensions = [StarterKit.configure({ undoRedo: false, trailingNode: false })]
+   ```
+
+   如果主编辑器还安装了 Highlight 等文本扩展，也请在此添加。否则，小型编辑器无法打开包含高亮文本的注释。
+
+2. **将注释连接到文档。** 一个函数将每次更改写入文档，另一个函数在小型编辑器中显示注释：
+
+   ```ts title="note-changes.ts"
+   import type { Editor } from '@tiptap/core'
+   import { Fragment } from '@tiptap/pm/model'
+   import type { Transaction } from '@tiptap/pm/state'
+   import { Step, StepMap } from '@tiptap/pm/transform'
+   import { footnoteAt } from '@tiptap-pro/extension-footnotes'
+
+   const readState = (editor: Editor) => editor.state
+   const dispatch = (editor: Editor, tr: Transaction) => editor.view.dispatch(tr)
+
+   /**
+    * Repeats changes from the note editor in the document. Settings that the note editor does not
+    * know, such as a list that Pages keeps on one page, stay as they are.
+    */
+   export function writeNote(editor: Editor, footnoteId: string, changes: Transaction[]) {
+     const { doc, schema, tr } = readState(editor)
+     // Looked up each time, because edits in the text move the note
+     const note = footnoteAt(doc, footnoteId)
+
+     if (!note) {
+       return
+     }
+
+     // Position 0 in the note editor is the start of the note in the document
+     const offset = StepMap.offset(note.pos + 1)
+
+     for (const step of changes.flatMap(change => change.steps)) {
+       const moved = Step.fromJSON(schema, step.toJSON()).map(offset)
+
+       if (moved) {
+         tr.step(moved)
+       }
+     }
+
+     dispatch(editor, tr)
+   }
+
+   /** Shows the note in the note editor. Returns `false` when the note was deleted. */
+   export function showNote(editor: Editor, footnoteId: string, noteEditor: Editor) {
+     const note = footnoteAt(readState(editor).doc, footnoteId)
+
+     if (!note) {
+       return false
+     }
+
+     const { doc, schema, tr } = noteEditor.state
+     const content = Fragment.fromJSON(schema, note.node.content.toJSON())
+     const start = doc.content.findDiffStart(content)
+     const end = doc.content.findDiffEnd(content)
+
+     // Replaces only what differs, so the cursor stays
+     if (start !== null && end !== null) {
+       // With repeated letters, the end can be found before the start
+       const overlap = Math.max(0, start - Math.min(end.a, end.b))
+
+       tr.replace(start, end.a + overlap, doc.copy(content).slice(start, end.b + overlap))
+       // Keeps Tiptap from writing this change back, and from clearing the format of an empty note
+       tr.setMeta('preventUpdate', true).setMeta('preventClearDocument', true)
+       noteEditor.view.dispatch(tr)
+     }
+
+     return true
+   }
+   ```
+
+3. **打开弹出框。** 此函数创建小型编辑器，并使其与文档保持同步：
+
+   ```ts title="open-note-editor.ts"
+   import { Editor, Extension } from '@tiptap/core'
+
+   import { showNote, writeNote } from './note-changes'
+   import { noteExtensions } from './note-extensions'
+
+   export function openNoteEditor(editor: Editor, footnoteId: string, click: MouseEvent) {
+     const popover = document.createElement('div')
+
+     popover.className = 'note-popover'
+     // The browser closes it on a click outside
+     popover.popover = 'auto'
+     document.body.append(popover)
+
+     const run = (action: () => void) => () => {
+       action()
+       return true
+     }
+     const NoteKeys = Extension.create({
+       name: 'noteKeys',
+       addKeyboardShortcuts: () => ({
+         'Mod-z': run(() => editor.commands.undo()),
+         'Shift-Mod-z': run(() => editor.commands.redo()),
+         'Mod-y': run(() => editor.commands.redo()),
+         Escape: run(() => popover.hidePopover()),
+       }),
+     })
+
+     const noteEditor = new Editor({
+       element: popover,
+       editable: editor.isEditable,
+       extensions: [...noteExtensions, NoteKeys],
+     })
+
+     const close = () => {
+       noteEditor.destroy()
+       popover.remove()
+     }
+
+     const refresh = () => {
+       if (!noteEditor.isDestroyed && !showNote(editor, footnoteId, noteEditor)) {
+         close()
+       }
+     }
+
+     refresh()
+
+     noteEditor.on('update', ({ transaction, appendedTransactions }) => {
+       writeNote(editor, footnoteId, [transaction, ...appendedTransactions])
+       // Takes the change back when the main editor refused it
+       refresh()
+     })
+
+     popover.addEventListener('toggle', ({ newState }) => {
+       if (newState === 'closed') {
+         close()
+       }
+     })
+
+     popover.showPopover()
+     popover.style.left = `${Math.min(click.clientX, window.innerWidth - popover.offsetWidth)}px`
+     popover.style.top = `${Math.min(click.clientY, window.innerHeight - popover.offsetHeight)}px`
+     noteEditor.commands.focus('end')
+
+     return { refresh, close }
+   }
+   ```
+
+4. **响应对编号的点击。** 扩展打开弹出框，并在文档每次更改后更新它：
+
+   ```ts title="note-popover.ts"
+   import { Extension } from '@tiptap/core'
+   import { Plugin } from '@tiptap/pm/state'
+
+   import { openNoteEditor } from './open-note-editor'
+
+   function clickedNote({ target }: MouseEvent) {
+     const number =
+       target instanceof Element ? target.closest('[data-tt-footnotes-reference]') : null
+
+     return number?.getAttribute('data-tt-footnotes-reference')
+   }
+
+   export const NotePopover = Extension.create({
+     name: 'notePopover',
+
+     addProseMirrorPlugins() {
+       const { editor } = this
+       let opened: ReturnType<typeof openNoteEditor> | null = null
+
+       return [
+         new Plugin({
+           props: {
+             handleDOMEvents: {
+               // Keeps the editor from selecting the number or going to the note
+               mousedown: (_view, event) => {
+                 if (clickedNote(event)) {
+                   event.preventDefault()
+                 }
+               },
+               click: (_view, event) => {
+                 const footnoteId = clickedNote(event)
+
+                 if (footnoteId) {
+                   opened?.close()
+                   opened = openNoteEditor(editor, footnoteId, event)
+                 }
+               },
+             },
+           },
+           view: () => ({
+             update: () => opened?.refresh(),
+             destroy: () => opened?.close(),
+           }),
+         }),
+       ]
+     },
+   })
+   ```
+
+5. **添加样式。** 如果没有 `inset` 和 `margin`，浏览器会将弹出框放在窗口中央：
+
+   ```css title="note-popover.css"
+   .note-popover {
+     inset: auto;
+     width: 20rem;
+     max-height: 12rem;
+     margin: 0;
+     padding: 0.5rem 0.75rem;
+     border: 1px solid #ccc;
+     border-radius: 0.5rem;
+     background: white;
+     color: #222;
+     font-size: 0.875rem;
+   }
+
+   .note-popover p {
+     margin: 0;
+   }
+   ```
+
+6. **将扩展添加到主编辑器。** React 中的做法相同：
+
+   ```ts
+   import { Footnotes } from '@tiptap-pro/extension-footnotes'
+   import StarterKit from '@tiptap/starter-kit'
+
+   import { NotePopover } from './note-popover'
+
+   const extensions = [
+     StarterKit,
+     Footnotes.configure({ defaultPlacement: 'footnote' }),
+     NotePopover,
+   ]
+   ```
+
+点击一个编号并输入文本。编辑器也会将每次更改写入文档中的注释。
+
+## 撤销和来自其他位置的更改 [#undo-and-changes-from-elsewhere]
+
+用户在弹出框中按下撤销或重做快捷键时，操作由主编辑器执行，因此它也可能撤销注释周围正文中的更改。如果有人在其他位置修改注释，弹出框会显示新文本。有人删除注释时，弹出框会关闭。
+
+## 与 Pages 配合使用 [#with-pages]
+
+使用 [Pages](/docs/pages/extension-behavior/footnotes) 时，请[读写文档而非页面](/docs/pages/positions-and-events/writing)。替换 `note-changes.ts` 中的 `readState` 和 `dispatch`：
+
+```ts
+const readState = (editor: Editor) =>
+  editor.storage.pagination.engine?.getSourceState() ?? editor.state
+const dispatch = (editor: Editor, tr: Transaction) =>
+  editor.storage.pagination.engine?.dispatchSourceTransaction(tr)
+```
+
+这样，当用户点击编号时，您的 `onReferenceClick` 就会打开弹出框，而不会将光标移至页面底部的注释。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-footnotes/docs/guides/edit-in-popover.md. Change it there: the next sync overwrites edits made here. */}

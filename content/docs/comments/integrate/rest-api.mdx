@@ -1,0 +1,222 @@
+---
+title: 评论 REST API
+tags:
+  - type: team
+meta:
+  title: REST API | Tiptap 评论文档
+  description: 使用 Tiptap 评论 REST API 从编辑器外部管理线程和评论。更多内容请查看文档！
+  category: 评论
+---
+
+评论 REST API 允许用户从 Tiptap 编辑器外部管理评论线程和单个评论。它支持创建、更新、删除和检索线程与评论。
+
+使用 [评论 Postman 集合](https://www.postman.com/tiptap-platform/workspace/tiptap-workspace/folder/33042171-01d1c110-e913-4d99-b47a-fc95aad877c9) 进行动手实验。
+
+## 要求 [#requirements]
+
+<Accordions>
+    <Accordion title="1. 启用试用或订阅">
+        在您的账户中[开始免费试用](https://cloud.tiptap.dev/v2?trial=true)或[订阅团队计划](https://cloud.tiptap.dev/v2/billing)。
+    </Accordion>
+    <Accordion title="2. 启动 Document Server">
+        要使用评论 REST API，请在您的仪表板中 [添加环境](https://cloud.tiptap.dev/v2/configuration/document-server) 并配置您的 [文档服务器](https://cloud.tiptap.dev/v2/configuration/document-server)。
+    </Accordion>
+</Accordions>
+
+
+## 访问 API [#access-the-api]
+
+REST API 直接从您的文档服务器提供，位于您的自定义 URL：
+
+```bash
+https://YOUR_APP_ID.collab.tiptap.cloud/
+```
+
+将 `YOUR_APP_ID` 替换为您的文档服务器 ID，该 ID 在 [Cloud 仪表板](https://cloud.tiptap.dev/v2/configuration/document-server) 中标记为 "Document server ID"。
+
+以 `Authorization: Bearer <jwt>` 的形式发送[已签名的令牌](/docs/authentication)。要创建讨论串和评论，请授予对文档的 `Documents:Api:Comment` 权限，并将 `sub` 设为用户 ID。省略 `userId` 可使用限定作用域令牌的 `sub`。如需指定其他用户，还要授予 `Documents:Api:ActAsUser`。有关署名规则，请参阅 [Document Server 权限](/docs/collaboration/getting-started/authenticate#audience-and-actions)。
+
+对于其他评论端点，请在 `"*"` 上使用不受限制的 `Documents:Api:All`。这会授予完整的 Document Server API 访问权限，因此请将令牌保留在服务端。之前的 API 密钥仍然可用，详情请参阅[旧版身份验证](/docs/authentication/legacy)。
+
+如果您的文档标识符包含斜杠 (`/`)，请将其编码为 `%2F`，例如使用 `encodeURIComponent`。
+
+## 速率限制 [#rate-limits]
+
+Comments REST API 受与 Document Server API 其余部分相同的按 IP [速率限制](/docs/collaboration/documents/rest-api#rate-limits)约束。
+
+## 查看所有 API 端点 [#review-all-api-endpoints]
+
+| 操作      | 方法 | 端点                                                                         | 描述                                 |
+|----------------|--------|----------------------------------------------------------------------------------|---------------------------------------------|
+| 创建线程  | POST   | /api/documents/:identifier/threads                                               | 在文档中创建一个新线程       |
+| 获取线程    | GET    | /api/documents/:identifier/threads                                               | 列出所有线程并查看其详细信息     |
+| 获取线程     | GET    | /api/documents/:identifier/threads/:threadIdentifier                             | 检索特定线程                  |
+| 更新线程  | PATCH  | /api/documents/:identifier/threads/:threadIdentifier                             | 修改现有线程的属性     |
+| 创建评论 | POST   | /api/documents/:identifier/threads/:threadIdentifier/comments                    | 在已有讨论串中添加新评论     |
+| 更新评论 | PATCH  | /api/documents/:identifier/threads/:threadIdentifier/comments/:commentIdentifier | 更新评论的内容或元数据 |
+| 删除线程  | DELETE | /api/documents/:identifier/threads/:threadIdentifier                             | 从文档中删除特定线程    |
+| 删除评论 | DELETE | /api/documents/:identifier/threads/:threadIdentifier/comments/:commentIdentifier | 从线程中删除特定评论     |
+
+如果应用未启用 Comments 功能，所有端点都返回 HTTP 状态码 `402`。如果文档、讨论串或评论不存在，则返回 `404`。
+
+## 线程 REST API 端点 [#thread-rest-api-endpoints]
+
+### 获取线程 [#get-threads]
+
+```bash
+GET /api/documents/:identifier/threads
+```
+
+检索与特定文档相关的所有评论线程。使用此端点列出所有线程并查看它们的详细信息。
+
+此端点不支持分页。它返回 HTTP 状态码 `200` 及按创建顺序排列的讨论串数组。
+
+```bash
+curl --location 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/{document_id}/threads' \
+--header 'Authorization: {{Authorization}}'
+```
+
+### 获取线程 [#get-thread]
+
+```bash
+GET /api/documents/:identifier/threads/:threadIdentifier
+```
+
+通过文档内的唯一标识符获取某个讨论串的详情。需要检索特定讨论串时可以使用此调用。它返回 HTTP 状态码 `200` 和该讨论串。
+
+```bash
+curl --location 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/{document_id}/threads/{thread_id}' \
+--header 'Authorization: {{Authorization}}'
+```
+
+### 创建线程 [#create-thread]
+
+```bash
+POST /api/documents/:identifier/threads
+```
+
+在文档中创建新的讨论串及其第一条评论。JSON 请求体接受以下属性：
+
+| 属性 | 类型 | 描述 |
+| --- | --- | --- |
+| `content` | `string` | 第一条评论的内容。 |
+| `data` | `object` | 存储在第一条评论上的自定义数据。 |
+| `userId` | `string` | 讨论串及其第一条评论的署名用户。 |
+
+端点返回 HTTP 状态码 `200` 和已创建的讨论串（包括第一条评论）。如果请求体不是有效的 JSON 或无法存储讨论串，则返回 `422`。
+
+```bash
+curl --location 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/{document_id}/threads' \
+--header 'Content-Type: application/json' \
+--header 'Authorization: {{Authorization}}' \
+--data '{
+    "content": "moin",
+    "data": { "key": "ttt" }
+}'
+```
+
+<Callout title="创建线程是一个两步过程" type="info">
+  调用此端点会创建线程，但不会将其附加到文档中的任何内容。要使线程在编辑器中显示，您还需要在文档的 Tiptap JSON 中使用 `inlineThread` 标记包裹目标范围。完整工作流程请参见 [通过 API 创建线程指南](/docs/comments/integrate/create-thread-via-api)。
+</Callout>
+
+### 更新线程 [#update-thread]
+
+```bash
+PATCH /api/documents/:identifier/threads/:threadIdentifier
+```
+
+修改已有讨论串的属性，例如将其标记为已解决或更新其元数据。JSON 请求体接受以下属性，未发送的属性保持不变：
+
+| 属性 | 类型 | 描述 |
+| --- | --- | --- |
+| `resolvedAt` | `string` \| `null` | 讨论串的解决时间，以 ISO 日期字符串表示。发送 `null` 可重新打开讨论串。 |
+| `data` | `object` | 存储在讨论串上的自定义数据。它会替换现有数据。 |
+| `userId` | `string` | 讨论串的署名用户。 |
+
+端点返回 HTTP 状态码 `200` 和更新后的讨论串。如果请求体不是有效的 JSON 或无法更新讨论串，则返回 `422`。
+
+```bash
+curl --location --request PATCH 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/{document_id}/threads/{thread_id}' \
+--header 'Content-Type: application/json' \
+--header 'Authorization: {{Authorization}}' \
+--data '{
+    "resolvedAt": null
+}'
+```
+
+### 删除线程 [#delete-thread]
+
+```bash
+DELETE /api/documents/:identifier/threads/:threadIdentifier
+```
+
+从文档中移除指定讨论串，同时删除其中的所有嵌套评论。端点返回 HTTP 状态码 `204`，如果无法删除讨论串则返回 `422`。
+
+```bash
+curl --location --request DELETE 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/{document_id}/threads/{thread_id}' \
+--header 'Authorization: {{Authorization}}'
+```
+
+## 评论 REST API 端点 [#comment-rest-api-endpoints]
+
+### 创建评论 [#create-comment]
+
+```bash
+POST /api/documents/:identifier/threads/:threadIdentifier/comments
+```
+
+在已有讨论串中添加一条新评论。JSON 请求体接受以下属性：
+
+| 属性 | 类型 | 描述 |
+| --- | --- | --- |
+| `content` | `string` | 评论内容。 |
+| `data` | `object` | 存储在评论上的自定义数据。 |
+| `userId` | `string` | 评论的署名用户。 |
+
+端点返回 HTTP 状态码 `200` 及添加了评论的讨论串。如果请求体不是有效的 JSON 或无法存储评论，则返回 `422`。
+
+```bash
+curl --location 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/{document_id}/threads/{thread_id}/comments' \
+--header 'Content-Type: application/json' \
+--header 'Authorization: {{Authorization}}' \
+--data '{
+    "content": "test",
+    "data": { "key": "ttt" }
+}'
+```
+
+### 更新评论 [#update-comment]
+
+```bash
+PATCH /api/documents/:identifier/threads/:threadIdentifier/comments/:commentIdentifier
+```
+
+更新讨论串中已有评论的内容或元数据。请求体接受与[创建评论](#create-comment)相同的属性，未发送的属性保持不变。
+
+端点返回 HTTP 状态码 `200` 和更新后的评论。如果请求体不是有效的 JSON 或无法更新评论，则返回 `422`。
+
+```bash
+curl --location --request PATCH 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/{document_id}/threads/{thread_id}/comments/{comment_id}' \
+--header 'Content-Type: application/json' \
+--header 'Authorization: {{Authorization}}' \
+--data '{
+    "content": "UPDATED!"
+}'
+```
+
+### 删除评论 [#delete-comment]
+
+```bash
+DELETE /api/documents/:identifier/threads/:threadIdentifier/comments/:commentIdentifier
+```
+
+从讨论串中移除指定评论。可使用此调用管理单条评论。端点返回 HTTP 状态码 `204`，如果无法删除评论则返回 `422`。
+
+```bash
+curl --location --request DELETE 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/{document_id}/threads/{thread_id}/comments/{comment_id}' \
+--header 'Authorization: {{Authorization}}'
+```
+
+## 查看 Postman 集合 [#review-postman-collection]
+
+使用 [评论 Postman 集合](https://www.postman.com/tiptap-platform/workspace/tiptap-workspace/folder/33042171-01d1c110-e913-4d99-b47a-fc95aad877c9) 进行动手实验。

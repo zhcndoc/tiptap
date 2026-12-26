@@ -1,0 +1,177 @@
+---
+title: 存储和重新生成响应
+tags:
+  - type: start
+meta:
+  title: 管理响应 | Tiptap Content AI
+  description: 使用 Content AI 存储来保存、重新生成 AI 响应，并将其插入 Tiptap 编辑器。详情请参阅文档！
+  category: 内容 AI
+---
+
+
+## 要求 [#requirements]
+
+<Accordions>
+    <Accordion title="1. 启用试用或订阅">
+        在账户中开始一个 [免费试用](https://cloud.tiptap.dev/v2?trial=true) 或 [订阅入门计划](https://cloud.tiptap.dev/v2/billing)。
+    </Accordion>
+    <Accordion title="2. 集成 AI 提供商">
+        在你的 [AI 设置](https://cloud.tiptap.dev/v2/cloud/ai) 中配置 OpenAI，或者查看 [自定义 LLM 指南](/docs/v2/content-ai/capabilities/generation/custom-llms)。
+    </Accordion>
+    <Accordion title="3. 从私有注册表安装">
+        要安装前端扩展，请按照 [设置指南](/docs/v2/guides/pro-extensions) 验证登录 Tiptap 的私有 npm 注册表。
+    </Accordion>
+</Accordions>
+
+AI Generation 扩展将当前状态保存在 `editor.storage.ai || editor.storage.aiAdvanced` 下的扩展存储中（具体取决于使用的是 extension-ai 还是 extension-ai-advanced 扩展）。该存储用于跟踪 AI 响应的当前状态以及以往的所有响应。
+
+<CodeDemo isPro path="/Extensions/AiStorage" />
+
+| 键           | 类型                                                                                    | 定义                                                                                                                                                                                                                                                                                                   |
+| ------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| state         | `'loading' \| 'error' \| 'idle'`                                                        | 当 AI 正在生成响应时，状态设为 `loading`。响应生成后，状态设为 `idle`。出现错误时，状态设为 `error`。                                                                                                                       |
+| response      | `string \| undefined`                                                                   | AI 最近生成的消息。处于 `idle` 状态时，如果该值是字符串，则表示上一次生成的消息，如果为 `undefined`，则表示尚未生成消息。处于 `loading` 状态时，该值是包含 AI 目前已生成内容的字符串（如果采用流式响应）。处于 `error` 状态时，该值为 `undefined` |
+| error         | `Error \| undefined`                                                                    | 生成的错误，仅在错误状态下设置                                                                                                                                                                                                                                                        |
+| generatedWith | `{ action: TextAction; options: TextOptions; range: undefined \| Range; } \| undefined` | 描述生成上一次响应所用选项的对象，只有将内容插入编辑器时才会设置 range                                                                                                                                                                |
+| pastResponses | `string[]`                                                                              | 存储之前成功生成的响应，最新的排在最前。接受或拒绝响应时会清空该数组。                                                                                                                                                                                       |
+
+您可以使用此存储读取 AI 响应的当前状态，例如：
+
+```ts
+const aiStorage = editor.storage.ai || editor.storage.aiAdvanced
+
+if (aiStorage.response.state === 'error') {
+  // The error that occurred
+  aiStorage.response.error
+}
+
+if (aiStorage.response.state === 'loading') {
+  // The message that is currently being processed
+  aiStorage.response.message
+}
+
+if (aiStorage.response.state === 'idle') {
+  if (aiStorage.response.message) {
+    // The successful response
+    aiStorage.response.message
+  } else {
+    // No response has been requested yet
+  }
+}
+```
+
+## 使用 AI 存储 [#using-ai-storage]
+
+想利用 Tiptap Content AI 生成结果，同时不让编辑器外部访问结果？您可以在任意 AI [TextOption](/docs/v2/content-ai/capabilities/generation/text-generation/built-in-commands#text-command-options) 中使用 `insert: false`，将结果存储在扩展中。
+
+```ts
+const chatMessage = 'Hello, how are you?'
+
+editor
+  .chain()
+  .aiTextPrompt({
+    text: chatMessage,
+    stream: true,
+    insert: false,
+    format: 'rich-text',
+  })
+  .run()
+```
+
+之后，你可以使用 `aiAccept`、`aiReject` 和 `aiRegenerate` 命令。
+
+### aiAccept
+
+该命令在用户接受 AI 响应时执行。默认行为是将响应插入编辑器，具体行为可根据传入选项改变。
+
+| 键      | 类型                                     | 定义                                                                                                                                                                                                               |
+| -------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| insertAt | `number \| { from: number, to: number }` | 传入 `number` 时，接受响应并将其插入编辑器开头。传入 `{ from: number, to: number }` 时，接受响应，用 AI 响应替换从 from 到 to 位置的内容 |
+| append   | `boolean`                                | 如果为 `true`，则不是替换当前选区，而是追加到当前选区后面。                                                                                                                                                      |
+
+未提供选项时，默认行为是接受响应并将它插入编辑器，替换当前选区
+
+```ts
+// Accept the response and insert it into the editor
+editor.chain().aiAccept().run()
+
+// Accept the response and insert it into the editor at the start
+editor.chain().aiAccept({ insertAt: 0 }).run()
+
+// Accept the response and insert it into the editor at the end
+editor.chain().aiAccept({ insertAt: editor.state.doc.content.size }).run()
+
+// Accept the response and append it to the current selection
+editor.chain().aiAccept({ append: true }).run()
+```
+
+### aiRegenerate
+
+用户希望重试 AI 响应时运行此命令。它会使用与上次 AI 文本操作相同的所有选项，并向 `(editor.storage.ai || editor.storage.aiAdvanced).pastResponses` 数组中添加记录
+
+| 键      | 类型                                     | 定义                                                                                                                                                                                                                                                                                                                   |
+| -------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| insert   | `boolean`                                | 是否将重新生成的响应插入编辑器                                                                                                                                                                                                                                                                   |
+| insertAt | `number \| { from: number, to: number }` | 未指定时，会在上一次响应所在位置插入重新生成的响应。传入 `number` 时，重新生成响应并将其插入编辑器开头。传入 `{ from: number, to: number }` 时，重新生成响应，用 AI 响应替换从 from 到 to 位置的内容 |
+
+未传入选项时的默认行为是重新生成响应并插入到编辑器，替换当前选区。
+
+```ts
+// Regenerate the response and insert it into the editor
+editor.chain().aiRegenerate().run()
+
+// Regenerate the response and insert it into the editor at the start
+editor.chain().aiRegenerate({ insertAt: 0 }).run()
+
+// Regenerate the response and insert it into the editor at the end
+editor.chain().aiRegenerate({ insertAt: editor.state.doc.content.size }).run()
+
+// Regenerate the response and append it to the current selection
+editor.chain().aiRegenerate({ append: true }).run()
+```
+
+### aiReject
+
+用户拒绝 AI 响应时运行此命令。它会将扩展的状态重置为初始空闲状态，并清空 `(editor.storage.ai || editor.storage.aiAdvanced).pastResponses` 中的所有内容
+
+| 键  | 类型               | 定义                                                                                          |
+| ---- | ------------------ | --------------------------------------------------------------------------------------------------- |
+| 类型 | 'reset' \| 'pause' | 是否重置 AI 为 idle 状态，或只是暂停当前响应。默认是 `'reset'`。 |
+
+```ts
+editor.chain().aiReject().run()
+
+// Will not clear out editor.storage.ai || editor.storage.aiAdvanced, useful for keeping current response in the editor storage
+editor.chain().aiReject({ type: 'pause' }).run()
+```
+
+## 高级示例 [#advanced-example]
+
+扩展存储的一种用途是渲染 AI 生成内容的预览。
+
+要预览聊天内容在编辑器中的显示效果，可以用编辑器的模式生成对应的 HTML。借助这些 HTML，您可以在一个元素中显示内容预览
+
+```tsx
+// Display the response as HTML
+import { tryParseToTiptapHTML } from '@tiptap-pro/extension-ai'
+
+// try to parse the current message as HTML, and null if it could not be parsed
+tryToParseToHTML((editor.storage.ai || editor.storage.aiAdvanced).response.message, editor)
+
+// try to parse a previous response as HTML, and null if it could not be parsed
+tryToParseToHTML((editor.storage.ai || editor.storage.aiAdvanced).pastResponses[0], editor)
+
+// For example in React
+function PreviewComponent({ editor }) {
+  const htmlResponse = tryToParseToHTML(
+    (editor.storage.ai || editor.storage.aiAdvanced).response.message,
+    editor,
+  )
+  /* This is safe since we've parsed the content with prose-mirror first */
+  return <div dangerouslySetInnerHTML={{ __html: htmlResponse }}></div>
+}
+```
+
+请参阅下方演示，了解聊天预览的完整实现示例。
+
+<CodeDemo isPro path="/Extensions/AiPrompt" />

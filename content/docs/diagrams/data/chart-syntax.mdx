@@ -1,0 +1,68 @@
+---
+title: '图表语法'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '图表语法 | Tiptap 图表文档'
+  description: '用文本编写图表，每行一条数据，例如 Jan | 2，可选用第一行指定类型。'
+  category: 图表
+---
+
+图表语法是一种用文本简明地编写图表的方式，每行一条数据。用户可以在[快速输入框](/docs/diagrams/data/quick-input)中输入它，`insertChartFrom`、`updateChartFrom` 和[供 AI 模型使用的工具](/docs/diagrams/guides/ai)则通过格式 ID `chart-syntax` 接收它。
+
+在[第一张图表](/docs/diagrams/getting-started/install#a-first-chart)中的编辑器里：
+
+```ts
+editor.commands.insertChartFrom({ format: 'chart-syntax', content: 'bar\nJan | 42\nFeb | 48' })
+```
+
+## 类型行 [#the-type-line]
+
+如果第一行只包含图表类型（例如 `bar` 或 `Pie`），前后有任意数量的空格，该行就是类型行。
+
+- **没有类型行时**，图表使用 `insertChartFrom` 等命令的 `type` 选项，未指定时使用 [`chart.defaultType`](/docs/diagrams/api-reference/options#defaulttype) 选项。
+- **类型行优先**于 `type` 选项。
+- **类型行会保留在文本中。** `editChartAsText` 会将它写回，`setDiagramInputType` 则会改写它。
+
+通过 `chartTypes` 注册的类型只在快速输入框中被识别为类型行。在代码中，这样的行会被当成数据行来读取，因此请改用 `type` 选项传入类型。
+
+## 行的读取方式 [#how-the-rows-are-read]
+
+| 规则          | 读取方式                                                                     |
+| ------------- | -------------------------------------------------------------------------------- |
+| 分隔符    | 逗号、分号、竖线和制表符，通过 `chart.delimiters` 设置                      |
+| 头部        | 当第一行除首个单元格外的所有单元格均为非数字文本时，使用第一行           |
+| `{H}`         | 放在任一单元格前，将其所在行设为表头                               |
+| 标签        | 第一列                                                                 |
+| `{L}`         | 放在第一条数据行的某个单元格前，将其所在列设为标签列      |
+| 空单元格    | 缺失值                                                                  |
+| 不是数字  | 文本                                                                             |
+| 引号        | 可能含分隔符的文本。`""` 表示一个引号                           |
+| 列表         | 忽略开头的 `•`、`-`、`*`、`1.` 或 `1)`，因此粘贴的列表可以按行读取 |
+| 单列 | 不含分隔符的行组成一个系列，标签为 1、2、3                        |
+| 空行    | 跳过                                                                          |
+
+因此 `Month | Sales` 是表头，`Jan | 2` 是数据行。含数字的表头需要使用 `{H}`，例如 `{H}Region | 2025 | 2026`。
+
+### 使用哪个分隔符拆分 [#which-delimiter-splits]
+
+第一个含有允许的分隔符的行决定整段文本使用的分隔符。如果一行包含多个分隔符，制表符优先于竖线，竖线优先于分号，分号优先于逗号。因此 `Jan ; 1,5` 会在分号处拆分，并将 `1,5` 读取为数字。
+
+### Numbers
+
+数字由数字字符和可选的正负号、小数部分及指数组成，例如 `-2.5e3`。`50%` 是文本。
+
+- 当 [`chart.decimalSeparator`](/docs/diagrams/api-reference/options#decimalseparator) 使用默认值 `'auto'` 时，`1.5` 读取为 1.5，如果分隔符不是逗号，`1,5` 也会读取为 1.5。
+- 将 `decimalSeparator` 设为 `'.'` 或 `','` 可固定小数分隔符。
+- 数字中的空格会被忽略，因此 `1 000` 是 1000。用作千位分隔符的点或逗号则不会被忽略：使用 `'auto'` 且以竖线为分隔符时，`1.000` 和 `1,000` 都是 1。
+
+### 错误 [#errors]
+
+引号未闭合会在所在行报错，例如 `Line 3: A quote is opened and never closed.`
+
+## 将图表读取为文本 [#reading-a-chart-as-text]
+
+`editor.storage.diagrams.read({ format: 'chart-syntax' })` 以图表语法文本的形式返回所选图表的数据，不包含类型行。用 `pos` 可选择其他图表。它沿用输入图表时的分隔符，若没有则使用 `chart.delimiters` 中的第一个分隔符。除非分隔符是逗号，否则写入小数时使用逗号作为小数点。
+
+竖线两侧各加一个空格，制表符两侧不加空格，其他分隔符在后面加一个空格。

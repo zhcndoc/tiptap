@@ -1,0 +1,90 @@
+---
+title: Pages 中的交叉引用
+description: 在正文中显示标题所在的页码，例如“见第 7 页”，通过自定义菜单插入此类引用并跳转到目标位置。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: Pages 中的交叉引用 | Tiptap Pages 文档
+  description: 在正文中显示标题所在的页码，例如“见第 7 页”，通过自定义菜单插入此类引用并跳转到目标位置。
+  category: 页面
+---
+
+<Intro>
+在正文中显示某个标题所在的页码，例如“见第 7 页”。标题移到其他页面后，引用会显示新的页码。
+</Intro>
+
+<Callout title="即将推出" type="info">
+Cross-references 扩展尚未发布，因此暂时无法安装。本页展示了它将如何与 Pages 配合工作。
+</Callout>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationCrossReferences" caption={<>在此演示中，在各节上方添加一个段落，观察正文中的页码如何变化。</>} />
+
+## 显示页码 [#show-page-numbers]
+
+将 Cross-references 扩展添加到编辑器，并通过 `ignore` 和 `pageOf` 将它连接到页面：
+
+```ts
+import { CrossReferences } from '@tiptap-pro/extension-cross-references'
+import {
+  ignoreLayoutArtifacts,
+  pageLabelAt,
+  pageSetup,
+  Pagination,
+} from '@tiptap-pro/extension-pagination'
+import StarterKit from '@tiptap/starter-kit'
+
+const extensions = [
+  StarterKit,
+  CrossReferences.configure({
+    targets: { heading: { type: 'Heading' } },
+    // A heading split between two pages counts as one target
+    ignore: ignoreLayoutArtifacts,
+    pageOf: ({ doc, pos }) => pageLabelAt(doc, pos),
+  }),
+  Pagination.configure({ setup: pageSetup('A4') }),
+]
+```
+
+引用会按页面所用的形式显示编号，例如使用[罗马数字页码](/docs/pages/layout/page-numbers/numbering)的节中会显示 iv。在[不分页](/docs/pages/layout/page-format#pageless)的编辑器中则显示问号。
+
+## 通过自定义菜单插入 [#insert-from-your-own-menu]
+
+要将文档中的标题填入菜单，请在每次打开菜单时调用 `readHeadings()`。当用户选中某个标题时，将其传给 `insertPageReference()`：
+
+```ts
+import { crossReferenceTargetsIn } from '@tiptap-pro/extension-cross-references'
+import type { CrossReferenceTargetAt } from '@tiptap-pro/extension-cross-references'
+
+function readHeadings() {
+  const doc = editor.storage.pagination.engine?.getSourceDocument()
+
+  return doc ? crossReferenceTargetsIn(doc, editor.storage.crossReferences) : []
+}
+
+function insertPageReference({ pos }: CrossReferenceTargetAt) {
+  if (pos === null) {
+    return
+  }
+
+  editor.chain().focus().insertCrossReference({ target: pos, show: 'page' }).run()
+}
+```
+
+每个标题都包含供菜单使用的 `title` 和在文档中的位置 `pos`。不要从 `editor.state.doc` 读取它们，因为其中的位置指向[分页后的页面](/docs/pages/positions-and-events/writing)。
+
+该命令仅插入编号，替换任何选中的文本。因此用户需要自行在它前面输入“见第”等文字。要改为插入标题文本，请传入 `show: 'title'`。
+
+## 跳转到标题 [#go-to-the-heading]
+
+用户按住 Cmd 并点击引用即可跳转，在 Windows 上则按住 Ctrl 并点击。
+
+要通过代码跳转，请传入 `readHeadings()` 返回的标题 `id`：
+
+```ts
+editor.chain().focus().goToCrossReferenceTarget('notice-period').run()
+```
+
+首次插入指向某个标题的引用时，扩展才会为该标题分配 `id`。在此之前，`id` 为 `null`。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/extension-behavior/cross-references/README.md. Change it there: the next sync overwrites edits made here. */}

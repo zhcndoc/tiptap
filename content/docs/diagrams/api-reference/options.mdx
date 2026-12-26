@@ -1,0 +1,317 @@
+---
+title: '选项'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '选项 | Tiptap 图表文档'
+  description: '按主题列出 Diagrams 扩展及其图表节点的所有选项。'
+  category: 图表
+---
+
+Diagrams 扩展的选项决定使用哪些库绘图、图表数据可以来自何处，以及图表和示意图的行为。将这些选项传给 `Diagrams.configure()`，其中 `chart` 节点的选项放在 `chart` 下。
+
+大多数编辑器都会设置渲染器、新建图表的类型和缩放手柄。使用每种渲染器都需要安装相应的库，这里是 `echarts` 和 `d3`：
+
+```ts
+import { Diagrams } from '@tiptap-pro/extension-diagrams'
+import { d3Renderer } from '@tiptap-pro/extension-diagrams/d3'
+import { echartsRenderer } from '@tiptap-pro/extension-diagrams/echarts'
+
+const diagrams = Diagrams.configure({
+  renderers: [echartsRenderer(), d3Renderer()],
+  defaultRenderer: 'echarts',
+  resizable: true,
+  chart: { defaultType: 'bar', linkTables: true },
+})
+```
+
+按照[第一张图表](/docs/diagrams/getting-started/install#a-first-chart)中的做法，将 `diagrams` 添加到编辑器的 `extensions` 中。名为 `chart.…` 的行应放入 `chart: {}`。在空段落中输入 `:::` 会打开快速输入框，用户可在此文本框中逐行输入数据生成图表。
+
+| 选项                                        | 类型                                        | 默认值                  | 描述                                |
+| --------------------------------------------- | ------------------------------------------- | ------------------------ | ------------------------------------------ |
+| [`renderers`](/docs/diagrams/api-reference/options#renderers)                     | `ChartRenderer[]`                           | `[]`                     | 图表渲染器                            |
+| [`diagramRenderers`](/docs/diagrams/api-reference/options#diagramrenderers)       | `DiagramRenderer[]`                         | `[]`                     | 示意图渲染器                          |
+| [`defaultRenderer`](/docs/diagrams/api-reference/options#defaultrenderer)         | `string \| null`                            | `null`                   | 未指定渲染器时图表使用的渲染器        |
+| [`chartTypes`](/docs/diagrams/api-reference/options#charttypes)                   | `ChartTypeDefinition[]`                     | `[]`                     | 自定义图表类型                           |
+| [`rendererRules`](/docs/diagrams/api-reference/options#rendererrules)             | `Record<string, RendererRules>`             | `{}`                     | 按渲染器 ID 设置的署名及导出格式  |
+| [`sources`](/docs/diagrams/api-reference/options#sources)                         | `ChartSourceProvider[]`                     | `[]`                     | 自定义数据源提供程序                 |
+| [`formats`](/docs/diagrams/api-reference/options#formats)                         | `ChartFormat[]`                             | `[]`                     | 用文本编写图表时使用的语言    |
+| [`fetch`](/docs/diagrams/api-reference/options#fetch)                             | `typeof globalThis.fetch \| null`           | `null`                   | URL 提供程序获取数据的方式                    |
+| [`allowSourceUrl`](/docs/diagrams/api-reference/options#allowsourceurl)           | `((url: URL) => boolean) \| null`           | `null`                   | 图表可以读取哪些 URL                |
+| [`onSourceError`](/docs/diagrams/api-reference/options#onsourceerror)             | 函数或 `null`                          | `null`                   | 来源读取失败时调用                 |
+| [`trigger`](/docs/diagrams/api-reference/options#trigger)                         | `string`                                    | `':::'`                  | 打开快速输入框                      |
+| [`codeBlockShortcut`](/docs/diagrams/api-reference/options#codeblockshortcut)     | `string \| false`                           | `'Mod-Enter'`            | 将 Mermaid 代码转换为图表或示意图 |
+| [`resizable`](/docs/diagrams/api-reference/options#resizable)                     | `boolean`                                   | `false`                  | 缩放手柄                             |
+| [`lazyRendering`](/docs/diagrams/api-reference/options#lazyrendering)             | `boolean`                                   | `true`                   | 仅绘制视口附近的内容                |
+| [`animation`](/docs/diagrams/api-reference/options#animation)                     | `boolean`                                   | `true`                   | 图表动画                            |
+| [`sourceHighlighting`](/docs/diagrams/api-reference/options#sourcehighlighting)   | `boolean`                                   | `true`                   | 源文本着色                        |
+| [`styles`](/docs/diagrams/api-reference/options#styles)                           | `ChartStyle[]`                              | `[]`                     | 自定义图表样式                          |
+| [`colorScheme`](/docs/diagrams/api-reference/options#colorscheme)                 | `'auto' \| 'light'`                         | `'auto'`                 | 跟随深色模式或保持浅色            |
+| [`unavailable`](/docs/diagrams/api-reference/options#unavailable)                 | `(figure) => string \| HTMLElement \| null` | 一句话               | 没有渲染器时显示的内容              |
+| [`docxImages`](/docs/diagrams/api-reference/options#docximages)                   | `'auto' \| 'always'`                        | `'auto'`                 | Word 图表或图片                      |
+| [`uploadImage`](/docs/diagrams/api-reference/options#uploadimage)                 | 函数或 `null`                          | `null`                   | 上传图表图片                      |
+| [`imageNodeName`](/docs/diagrams/api-reference/options#imagenodename)             | `string`                                    | `'image'`                | 要创建的图片节点                   |
+| [`chart`](/docs/diagrams/api-reference/options#chart)                             | `Partial<ChartOptions> \| false`            | `{}`                     | `chart` 节点选项                       |
+| [`flowDiagram`](/docs/diagrams/api-reference/options#flowdiagram)                 | `Partial<FlowDiagramOptions> \| false`      | `{}`                     | `flowDiagram` 节点选项                 |
+| [`chart.defaultType`](/docs/diagrams/api-reference/options#defaulttype)           | `ChartType`                                 | `'line'`                 | 新建图表的类型                        |
+| [`chart.placeholder`](/docs/diagrams/api-reference/options#placeholder)           | `string \| function \| false`               | 示例数据行             | 快速输入框为空时的提示               |
+| [`chart.delimiters`](/docs/diagrams/api-reference/options#delimiters)             | `string[]`                                  | `[',', ';', '\|', '\t']` | 单元格分隔符                            |
+| [`chart.decimalSeparator`](/docs/diagrams/api-reference/options#decimalseparator) | `'auto' \| '.' \| ','`                      | `'auto'`                 | 数字的读取方式                       |
+| [`chart.linkTables`](/docs/diagrams/api-reference/options#linktables)             | `boolean`                                   | `false`                  | 与表格保持同步的图表                 |
+| [`chart.minRenderWidth`](/docs/diagrams/api-reference/options#minrenderwidth)     | `number \| null`                            | `null`                   | 最小布局宽度                     |
+| [`chart.HTMLAttributes`](/docs/diagrams/api-reference/options#htmlattributes)     | `Record<string, unknown>`                   | `{}`                     | 根元素属性                    |
+
+## 渲染器 [#renderers]
+
+渲染器将扩展与一个绘图库连接起来。
+
+### renderers [#renderers-1]
+
+用于绘制图表的渲染器，列表见[渲染器](/docs/diagrams/renderers/overview)。没有可用的渲染器时，图表会显示 [`unavailable`](/docs/diagrams/api-reference/options#unavailable) 的返回值。
+
+### diagramRenderers
+
+用于绘制流程图的渲染器：`mermaidDiagramRenderer`、`drawioDiagramRenderer`、`bpmnDiagramRenderer` 和 `peleDiagramRenderer`（Pele，一个更小的 Mermaid 渲染器），分别来自 `@tiptap-pro/extension-diagrams/mermaid`、`/drawio`、`/bpmn` 和 `/pele`。没有可用的渲染器时，示意图会显示 [`unavailable`](/docs/diagrams/api-reference/options#unavailable) 的返回值。
+
+### defaultRenderer [#defaultrenderer]
+
+图表未指定渲染器时使用的渲染器 ID。绘制图表时优先使用它指定的渲染器，其次是 `defaultRenderer`，最后是已注册且支持该图表类型的第一个渲染器。
+
+### chartTypes [#charttypes]
+
+在内置类型之外添加的图表类型，每项为 `{ id, label, shape, word, description? }`。其中 `shape` 指定如何读取数据行，`word` 指定对应的 Word 表示形式。使用内置 ID 会替换对应类型。ID 由 1 至 64 个字母、数字、`_` 或 `-` 组成，其他 ID 会被静默丢弃。请参阅[注册自己的图表类型](/docs/diagrams/renderers/custom-chart-types)。
+
+### rendererRules [#rendererrules]
+
+库的许可证要求的署名链接和允许导出的文件格式，以渲染器 ID 为键。每个键都匹配具有该 ID 的所有渲染器：`echarts`、`d3`、`mermaid`（图表和示意图）、`drawio`、`bpmn`、`pele` 或自定义渲染器。
+
+```ts
+Diagrams.configure({
+  rendererRules: {
+    drawio: { attribution: { label: 'draw.io', href: 'https://www.drawio.com' } },
+    echarts: { exports: ['svg', 'png'] },
+  },
+})
+```
+
+| 规则          | 类型                                               | 作用                                                                                   |
+| ------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `attribution` | `{ label: string, href: string, logo?: string }`   | 每张图表或示意图下方及其文件中的署名。只有渲染器未声明署名时才使用 |
+| `exports`     | `('svg' \| 'png' \| 'webp' \| 'jpeg' \| 'docx')[]` | 允许的格式。如果渲染器也提供列表，则仅允许两份列表共有的格式                   |
+
+在内置渲染器中，只有 BPMN 声明了规则，即必须为 bpmn.io 署名，您的规则无法将其移除。如果没有任何 `exports` 列表，则允许所有格式。
+
+对于不允许的格式，[`export`](/docs/diagrams/export) 会抛出 `The Renderer <id> does not allow exporting <format>.`。即使未允许 `docx`，[`exportDocx`](/docs/diagrams/export#word) 仍会写入不需要图片的 Word 原生图表。它会略过示意图和 Word 只能以图片显示的图表，并在 `notes` 中列出它们。
+
+`editor.storage.diagrams.rulesFor(renderer)` 返回渲染器当前生效的规则。请参阅[添加规则](/docs/diagrams/renderers/custom#adding-rules)。
+
+## 数据 [#data]
+
+数据源是图表从文档外部读取数据的位置，每个提供程序负责读取一种数据源。
+
+### sources
+
+在内置 `url-csv`、`url-json` 和 `document-table` 之外添加的提供程序。使用内置 ID 会替换对应提供程序。请参阅[数据源](/docs/diagrams/data/sources)。
+
+### formats [#formats]
+
+在 `chart-json`、`chart-syntax` 和 `mermaid` 之外添加的图表文本语言。`id` 是 `insertChartFrom`、`updateChartFrom`、`read` 和 AI 工具作为 `format` 接收的值。使用内置 ID 会替换对应格式。
+
+| 字段         | 类型                                                | 描述                                   |
+| ------------- | --------------------------------------------------- | --------------------------------------------- |
+| `id`          | `string`                                            | 作为 `format` 传入的名称                   |
+| `description` | `string`                                            | 供 AI 模型参考的适用场景               |
+| `mediaType`   | `'json' \| 'text'`                                  | 内容类型                           |
+| `schema`      | `object`                                            | 内容的可选 JSON Schema           |
+| `example`     | `string`                                            | 一个完整有效的示例                     |
+| `parse`       | `(content, options?) => { data, spec, delimiter? }` | 读取内容，出错时抛出错误消息 |
+| `serialize`   | `(data, spec, options?) => string`                  | 写入图表数据和图表规范          |
+
+`parse` 的选项是 `type`、`delimiters` 和 `decimalSeparator`，`serialize` 的选项是 `delimiter` 和 `decimalSeparator`。
+
+### fetch [#fetch]
+
+URL 提供程序用于读取的 `fetch`。默认值 `null` 表示使用 `globalThis.fetch`。如需携带凭据或使用代理，请传入自己的函数。
+
+### allowSourceUrl [#allowsourceurl]
+
+决定 `url-csv` 和 `url-json` 可以读取哪些 `http:` 和 `https:` URL，其他 URL 会被拒绝并抛出 `ChartSourceError`。未设置时，允许读取所有此类 URL，但供 [AI 模型](/docs/diagrams/guides/ai)使用的 `insertLinkedChart` 工具会拒绝 URL 来源。请参阅[读取 URL](/docs/diagrams/data/sources#reading-a-url)。
+
+```ts
+Diagrams.configure({
+  allowSourceUrl: url => url.hostname === 'data.example.com',
+})
+```
+
+### onSourceError
+
+`(error: unknown, source: { provider, address }) => void`，无法读取数据源时调用。图表会保留上一次的快照。请参阅[数据源](/docs/diagrams/data/sources)。
+
+## 输入 [#input]
+
+这些选项会将输入的文本转换为图表或示意图。
+
+### trigger
+
+在空段落中输入后会打开[快速输入框](/docs/diagrams/data/quick-input)的文本。在代码块内或其他文本旁输入时，它仍然是普通文本。
+
+### codeBlockShortcut
+
+将代码块中的 Mermaid 源码转换为图表或示意图的快捷键。如果是 `pie` 等 Mermaid 图表，就转换为图表，否则转换为示意图，详见[在代码块中按 Mod-Enter](/docs/diagrams/data/quick-input#mod-enter-in-a-code-block)。`Mod` 在 macOS 上代表 Cmd，在其他系统上代表 Ctrl。设为 `false` 时不添加快捷键。此选项不影响快速输入框，后者始终使用 `Mod-Enter` 确认。
+
+## 显示 [#display]
+
+图表和示意图在编辑器中的行为。
+
+### resizable
+
+设为 `true` 时，如果编辑器可编辑，选中的图表或示意图就会显示[缩放手柄](/docs/diagrams/guides/size-and-view#resize-handles)。
+
+### lazyRendering
+
+设为 `true` 时，图表或示意图进入距视口半屏以内的范围后才会绘制，远处发生的更改也会等到靠近时才绘制。在此之前，图表保留其高度，示意图则占几行的高度。导出不受影响。
+
+设为 `false` 时，打开文档就会绘制全部内容，不支持 `IntersectionObserver` 的浏览器也会这样做。打印页面、截取页面或在 `IntersectionObserver` 不报告状态的环境中测试时可使用此选项。
+
+### animation
+
+设为 `true` 时，渲染器可在首次绘制图表以及图表数据或规范更改后播放动画。`false` 会立即绘制最终状态。内置渲染器中只有 ECharts 支持动画。示意图和导出内容没有动画，启用 `prefers-reduced-motion: reduce` 时所有动画都会停用。
+
+### sourceHighlighting
+
+为快速输入框中的关键字、标签、数字、箭头、分隔符和注释着色。显示源文本而非图片的 Mermaid 示意图也会着色。设为 `false` 时仅使用一种颜色。请参阅[源码高亮](/docs/diagrams/api-reference/selectors#highlighted-source)。
+
+### styles
+
+在内置样式之外添加的样式，图表可以在图表规范的样式字段 `spec.style` 中指定它们，每项为 `{ id, label, palette, appearance? }`。使用内置 ID 会替换对应样式。请参阅[样式](/docs/diagrams/guides/styling#styles)。
+
+```ts
+Diagrams.configure({
+  styles: [
+    {
+      id: 'brand',
+      label: 'Brand',
+      palette: ['#0b5fff', '#ff7a00'],
+      appearance: { fontFamily: 'Inter, sans-serif' },
+    },
+  ],
+})
+```
+
+### colorScheme
+
+`'auto'` 跟随网页的配色方案，并在系统配色方案变化时重新绘制，详见[深色配色方案](/docs/diagrams/guides/styling#dark-color-scheme)。`'light'` 会让图表和示意图保持浅色。
+
+### unavailable [#unavailable]
+
+当已注册的渲染器都无法绘制某种图表类型、示意图格式或 Mermaid 类型时，图表或示意图要显示的内容。可以是字符串、元素或表示不显示任何内容的 `null`。默认值为“此处无法绘制该图表。”或“此处无法绘制该示意图。”数据保持不变。函数接收 `figure`：
+
+| 字段    | 值                                                                                       |
+| -------- | ------------------------------------------------------------------------------------------- |
+| `kind`   | `'chart'` 或 `'flowDiagram'`                                                                |
+| `reason` | `'no-renderer'` 用于图表类型或示意图格式，`'unsupported-kind'` 用于 Mermaid 类型 |
+| `pos`    | 所在位置，在文档外为 `null`                                                |
+| `title`  | 标题，或 `null`                                                                        |
+| `type`   | 图表类型，示意图没有此字段                                                        |
+| `format` | 示意图格式，图表没有此字段                                                      |
+
+此示例返回一个按钮，点击可打开通过 [`read`](/docs/diagrams/api-reference/storage#reading-a-charts-data) 读取的图表数据或示意图源码。`editor` 是您的编辑器，`openDialog` 是您自己的对话框：
+
+```ts
+Diagrams.configure({
+  unavailable: figure => {
+    const button = document.createElement('button')
+    button.textContent = `Show the ${figure.kind === 'chart' ? 'data' : 'source'}`
+    button.addEventListener('click', () => {
+      const text =
+        figure.kind === 'chart'
+          ? editor.storage.diagrams.read({ pos: figure.pos ?? -1, format: 'chart-syntax' })
+          : editor.storage.diagrams.listDiagrams().find(diagram => diagram.pos === figure.pos)
+              ?.source
+      openDialog(text ?? '')
+    })
+    return button
+  },
+})
+```
+
+## 导出 [#export]
+
+图表如何转换为图片和 Word 内容。
+
+### docxImages
+
+用于将文档写为 Word 文件的 [`exportDocx`](/docs/diagrams/export#word) 在调用时未传入 `images` 的情况下写入图表的方式。`'auto'` 为 Word 能正确绘制的类型写入原生 Word 图表或表格，其他类型则写入图片。`'always'` 始终写入图片。请参阅[将图表导出为图片](/docs/diagrams/export#charts-as-images)。
+
+### uploadImage
+
+`(blob: Blob, meta) => Promise<string>`，上传 [`convertChartToImage`](/docs/diagrams/export#convertcharttoimage) 命令用于替换图表的图片，并返回其 URL。未提供时，图片使用数据 URL。`meta` 包含 `alt`（来自标题和描述）、以 CSS 像素为单位的 `width` 和 `height`，以及 `format`：`'svg'`、`'png'`、`'webp'` 或 `'jpeg'`。
+
+### imageNodeName
+
+`convertChartToImage` 创建的图片节点的名称。
+
+## 节点 [#nodes]
+
+`Diagrams` 注册 `chart`、`diagramInput`（快速输入框）和 `flowDiagram` 节点。
+
+### chart [#chart]
+
+[图表节点](/docs/diagrams/api-reference/options#the-chart-node)中列出的选项。只需设置要更改的选项。设为 `false` 会排除图表和快速输入框。
+
+### flowDiagram [#flowdiagram]
+
+`{ HTMLAttributes }`，示意图根元素上的 HTML 属性，默认为 `{}`。设为 `false` 会排除示意图。在共享文档中，设置了 `false` 的客户端会删除所有客户端的示意图，除非它同时设置 `enableContentCheck: true` 并使用 `@tiptap/extension-collaboration` 3.33.0 和 `@tiptap/y-tiptap` 3.2.0 或更高版本。请参阅[未使用 `Diagrams` 的客户端](/docs/diagrams/guides/collaboration#a-client-without-diagrams)。
+
+## 图表节点 [#the-chart-node]
+
+这些选项放在 `chart` 下。
+
+### defaultType
+
+没有指定其他类型时，新建图表使用的类型。适用于快速输入框、`insertChart`、将表格转换为图表以及存储中的 `parseFormat` 函数。各类型 ID 见[图表类型](/docs/diagrams/charts/overview#chart-types)。
+
+### placeholder [#placeholder]
+
+快速输入框为空时显示的提示。默认显示符合当前图表类型和分隔符的示例数据行，以及一行 `Enter twice to finish`。
+
+```ts
+Diagrams.configure({
+  chart: {
+    placeholder: ({ type }) => (type === 'pie' ? 'Label, share' : 'Label, value, value …'),
+  },
+})
+```
+
+使用函数时，它会接收 `{ type, shape, delimiter }`，并在类型变化时重新运行。`shape` 是该类型读取行的方式，也适用于[已注册的类型](/docs/diagrams/api-reference/options#charttypes)。`delimiter` 是快速输入框建议的分隔符。会保留换行符，设为 `false` 则不显示提示。
+
+### delimiters [#delimiters]
+
+输入多行数据时可以分隔单元格的分隔符，详见[图表语法](/docs/diagrams/data/chart-syntax)。首次出现分隔符的行会决定所有行采用的分隔符。同一行有多种分隔符时，制表符优先于 `|`、`;` 和 `,`。
+
+### decimalSeparator [#decimalseparator]
+
+如何读取输入行和表格中的数字。请参阅[数字](/docs/diagrams/data/chart-syntax#numbers)。
+
+### linkTables [#linktables]
+
+允许图表或示意图与文档中的表格保持同步，并为表格节点添加 `chartTableId`。不启用时，`insertLinkedChart`、`linkChartToTable`、带表格的 `setChartLayout`、`insertDiagramFromTable` 和 `linkDiagramToTable` 返回 `false`，`listTables()` 为空。请参阅[表格](/docs/diagrams/data/tables)。
+
+### minRenderWidth
+
+如果列宽小于此处指定的像素数，则先以指定的宽度绘制图表，再将它连同文本一起缩小，详见[窄屏](/docs/diagrams/guides/size-and-view#narrow-screens)。`null` 表示按实际显示宽度绘制。导出时使用独立的尺寸。
+
+```ts
+Diagrams.configure({ chart: { minRenderWidth: 560 } })
+```
+
+### HTMLAttributes
+
+图表根元素上的 HTML 属性。
+
+## 架构要求 [#requirements-on-the-schema]
+
+此扩展不会注册表格或图片节点，您需要自行注册。它会将自己的属性添加到您注册的节点上。
+
+图表与表格互转的命令、关联的表格和快速输入框的表格视图都需要 `table`、`tableRow`、`tableHeader`、`tableCell` 和 `paragraph` 节点，例如 `@tiptap/extension-table` 和 StarterKit 提供的节点。缺少这些节点时，相关命令会返回 `false`。如果缺少 `imageNodeName` 指定的图片节点，`convertChartToImage` 会返回 `false`。

@@ -1,0 +1,115 @@
+---
+title: 拖拽手柄扩展
+extension:
+  name: Drag Handle
+  link: https://github.com/ueberdosis/tiptap/tree/main/packages/extension-drag-handle
+  description: 您是否想过在编辑器中拖动节点？我们也想过。
+  type: extension
+  icon: GripVertical
+tags:
+  - type: image
+    src: https://img.shields.io/npm/v/@tiptap/extension-drag-handle.svg?label=version
+    url: https://www.npmjs.com/package/@tiptap/extension-drag-handle
+    label: 版本
+  - type: image
+    src: https://img.shields.io/npm/dm/@tiptap/extension-drag-handle.svg
+    url: https://npmcharts.com/compare/@tiptap/extension-drag-handle?minimal=true
+    label: 下载量
+meta:
+  category: 编辑器
+  title: 拖拽手柄扩展 | Tiptap 编辑器文档
+  description: 使用拖拽手柄扩展在你的 Tiptap 编辑器中启用节点拖拽功能。可在文档中学习如何配置！
+---
+
+
+你是否曾经想在你的编辑器中拖拽节点？我们也是——因此这里有一个扩展来实现它。
+
+`DragHandle` 扩展允许你轻松地处理编辑器中的节点拖拽。你可以定义自定义渲染函数、位置等。
+
+<CodeDemo path="/Extensions/DragHandle" />
+
+## 安装 [#install]
+
+```bash
+npm install @tiptap/extension-drag-handle
+```
+
+## 设置 [#settings]
+
+### render
+
+渲染一个使用 tippy.js 定位的元素。拖动节点时，此元素会显示为拖动手柄。
+
+```js
+DragHandle.configure({
+  render: () => {
+    const element = document.createElement('div')
+
+    // 用于 CSS 插入图标的钩子
+    element.classList.add('custom-drag-handle')
+
+    return element
+  },
+})
+```
+
+### tippyOptions
+
+tippy.js 的选项。您可以传入 [tippy.js 文档](https://atomiks.github.io/tippyjs/v6/all-props/)中列出的任意选项。
+
+默认值：`undefined`
+
+```js
+DragHandle.configure({
+  tippyOptions: {
+    placement: 'left',
+  },
+})
+```
+
+### onNodeChange
+
+当鼠标悬停在某个节点时，返回该节点或 null。可用于高亮显示悬停的节点。
+
+默认值：`undefined`
+
+```js
+DragHandle.configure({
+  onNodeChange: ({ node, editor, pos }) => {
+    if (!node) {
+      selectedNode = null
+      return
+    }
+    // 处理悬停节点
+    selectedNode = node
+  },
+})
+```
+
+## 命令 [#commands]
+
+### lockDragHandle()
+
+锁定拖拽手柄，使其保持可见且被锁定状态。如果此前手柄是可见的，则保持可见直到解锁；如果之前隐藏，则保持隐藏直到解锁。
+
+如果希望在拖动手柄中放置菜单，并且无论鼠标是否悬停在手柄上都保持菜单可见，此设置就很有用。
+
+```js
+editor.commands.lockDragHandle()
+```
+
+### unlockDragHandle()
+
+解锁拖拽手柄，恢复默认的可见性和行为。
+
+```js
+editor.commands.unlockDragHandle()
+```
+
+### toggleDragHandle()
+
+切换拖拽手柄的锁定状态。若锁定，则解锁；若未锁定则锁定。
+
+```js
+editor.commands.toggleDragHandle()
+```

@@ -1,0 +1,107 @@
+---
+title: 选项
+description: 查询 Pagination 扩展和 createPaginationEditor 的全部选项、类型和默认值，并关闭不需要的功能。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 选项 | Tiptap Pages 文档
+  description: 查询 Pagination 扩展和 createPaginationEditor 的全部选项、类型和默认值，并关闭不需要的功能。
+  category: 页面
+---
+
+<Intro>
+在 `Pagination` 扩展中设置页面，在 `createPaginationEditor()` 中配置内容和事件。
+</Intro>
+
+此示例设置纸张尺寸，确保顶部的工具栏不会挡住光标，并启用双指缩放：
+
+```ts
+Pagination.configure({
+  setup: pageSetup('A4'),
+  scrollMargin: { top: 112 },
+  pinchZoom: true,
+})
+```
+
+## 扩展选项 [#options-of-the-extension]
+
+| 选项               | 类型                                        | 默认值                     | 描述                                                                                                                                                       |
+| -------------------- | ------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup`              | `PageSetup \| null`                         | 无，因此不分页 | 文档未保存页面设置时使用的[纸张大小和页边距](/docs/pages/layout/page-format)。通过 `pageSetup()` 创建                                      |
+| `sections`           | `PageSection[]`                             | 无                        | 文档未保存分节信息时使用的[分节](/docs/pages/layout/sections)。需要 `setup`                                                                     |
+| `scrollMargin`       | `{ top?: number, bottom?: number }`         | 各为 `48`                   | 编辑器滚动到光标处时，在[光标上下](/docs/pages/guides/styling)预留的像素数                                                    |
+| `pinchZoom`          | `boolean \| { min?: number, max?: number }` | `false`                     | 双指捏合是否[缩放页面](/docs/pages/layout/zoom)。设为 `true` 时，允许从 `0.25` 到 `5`，即 25% 至 500%                                           |
+| `furnitureClicks`    | `false`                                     | 开启                          | 双击打开页眉或页脚，参阅[点击](#clicks)                                                                                             |
+| `sheetAppearance`    | `'paper' \| 'none'`                         | `'paper'`                   | `'none'` 会移除纸张背景和 Pages 绘制的其他颜色，例如其他用户光标的颜色，便于[自定义设计](/docs/pages/guides/styling)             |
+| `breaksWithoutPages` | `'lines' \| 'none'`                         | `'lines'`                   | [不分页](/docs/pages/layout/page-format#pageless)的编辑器是否为每个分隔符显示一条线                                                              |
+| `breakLabels`        | `Partial<BreakLabels>`                      | 英语                     | [这些分隔线上的文本](/docs/pages/layout/breaks)，用于切换到其他语言                                                                                       |
+| `minColumnWidth`     | `number`                                    | `48`（1.27 厘米）              | 命令允许的最小[节内栏宽](/docs/pages/layout/section-columns)，以像素为单位                                                                   |
+| `virtualization`     | `boolean`                                   | `true`                      | `false` 立即绘制所有页面，使[查找功能和屏幕阅读器](/docs/pages/guides/long-documents#find-and-screen-readers)可以找到全部文本                  |
+| `layoutHint`         | `LayoutHintStore`                           | 无                        | 让长文档[打开时页面不跳动](/docs/pages/guides/long-documents#open-without-moving-pages)的存储                                      |
+| `source`             | `SourceDocumentOptions`                     | 本地撤销历史          | 与[共享文档](/docs/pages/guides/collaboration)的连接                                                                                           |
+| `chapterNumberOf`    | `ChapterNumberOf`                           | 统计标题         | 返回[页码中章节号](/docs/pages/layout/page-numbers/chapter-numbers)的函数，例如 2-1 中的 2                                          |
+| `blockBreaksOf`      | `BlockBreaksOf`                             | 无                        | [将单个块保留在同一页](/docs/pages/extension-behavior/custom-nodes/layout-rules)、使其与下一块同页或以它开始新页面的函数 |
+| `onCommandOnPages`   | `(report: CommandOnPages) => void`          | 在控制台中发出警告        | 扩展的命令[无法按原有方式在分页视图中工作](/docs/pages/extension-behavior/custom-nodes/commands-on-pages)时运行                               |
+
+### 点击 [#clicks]
+
+默认情况下，双击可以打开页眉或页脚，双击正文或按 Escape 可以关闭它。要禁用所有这些行为，请设置 `furnitureClicks: false`：
+
+```ts
+Pagination.configure({ setup: pageSetup('A4'), furnitureClicks: false })
+```
+
+此时用户需要[用于打开和关闭它们的按钮](/docs/pages/layout/header-and-footer#toolbar-button)。
+
+## 关闭功能 [#switch-a-feature-off]
+
+要关闭某项功能，请将其选项设为 `false`：
+
+```ts
+Pagination.configure({ setup: pageSetup('A4'), columnBreak: false })
+```
+
+用于添加或更改它的命令随后会返回 `false`。最后一列说明使用该功能的已保存 JSON 会发生什么：
+
+| 选项              | 关闭的功能                                                                                     | 已保存的 JSON                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------ |
+| `pageBreak`         | [分页符](/docs/pages/layout/breaks)                                                     | 无法加载                              |
+| `columnBreak`       | [分栏符](/docs/pages/layout/section-columns)                                          | 无法加载                              |
+| `sectionBreak`      | 分节、页眉、页脚、页码和保存页面设置的命令                 | 无法加载                              |
+| `pageNumber`        | [页码](/docs/pages/layout/page-numbers)                                              | 无法加载                              |
+| `pageFurniture`     | [页眉和页脚](/docs/pages/layout/header-and-footer)及其中的页码   | 可以加载并保留，但不显示       |
+| `tablePagination`   | [重复表头行](/docs/pages/extension-behavior/tables)以及保留在同一页的表格行 | 可以加载，但编辑器会丢弃这些设置 |
+| `listPagination`    | [将列表保留在同一页](/docs/pages/extension-behavior/lists)及拆分列表项   | 可以加载，但编辑器会丢弃这些设置 |
+| `columnsPagination` | [将分栏布局保留在同一页](/docs/pages/extension-behavior/columns)                | 可以加载，但编辑器会丢弃该设置   |
+
+<Callout title="仅在用户保存文档之前关闭功能。" type="warning">
+对于无法加载的 JSON，`createPaginationEditor()` 会抛出错误。与其他 Tiptap 编辑器一样，`setContent()` 则会清空文档，仅在控制台中显示消息，并调用 `onUpdate`。如果应用在 `onUpdate` 中保存文档，就会覆盖已存储的文档。若要收到错误并保留文档，请调用 `setContent(json, { errorOnInvalidContent: true })`。
+</Callout>
+
+编辑器会在没有该功能的情况下加载已保存的 HTML。它会将分页符或分栏符转换为换行符。未启用 `sectionBreak` 时，它会将页眉和页脚的文本移入正文。
+
+如果已经存在文档，请保持该功能开启，但将相应按钮从工具栏中移除。分页符和分栏符的键盘快捷键仍然有效。
+
+## 编辑器选项 [#options-of-the-editor]
+
+将以下选项传给 `createPaginationEditor()`。[React 钩子](/docs/pages/install/react) `usePaginationEditor()` 接受除 `element` 之外的相同选项。
+
+| 选项                                                                                               | 类型                                    | 默认值  | 描述                                                                                                                                            |
+| ---------------------------------------------------------------------------------------------------- | --------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `element`                                                                                            | `HTMLElement`                           | 必填 | 用于显示编辑器的元素                                                                                                                          |
+| `extensions`                                                                                         | `Extensions`                            | 必填 | 您的扩展，包括 `Pagination` 及其 `setup`。没有 `setup` 时，编辑器[不分页](/docs/pages/layout/page-format#pageless)           |
+| `content`                                                                                            | `string \| JSONContent \| Node \| null` | 必填 | HTML、JSON 或节点形式的文档。传入 `null` 会创建空文档                                                                                       |
+| `contentType`                                                                                        | `'json' \| 'html' \| 'markdown'`        | 无     | 设为 `'markdown'` 可打开 Markdown。需要 [Markdown 扩展](/docs/pages/install/existing-editor#markdown)                                           |
+| `editable`                                                                                           | `boolean`                               | `true`   | 用户能否更改文档                                                                                                               |
+| `autofocus`                                                                                          | `FocusPosition`                         | `false`  | 初始光标位置，例如 `'end'`                                                                                                  |
+| `enablePasteRules`                                                                                   | `EnableRules`                           | `true`   | 编辑器是否为 `**bold**` 等粘贴的文本设置格式。`false` 会关闭此功能，`['bold']` 等列表则仅对所列扩展启用 |
+| `injectCSS`                                                                                          | `boolean`                               | `true`   | 是否添加绘制页面的 CSS。请保持启用，若使用内容安全策略则设置 `injectNonce`                                           |
+| `injectNonce`                                                                                        | `string`                                | 无     | 在[内容安全策略](/docs/pages/guides/styling#content-security-policy)下用于该 CSS 的 nonce                                           |
+| `onChange`                                                                                           | `(editor: Editor) => void`              | 无     | 每次文档、选区或页面更改后运行，用户滚动后 Pages 绘制其他页面时也会运行                           |
+| `onUpdate`                                                                                           | Tiptap 事件                            | 无     | 在文档更改后运行，因此请[在这里保存文档](/docs/pages/positions-and-events)                                                               |
+| `onBeforeCreate`, `onCreate`, `onSelectionUpdate`, `onTransaction`, `onFocus`, `onBlur`, `onDestroy` | Tiptap 事件                           | 无     | 其他 [Tiptap 事件](/docs/editor/api/events)，参数与 `new Editor()` 中的相同                                  |
+
+Pages 会忽略 `editorProps` 并记录警告，因此请改为[将其放进插件](/docs/pages/install/existing-editor)。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/api-reference/options/README.md. Change it there: the next sync overwrites edits made here. */}

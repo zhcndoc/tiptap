@@ -1,0 +1,264 @@
+---
+title: 协作
+description: 让多人在分页视图中编辑同一份文档，支持带姓名的光标、共享页面设置及只添加一次的初始内容。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 协作 | Tiptap Pages 文档
+  description: 让多人在分页视图中编辑同一份文档，支持带姓名的光标、共享页面设置及只添加一次的初始内容。
+  category: 页面
+---
+
+<Intro>
+让多人同时在同一份文档中写作，每个人都能按页查看文档。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationCollaboration" caption={<>在此演示中，在一侧输入文字，观察另一侧的变化。然后断开网络，编辑两侧的内容，再重新联网。</>} />
+
+## 连接 provider [#connect-your-provider]
+
+Pages 通过自己的 `source` 选项连接到 Tiptap Collaboration，无需使用 Collaboration 扩展。安装用于将文档与 Tiptap Cloud 同步的 provider 及其所需的软件包：
+
+```bash
+npm install @tiptap-pro/provider @tiptap/y-tiptap yjs
+```
+
+创建 provider，然后将其中的文档传给 `createSourceCollaboration()`。将 `YOUR_APP_ID` 和 `YOUR_JWT` 替换为您的 Tiptap Cloud 应用 ID 和用户[令牌](/docs/collaboration/getting-started/authenticate)。`name` 指定要打开的文档：
+
+```ts tab="Vanilla"
+import { createPaginationEditor, pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+import { createSourceCollaboration } from '@tiptap-pro/extension-pagination/collaboration'
+import { TiptapCollabProvider } from '@tiptap-pro/provider'
+import StarterKit from '@tiptap/starter-kit'
+
+const element = document.querySelector('#editor')
+
+if (!(element instanceof HTMLElement)) {
+  throw new Error('The page has no #editor element')
+}
+
+const provider = new TiptapCollabProvider({
+  appId: 'YOUR_APP_ID',
+  name: 'lease-2026-014',
+  token: 'YOUR_JWT',
+})
+
+const editor = createPaginationEditor({
+  element,
+  content: '',
+  extensions: [
+    StarterKit,
+    Pagination.configure({
+      setup: pageSetup('A4'),
+      source: createSourceCollaboration({
+        document: provider.document,
+        awareness: provider.awareness,
+        user: { name: 'Ada Meyer', color: '#e11d48' },
+      }),
+    }),
+  ],
+})
+```
+
+```tsx tab="React"
+'use client'
+
+import { pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+import { createSourceCollaboration } from '@tiptap-pro/extension-pagination/collaboration'
+import { PaginationContent, usePaginationEditor } from '@tiptap-pro/extension-pagination-react'
+import { TiptapCollabProvider } from '@tiptap-pro/provider'
+import StarterKit from '@tiptap/starter-kit'
+import { useEffect, useMemo, useState } from 'react'
+
+export function SharedLease() {
+  const [provider, setProvider] = useState<TiptapCollabProvider | null>(null)
+
+  useEffect(() => {
+    const created = new TiptapCollabProvider({
+      appId: 'YOUR_APP_ID',
+      name: 'lease-2026-014',
+      token: 'YOUR_JWT',
+    })
+    setProvider(created)
+
+    return () => created.destroy()
+  }, [])
+
+  return provider ? <SharedPages provider={provider} /> : null
+}
+
+function SharedPages({ provider }: { provider: TiptapCollabProvider }) {
+  const extensions = useMemo(
+    () => [
+      StarterKit,
+      Pagination.configure({
+        setup: pageSetup('A4'),
+        source: createSourceCollaboration({
+          document: provider.document,
+          awareness: provider.awareness,
+          user: { name: 'Ada Meyer', color: '#e11d48' },
+        }),
+      }),
+    ],
+    [provider],
+  )
+  const { editor } = usePaginationEditor({ content: '', extensions }, [provider])
+
+  return <PaginationContent editor={editor} />
+}
+```
+
+<Callout title="为所有用户提供相同的扩展。" type="warning">
+例如，当没有标题扩展的浏览器打开文档时，它会为所有人删除标题。要向已投入使用的应用添加 Pages 或其他扩展，请[保护打开的标签页](#protect-open-tabs-during-an-update)。
+</Callout>
+
+请将 `content` 留空，因为 provider 会负责加载文本。provider 也会保存每次更改，因此无需通过 `onUpdate` 保存。
+
+请为每个打开的编辑器分别调用一次 `createSourceCollaboration()`。如果两个编辑器共用一个结果，它们就会相互覆盖文本。
+
+如果自行托管 Tiptap Collaboration，请通过 `baseUrl` 传入服务器地址，取代 `appId`。如果使用自己的 Hocuspocus 服务器，请传入 `HocuspocusProvider` 的 `document` 和 `awareness`。
+
+### 在更新期间保护打开的标签页 [#protect-open-tabs-during-an-update]
+
+如果标签页一直开着，它会继续运行旧版应用。默认情况下，这个标签页会为所有用户删除旧版本不认识的内容。例如，更新添加了脚注后，旧标签页会删除这些注释。
+
+为避免这种情况，请从第一个发布版本开始就设置 `onInvalidContent`，因为旧标签页自身的代码中也需要该选项。如果应用已投入使用但尚未设置此选项，请先发布这项更改，等所有用户重新加载后再添加新扩展。这样标签页就会保留相应内容，变为只读并调用您的函数，提示用户重新加载：
+
+```ts
+createSourceCollaboration({
+  document: provider.document,
+  awareness: provider.awareness,
+  user: { name: 'Ada Meyer', color: '#e11d48' },
+  onInvalidContent: () => {
+    document.querySelector('#reload-message')?.removeAttribute('hidden')
+  },
+})
+```
+
+消息写在您的 HTML 中：
+
+```html
+<p id="reload-message" role="alert" hidden>Reload the page to keep editing.</p>
+```
+
+此选项需要 `@tiptap/y-tiptap` 3.3.1 或更高版本。在更早的版本中不生效。
+
+不要在此函数中使用编辑器，因为调用它时编辑器可能仍在创建中。重新加载或内容重新符合模式后，该标签页会恢复为可编辑状态。处于只读状态时，`editor.isEditable` 为 `false`。请用它禁用工具栏，因为对于实际上不会生效的命令，`editor.can()` 仍可能返回 `true`。
+
+当共享文档变空时，标签页也会将其视为不符合模式的内容，例如用户撤销新文档的首次编辑之后。此时，所有打开的标签页都会变为只读。用户重新加载标签页后即可再次编辑。
+
+标签页只能保护新类型的内容。如果为旧版应用已支持的内容添加新设置，例如[将列表保留在同一页](/docs/pages/extension-behavior/lists)，当有人在旧标签页中编辑该列表时，仍可能删除这项设置。
+
+要为已投入使用的 Tiptap 编辑器添加 Pages，请先在 `Collaboration.configure({ document, ySyncOptions: { onInvalidContent } })` 中设置同一函数并发布编辑器。这样，旧标签页就不会删除 Pages 新增的页眉和分页符。
+
+## 带姓名的光标 [#cursors-with-names]
+
+在此示例中，编辑器已经会显示其他每位用户的光标、选区和姓名。`user` 表示当前浏览器中的用户，请根据登录信息填写。
+
+使用六位十六进制值指定颜色，例如 `#e11d48`。对于其他任何值，编辑器都显示为橙色。
+
+## 页面设置 [#page-setup]
+
+Pages 不会在用户间共享 `setup` 选项。要让所有用户使用相同的纸张大小和页边距，请将其保存到文档中，例如通过[页面格式菜单](/docs/pages/layout/page-format#size-and-margins-from-a-toolbar)：
+
+```ts
+import { PAGE_FORMATS } from '@tiptap-pro/extension-pagination'
+
+editor.commands.setPageSetup({ format: PAGE_FORMATS.Letter })
+```
+
+请仅在 provider 触发 `synced` 事件之后调用。提前调用可能会为所有人添加一个空白页。对于新文档，请将页面设置[随初始内容一起保存](#first-content)。
+
+两名用户看到的页码仍可能有差异，例如其中一台计算机缺少某种字体时。
+
+## 初始内容 [#first-content]
+
+若要从模板创建文档，请在任何人打开它之前在服务器上创建。如果每个浏览器都各自添加模板，文本就可能出现两次。
+
+此函数将模板及其页面设置发送到 Tiptap Cloud 的 [REST API](/docs/collaboration/documents/rest-api)，该 API 需要 Team 套餐才能接受 JSON。请传入带有 `Documents:Api:All` 权限的令牌。此令牌可以打开您的所有文档，因此请将它保留在服务端：
+
+```ts
+import {
+  createSourceSchema,
+  pageSetup,
+  Pagination,
+  withDocumentPageSetup,
+} from '@tiptap-pro/extension-pagination'
+import StarterKit from '@tiptap/starter-kit'
+
+const template = {
+  type: 'doc',
+  content: [
+    { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Lease agreement' }] },
+    { type: 'paragraph', content: [{ type: 'text', text: 'The lease begins on May 1, 2026.' }] },
+  ],
+}
+
+export async function createLease(name: string, token: string) {
+  const content = withDocumentPageSetup({
+    doc: template,
+    setup: pageSetup('A4'),
+    // The same extensions as in the browser
+    schema: createSourceSchema([StarterKit, Pagination]),
+  })
+
+  if (!content) {
+    throw new Error('The page setup does not fit this document')
+  }
+
+  const response = await fetch(
+    `https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/${encodeURIComponent(name)}?format=json`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(content),
+    },
+  )
+
+  // 409: the document exists, and the request does not change it
+  if (!response.ok && response.status !== 409) {
+    throw new Error(`The lease was not created: ${response.status}`)
+  }
+}
+```
+
+传入与 provider 相同的 `name`。之后如需更改共享文档，请阅读[在服务端的操作方法](/docs/pages/guides/on-a-server)。
+
+如果不使用 Tiptap Cloud，请在任何编辑器打开文档之前，在服务器上将模板写入 Yjs 文档。不要在编辑器启动后通过 `setContent()` 添加模板。否则编辑器会将添加模板的操作加入撤销历史，撤销一次就会清空所有人的共享文档。
+
+```ts
+import { createSourceSchema, Pagination } from '@tiptap-pro/extension-pagination'
+import type { JSONContent } from '@tiptap/core'
+import StarterKit from '@tiptap/starter-kit'
+import { prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap'
+import type { Doc } from 'yjs'
+
+export function seedLease(document: Doc, content: JSONContent, field = 'default') {
+  const fragment = document.getXmlFragment(field)
+
+  // Leave a document alone that already has content
+  if (fragment.length > 0) {
+    return
+  }
+
+  // The same extensions as in the browser
+  const schema = createSourceSchema([StarterKit, Pagination])
+
+  prosemirrorJSONToYXmlFragment(schema, content, fragment)
+}
+```
+
+像上文那样调用 `withDocumentPageSetup()`，并将其结果作为 `content` 传入，以便文档也包含页面设置。如果在 `createSourceCollaboration()` 中设置了 `field`，请传入相同的 `field`。否则编辑器打开的文档中将没有模板。
+
+## 错误：createPaginationEditor does not take collaboration [#error-createpaginationeditor-does-not-take-collaboration]
+
+当 `extensions` 中包含 Collaboration 扩展时，编辑器会抛出此错误：
+
+```text
+createPaginationEditor does not take collaboration: it would share the pages along with the content. Leave it out of the extensions and pass Pagination.configure({ source: createSourceCollaboration({ document, awareness }) }), with createSourceCollaboration from '@tiptap-pro/extension-pagination/collaboration'.
+```
+
+移除 Collaboration 和 CollaborationCaret 扩展，通过 `source` [连接 provider](#connect-your-provider)。如果之前在 Collaboration 扩展中设置过 `field`，请将相同的 `field` 传给 `createSourceCollaboration()`。否则编辑器会将文档打开为空文档。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/guides/collaboration/README.md. Change it there: the next sync overwrites edits made here. */}

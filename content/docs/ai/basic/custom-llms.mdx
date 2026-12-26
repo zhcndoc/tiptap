@@ -1,0 +1,228 @@
+---
+title: 集成自定义 LLM
+meta:
+  title: 自定义 LLM | Tiptap 基础 AI 生成
+  description: 使用基础 AI 生成扩展实现自定义 LLM，并在编辑器中覆盖解析器函数。更多信息请参阅文档！
+  category: 基础 AI 生成
+---
+
+
+如果你想使用自己的后端提供对自定义 LLM 的访问，可以在扩展配置中重写下面定义的解析函数。
+
+确保你返回了正确类型的响应，并且正确处理了错误。
+
+<Callout title="注意！" type="idea">
+  我们强烈建议不要在前端直接调用 OpenAI，因为这可能导致 API 令牌泄露！你应该通过后端代理来保护你的 API 令牌安全。
+</Callout>
+
+## 访问私有注册表 [#access-the-private-registry]
+
+高级 AI 扩展发布在 Tiptap 的私有 npm 注册表中。请按照[私有注册表指南](/docs/guides/pro-extensions)集成该扩展。如果你已经验证了你的 Tiptap 账号，可以直接前往[#安装](#install)。
+
+<Callout title="Pro 扩展" type="warning">
+
+    此扩展要求您在符合条件的套餐中拥有有效订阅，并且[能够访问我们的私有注册表](/docs/guides/pro-extensions)，请先完成设置。
+
+</Callout>
+
+```bash
+npm install @tiptap-pro/extension-ai
+```
+
+### 同时使用自定义 LLM 和 Tiptap AI 云服务 [#use-both-custom-llm-and-tiptap-ai-cloud]
+
+如果你希望在某些情况下依赖我们的云服务，请确保你已[按照此处的说明设置团队](/docs/ai/basic/install#start-your-basic-ai-generation-app)。
+
+## 解析函数 [#resolver-functions]
+
+你可以在扩展选项中定义自定义解析函数。请注意它们预期的返回类型如下：
+
+| 类型       | 方法名            | 返回类型                                   |
+| ---------- | ---------------------- | --------------------------------------------- |
+| completion | `aiCompletionResolver` | `Promise<string \| null>`                     |
+| streaming  | `aiStreamResolver`     | `Promise<ReadableStream<Uint8Array> \| null>` |
+| image      | `aiImageResolver`      | `Promise<string \| null>`                     |
+
+使用 `aiCompletionResolver` 以非流式方式向编辑器添加文本。
+
+使用 `aiStreamResolver` 直接将内容流式传输到编辑器，实现打字机效果。
+
+确保流返回 HTML，以便 Tiptap 直接将内容渲染为富文本。此方式免去了 Markdown 解析器的需求，使前端保持轻量。
+
+## 示例 [#examples]
+
+### 在完成模式中重写特定命令的解析 [#override-a-specific-command-resolution-in-completion-mode]
+
+本例中我们希望在调用 `rephrase` 动作/命令时，调用自定义后端。 其他所有情况均由 Tiptap Cloud 默认后端处理。
+
+```js
+// ...
+import Ai from '@tiptap-pro/extension-ai'
+// ...
+
+Ai.configure({
+  token: 'TOKEN_HERE',
+  // ...
+  onError(error, context) {
+    // handle error
+  },
+  // Define the resolver function for completions (attention: streaming and image have to be defined separately!)
+  aiCompletionResolver: async ({
+    editor,
+    action,
+    text,
+    textOptions,
+    extensionOptions,
+    defaultResolver,
+  }) => {
+    // Check against action, text, whatever you like
+    // Decide to use custom endpoint
+    if (action === 'rephrase') {
+      const response = await fetch('https://dummyjson.com/quotes/random')
+      const json = await response.json()
+
+      if (!response.ok) {
+        throw new Error(`${response.status} ${json?.message}`)
+      }
+
+      return json?.quote
+    }
+
+    // Everything else is routed to the Tiptap AI service
+    return defaultResolver({
+      editor,
+      action,
+      text,
+      textOptions,
+      extensionOptions,
+      defaultResolver,
+    })
+  },
+})
+```
+
+### 注册新的 AI 命令并调用自定义后端动作 [#register-a-new-ai-command-and-call-a-custom-backend-action]
+
+本例中，我们注册了一个名为 `aiCustomTextCommand` 的编辑器命令，使用 Tiptap 的 `runAiTextCommand` 函数完成其余工作，并添加自定义命令的解析以调用自定义后端（完成模式）。
+
+```js
+// …
+import { Ai, runAiTextCommand } from '@tiptap-pro/extension-ai'
+// …
+
+// Declare typings if TypeScript is used:
+//
+// declare module '@tiptap/core' {
+//   interface Commands<ReturnType> {
+//     ai: {
+//       aiCustomTextCommand: () => ReturnType,
+//     }
+//   }
+// }
+
+const AiExtended = Ai.extend({
+  addCommands() {
+    return {
+      ...this.parent?.(),
+
+      aiCustomTextCommand:
+        (options = {}) =>
+        (props) => {
+          // Do whatever you want; e.g. get the selected text and pass it to the specific command resolution
+          return runAiTextCommand(props, 'customCommand', options)
+        },
+    }
+  },
+})
+
+// … this is where you initialize your Tiptap editor instance and register the extended extension
+
+const editor = new Editor({
+  extensions: [
+    /* … add other extension */
+    AiExtended.configure({
+      /* … add configuration here (token etc.) */
+      onError(error, context) {
+        // handle error
+      },
+      aiCompletionResolver: async ({
+        action,
+        text,
+        textOptions,
+        extensionOptions,
+        defaultResolver,
+        editor,
+      }) => {
+        if (action === 'customCommand') {
+          const response = await fetch('https://dummyjson.com/quotes/random')
+          const json = await response.json()
+
+          if (!response.ok) {
+            throw new Error(`${response.status} ${json?.message}`)
+          }
+
+          return json?.quote
+        }
+
+        return defaultResolver({
+          editor,
+          action,
+          text,
+          textOptions,
+          extensionOptions,
+          defaultResolver,
+        })
+      },
+    }),
+  ],
+  content: '',
+})
+
+// … use this to run your new command:
+// editor.chain().focus().aiCustomTextCommand().run()
+```
+
+### 在流模式下使用你的自定义后端 [#use-your-custom-backend-in-streaming-mode]
+
+本示例完全依赖自定义后端。
+
+确保 `aiStreamResolver` 函数返回 `ReadableStream<Uint8Array>`。
+
+请注意：如果你同时想使用流模式和传统的完成模式（非流模式），也需定义 `aiCompletionResolver`！
+
+```js
+// ...
+import Ai from '@tiptap-pro/extension-ai'
+// ...
+
+Ai.configure({
+  token: 'TOKEN_HERE',
+  // ...
+  onError(error, context) {
+    // handle error
+  },
+  // Define the resolver function for streams
+  aiStreamResolver: async ({ action, text, textOptions }) => {
+    const fetchOptions = {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        ...textOptions,
+        text,
+      }),
+    }
+
+    const response = await fetch(`<YOUR_STREAMED_BACKEND_ENDPOINT>`, fetchOptions)
+
+    if (!response.ok) {
+      const json = await response.json()
+      throw new Error(`${json?.error} ${json?.message}`)
+    }
+
+    return response.body
+  },
+})
+```

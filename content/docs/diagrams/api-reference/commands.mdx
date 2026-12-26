@@ -1,0 +1,98 @@
+---
+title: '命令'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '命令 | Tiptap 图表文档'
+  description: '列出 Diagrams 扩展的所有命令，并链接到相应说明。'
+  category: 图表
+---
+
+对图表或示意图的每次更改都是一条命令，因此用户可以撤销它，协作者也能收到更改。每条命令都链接到对应的页面。
+
+示例使用[第一张图表](/docs/diagrams/getting-started/install#a-first-chart)中的 `editor`。第二个示例会打开快速输入框，用户在这个文本框中逐行输入数据，即可生成图表。
+
+```ts
+editor.commands.updateChartSpec({ spec: { type: 'area', stacked: true } })
+editor.chain().focus().insertDiagramInput({ type: 'pie' }).run()
+```
+
+## 每个命令的行为方式 [#how-the-commands-behave]
+
+使用 `editor.commands` 运行命令，通过 `editor.chain()` 和 `run()` 链式执行多个命令，并通过 `editor.can()` 查询某条命令能否执行。命令执行后会返回 `true`，即使结果与原来相同也是如此。`editor.can()` 在命令可执行时返回 `true`，但不会修改文档。命令无法执行时会返回 `false`，不做任何更改。
+
+修改图表或示意图的命令接受可选的 `pos`，即通过 `listCharts()` 或 `listDiagrams()` 获取的位置。不传 `pos` 时，命令会修改用户点击选中的图表或示意图。
+
+插入命令在 `pos` 指定的位置插入内容，未指定时在选区插入。`insertDiagramInput` 不接受 `pos`，始终在选区打开。`confirmDiagramInput` 接受已打开的输入框内的位置。`insertLinkedChart`、`linkChartToTable`、`insertDiagramFromTable` 和 `linkDiagramToTable` 通过 `table` 接收表格的位置。`insertLinkedChart` 和 `insertDiagramFromTable` 不接受 `pos`，会在表格旁插入内容。修改已打开的快速输入框的设置函数只接受一个值，例如 `setDiagramInputType('bar')`。
+
+读取无需命令，读取函数位于 [`editor.storage.diagrams`](/docs/diagrams/api-reference/storage) 上。
+
+## 图表 [#charts]
+
+| 命令                                                               | 作用                                                 |
+| --------------------------------------------------------------------- | ------------------------------------------------------------ |
+| [`insertChart`](/docs/diagrams/charts/overview#insertchart)                         | 根据图表数据和图表规范插入图表             |
+| [`insertChartFrom`](/docs/diagrams/charts/overview#insertchartfrom)                 | 插入以已注册格式编写的图表               |
+| [`importMermaidChart`](/docs/diagrams/charts/overview#importmermaidchart)           | 根据 `pie` 等 Mermaid 图表源码插入图表     |
+| [`insertFromText`](/docs/diagrams/data/pasting#insertfromtext)                    | 将文本（包括多行数据）作为图表或示意图插入               |
+| [`convertCodeBlockToChart`](/docs/diagrams/charts/overview#convertcodeblocktochart) | 将包含 Mermaid 图表源码的代码块替换为图表 |
+| [`insertDiagramInput`](/docs/diagrams/charts/overview#insertdiagraminput)           | 打开空的快速输入框                                   |
+| [`updateChartSpec`](/docs/diagrams/charts/appearance#updatechartspec)             | 修改图表规范中的字段                             |
+| [`setChartRenderer`](/docs/diagrams/charts/appearance#setchartrenderer)           | 为单张图表选择渲染器                            |
+| [`updateChartAxis`](/docs/diagrams/charts/axes#updatechartaxis)                   | 修改一条坐标轴的标题、范围、线条、步长或标签          |
+| [`applyChartLook`](/docs/diagrams/charts/looks#applychartlook)                    | 让一张图表采用另一张图表的外观                        |
+| [`convertChartToImage`](/docs/diagrams/export#convertcharttoimage)                | 将图表替换为对应的图片                         |
+| [`convertImageToChart`](/docs/diagrams/export#convertimagetochart)                | 将保留了图表信息的图片还原为图表        |
+| [`redrawChartImage`](/docs/diagrams/export#redrawchartimage)                      | 根据图片保留的图表信息重新绘制图片               |
+
+## 数据 [#data]
+
+| 命令                                                                    | 作用                                                        |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| [`updateChartData`](/docs/diagrams/data/overview#updatechartdata)                        | 替换图表数据                                             |
+| [`setChartLabelColumn`](/docs/diagrams/data/overview#setchartlabelcolumn)                | 选择用作行名称的列                              |
+| [`setChartSeriesIn`](/docs/diagrams/data/overview#setchartseriesin)                      | 将每行或每列绘制为一个系列                           |
+| [`updateChartFrom`](/docs/diagrams/data/overview#updatechartfrom)                        | 根据指定格式的文本替换数据和规范                        |
+| [`updateChartFromGrid`](/docs/diagrams/data/overview#updatechartfromgrid)                | 使用由字符串组成的网格替换数据                            |
+| [`updateChartFromTable`](/docs/diagrams/data/overview#updatechartfromtable)              | 根据表格 JSON 替换数据                                   |
+| [`confirmDiagramInput`](/docs/diagrams/data/quick-input#confirmdiagraminput)           | 将打开的快速输入框转换为图表                             |
+| [`setDiagramInputType`](/docs/diagrams/data/quick-input#setdiagraminputtype)           | 设置打开的快速输入框要生成的图表类型                          |
+| [`setDiagramInputView`](/docs/diagrams/data/quick-input#setdiagraminputview)           | 让打开的输入框在文本与表格模式间切换                      |
+| [`setDiagramInputDelimiter`](/docs/diagrams/data/quick-input#setdiagraminputdelimiter) | 设置打开的快速输入框使用的分隔符                          |
+| [`editChartAsText`](/docs/diagrams/data/quick-input#editchartastext)                   | 将图表转换为包含其数据的快速输入框                        |
+| [`editChartAsTable`](/docs/diagrams/data/quick-input#editchartastable)                 | 以表格形式打开图表，离开时再转换回图表 |
+| [`editDiagramAsText`](/docs/diagrams/data/quick-input#editdiagramastext)               | 将 Mermaid 示意图转换为包含其源码的快速输入框            |
+| [`convertTableToChart`](/docs/diagrams/data/tables#converttabletochart)                | 将表格替换为根据表格数据生成的图表                           |
+| [`convertChartToTable`](/docs/diagrams/data/tables#convertcharttotable)                | 将图表替换为包含图表数据的表格                           |
+| [`insertLinkedChart`](/docs/diagrams/data/tables#insertlinkedchart)                    | 插入一张与光标所在表格或 `table` 指定的表格保持同步的图表  |
+| [`updateLinkedTable`](/docs/diagrams/data/tables#updatelinkedtable)                    | 更改图表或示意图读取其关联表格的方式                    |
+| [`setChartLayout`](/docs/diagrams/data/tables#setchartlayout)                          | 在文档中显示图表、对应的表格或同时显示两者                 |
+| [`linkChartToTable`](/docs/diagrams/data/tables#linkcharttotable)                      | 使已有图表与任意表格保持同步                            |
+| [`linkChartSource`](/docs/diagrams/data/sources#linkchartsource)                       | 将图表关联到数据源                                      |
+| [`syncChartData`](/docs/diagrams/data/sources#syncchartdata)                           | 将数据源中的新数据写入图表                 |
+| [`detachChartSource`](/docs/diagrams/data/sources#detachchartsource)                   | 停止与来源同步，保留上次读取的数据                |
+| [`relinkChartSource`](/docs/diagrams/data/sources#relinkchartsource)                   | 让已断开关联的图表重新与来源同步                         |
+
+## 流程图命令 [#diagrams]
+
+| 命令                                                                     | 作用                                             |
+| --------------------------------------------------------------------------- | -------------------------------------------------------- |
+| [`insertFlowDiagram`](/docs/diagrams/flow-diagrams/overview#insertflowdiagram)                 | 根据 Mermaid、draw.io 或 BPMN 源码插入示意图   |
+| [`updateFlowDiagram`](/docs/diagrams/flow-diagrams/overview#updateflowdiagram)                 | 更改源码、格式、标题或描述             |
+| [`setFlowDiagramView`](/docs/diagrams/flow-diagrams/overview#setflowdiagramview)               | 显示绘制好的示意图或其源文本               |
+| [`convertCodeBlockToDiagram`](/docs/diagrams/flow-diagrams/overview#convertcodeblocktodiagram) | 将包含 Mermaid 源码的代码块替换为示意图 |
+| [`insertDiagramFromTable`](/docs/diagrams/flow-diagrams/from-table#insertdiagramfromtable)   | 插入根据表格绘制的流程图                   |
+| [`linkDiagramToTable`](/docs/diagrams/flow-diagrams/from-table#linkdiagramtotable)           | 根据表格绘制示意图，并与表格保持同步              |
+| [`detachDiagramFromTable`](/docs/diagrams/flow-diagrams/from-table#detachdiagramfromtable)   | 停止与表格同步                                |
+| [`renameDiagramLane`](/docs/diagrams/flow-diagrams/from-table#renamediagramlane)             | 重命名表格所有行中的某条泳道                 |
+| [`setDiagramNodePosition`](/docs/diagrams/flow-diagrams/editing#setdiagramnodeposition)      | 移动流程图中的一个形状                             |
+| [`resetDiagramPositions`](/docs/diagrams/flow-diagrams/editing#resetdiagrampositions)        | 将所有移动过的形状恢复原位                              |
+
+## 图表和流程图 [#charts-and-diagrams]
+
+| 命令                                               | 作用                               |
+| ----------------------------------------------------- | ------------------------------------------ |
+| [`setDiagramSize`](/docs/diagrams/guides/size-and-view#setdiagramsize)   | 设置图表或示意图的尺寸          |
+| [`setDiagramAlign`](/docs/diagrams/guides/size-and-view#setdiagramalign) | 将其左对齐、居中或右对齐          |
+| [`updateFromText`](/docs/diagrams/guides/split-view#updatefromtext)      | 根据文本修改图表或示意图 |

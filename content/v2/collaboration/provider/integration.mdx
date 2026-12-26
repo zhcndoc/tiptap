@@ -1,0 +1,93 @@
+---
+title: 集成协作提供者
+meta:
+  title: 提供者 | Tiptap 协作文档
+  description: 设置并配置协作提供者，实现跨用户的实时文档同步管理。
+  category: 协作
+---
+
+
+协作提供者与协作后端一起，构成了实时协同编辑的基础架构。它们建立并管理用户之间的通信通道，确保文档的更新和更改在所有参与者之间同步。
+
+提供者处理实时数据交换的复杂性，包括冲突解决、网络可靠性和用户在线状态感知。
+
+`TiptapCollabProvider` 增加了针对协作环境的高级功能，如 WebSocket 消息认证、调试模式和灵活的连接策略。
+
+## 设置提供者 [#set-up-the-provider]
+
+首先，使用以下命令在项目中安装提供程序包（请务必使用 provider v2，因为 v3 需要仍处于测试阶段的 Tiptap v3）：
+
+```bash
+npm install @hocuspocus/provider@^2.15.2
+```
+
+在基本配置中，指定文档名称、应用 ID（云端部署）或基础 URL（本地部署），并提供 JWT，即可连接到 Collaboration 后端。
+
+根据您的框架，注册连接到协作后端的回调，如 React 中的 `useEffect()` 或 Vue.js 中的 `onMounted()`。
+
+```ts
+const doc = new Y.Doc()
+
+useEffect(() => {
+  const provider = new TiptapCollabProvider({
+    name: note.id, // Document identifier
+    appId: 'YOUR_APP_ID', // replace with YOUR_APP_ID from Cloud dashboard
+    token: 'YOUR_JWT', // Authentication token
+    document: doc,
+    user: userId,
+  })
+}, [])
+```
+
+<Callout title="本地部署用户的提示" type="idea">
+  如果您在本地托管协作环境，请在提供者配置中用 `baseUrl` 替换 `appId` 参数，以连接到您的服务器。
+</Callout>
+
+## 配置协作提供者 [#configure-the-collaboration-provider]
+
+Tiptap 协作提供者支持多种设置，用于自定义配置。请查看下表，了解所有参数、实际用例及诸如“[awareness](/docs/v2/collaboration/core-concepts/awareness)”等关键概念。
+
+| 设置              | 默认值 | 描述                                                                                     |
+| -------------------- | ------------- | ----------------------------------------------------------------------------------------------- |
+| `appId`              | `''` （空）  | Collaboration Cloud 部署的应用 ID                                                           |
+| `baseUrl`            | `''` （空）  | 用于连接本地部署服务器的 URL。在本地部署设置中用作 `appId` 的替代方案 |
+| `name`               | `''` （空）  | 文档的名称                                                                             |
+| `token`              | `''` （空）  | 用于安全连接的认证令牌。支持字符串、函数和 Promises          |
+| `document`           | `new Y.Doc()` | Yjs 文档实例。如果未提供，默认为新文档                       |
+| `user`               | `null`        | 用于归因文档更改的用户 ID 或名称                                        |
+| `connect`            | `true`        | 初始化后连接服务器                                                     |
+| `preserveConnection` | `true`        | 关闭提供程序后保持 WebSocket 连接                                  |
+| `broadcast`          | `true`        | 启用浏览器标签页之间的文档同步                                                    |
+| `forceSyncInterval`  | `false`       | 以毫秒为单位，强制定期与服务器同步                                        |
+| `quiet`              | `false`       | 隐藏警告输出                                                                      |
+| `WebSocketPolyfill`  | `WebSocket`   | 用于 Node.js 环境的 WebSocket 实现。可使用 `ws` 或其他实现           |
+
+### 优化重连时间 [#optimize-reconnection-timings]
+
+提供者的重连设置预设为生产环境的最佳性能。如需针对特定场景调整这些参数，可通过延迟配置完成。
+
+您可以调整初始延迟、应用指数退避，或设置最大等待时间，以微调应用的重连行为，平衡响应速度和服务器效率。
+
+| 设置名                   | 默认值 | 描述                                                                                                                                            |
+| ------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `delay`                   | `1000`        | 两次重连尝试之间的基础延迟，单位毫秒                                                                                              |
+| `factor`                  | `2`           | 应用于延时的倍数，使延时在每次尝试后呈指数增长                                                                        |
+| `initialDelay`            | `0`           | 第一次重连尝试前的延迟时间，单位毫秒                                                                                             |
+| `maxAttempts`             | `0`           | 最大重连尝试次数。`0` 表示无限次                                                                                  |
+| `jitter`                  | `true`        | 是否添加抖动，通过在 `minDelay` 和计算延迟之间随机选取值增加重连的随机性                               |
+| `minDelay`                | `1000`        | 启用抖动时的最小延迟。如果禁用抖动则无效                                                                              |
+| `maxDelay`                | `30000`       | 重连尝试之间允许的最大延迟。设置为 `0` 时，延迟将无限制增长，遵循指数退避（`factor`）规律      |
+| `timeout`                 | `0`           | 每次重连尝试的最大持续时间，单位毫秒，超时则停止尝试                                                                             |
+| `messageReconnectTimeout` | `30000`       | 等待服务器消息的时间上限，单位毫秒。若未收到消息，连接将自动关闭 |
+
+## 速率限制 [#rate-limits]
+
+为维护系统稳定性并防止配置错误的客户端，我方基础设施（包括管理 API 和通过 `TiptapCollabProvider` 的 WebSocket 连接）均受速率限制管理。
+
+### 默认速率限制（每来源 IP）： [#default-rate-limits-per-source-ip]
+
+- **请求数：** 100 次
+- **时间窗口：** 5 秒
+- **突发容量：** 最多 200 次请求
+
+如在正常使用情况下遇到限制，请通过[电子邮件](mailto:humans@tiptap.dev)联系我们。

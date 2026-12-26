@@ -1,0 +1,75 @@
+---
+title: 限流
+meta:
+  title: 限流 | Hocuspocus 文档
+  category: Hocuspocus
+tags:
+  - type: image
+    src: https://img.shields.io/npm/v/@hocuspocus/extension-throttle.svg?label=version
+    url: https://www.npmjs.com/package/@hocuspocus/extension-throttle
+    label: 版本
+  - type: image
+    src: https://img.shields.io/npm/dm/@hocuspocus/extension-throttle.svg
+    url: https://npmcharts.com/compare/@hocuspocus/extension-throttle?minimal=true
+    label: 下载量
+  - type: image
+    src: https://img.shields.io/npm/l/@hocuspocus/extension-throttle.svg
+    url: https://www.npmjs.com/package/@hocuspocus/extension-throttle
+    label: 许可
+  - type: image
+    src: https://img.shields.io/badge/chat-on%20discord-7289da.svg?sanitize=true
+    url: https://discord.gg/WtJ49jGshW
+    label: 讨论
+---
+
+此扩展限制连接尝试次数，并且在超过配置的阈值时禁止该 IP 地址。
+
+确保在 **其他扩展之前** 注册它！
+
+## 安装 [#installation]
+
+使用以下命令安装限流包：
+
+```bash
+npm install @hocuspocus/extension-throttle
+```
+
+## 配置 [#configuration]
+
+```js
+import { Server } from "@hocuspocus/server";
+import { Throttle } from "@hocuspocus/extension-throttle";
+
+const server = new Server({
+  extensions: [
+    new Throttle({
+      // [可选] 允许每个 IP 地址每分钟最多尝试连接 15 次。
+      // 设置为 null 或 false 可禁用限流，默认为 15
+      throttle: 15,
+
+      // [可选] 达到阈值后禁止 IP 地址 5 分钟
+      // 默认为 5
+      banTime: 5,
+    }),
+  ],
+});
+
+server.listen();
+```
+
+## 客户端 IP 地址 [#client-ip-address]
+
+默认情况下，扩展从 `x-real-ip` 标头获取客户端 IP 地址。如果未设置 `x-real-ip`，则读取整个 `x-forwarded-for` 标头。两个标头都没有的连接不受限流，以免前方没有反向代理的服务器将所有客户端一起封禁。
+
+客户端可以自行发送这些标头。只有在反向代理用它实际看到的地址覆盖这些标头，并且客户端无法绕过该代理直接访问 Hocuspocus 时，才能信任它们。在 `getIp` 中读取的自定义标头同样如此。
+
+如果运行时以其他方式提供客户端 IP 地址，或代理使用其他标头，请传入 `getIp` 回调（自 v4.10.0 起提供）。它接收 `onConnect` 载荷，并完全取代标头查找逻辑。如果返回 `undefined` 或空字符串，该连接就不会受到限流。
+
+```js
+new Throttle({
+  // e.g. behind Cloudflare
+  getIp: ({ request }) => request.headers.get("cf-connecting-ip") ?? undefined,
+});
+```
+
+v4.10.0 之前的版本不支持 `getIp`，会忽略该选项。在 v4.0.0 到 v4.9.0 中，扩展只从 `x-real-ip` 和 `x-forwarded-for` 标头读取 IP 地址，并且也会限制这两个标头都没有的连接：它们共用一个空 IP 地址，因此一旦合计达到限制，就会被全部封禁。

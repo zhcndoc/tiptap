@@ -1,0 +1,273 @@
+---
+title: 'PagesTableKit：用于 Pages 扩展的表格'
+tags:
+  - type: start
+  - type: experiment
+  - type: version
+    label: v0.2.11
+meta:
+  title: PagesTableKit | Tiptap Pages
+  description: 为 Pages 分页扩展量身定制的表格扩展。适用于任何 Pages 配置；与 DOCX 导入配合使用，可忠实渲染 Word 文档。实验性功能；API 可能会更改。
+  category: Pages
+---
+
+
+<EnterpriseCard variant="docx" renderMode="sidebar" disableWaitlist />
+
+<Callout type="warning" title="实验性功能">
+  PagesTableKit 是专为 Pages 扩展构建的。API 和渲染行为可能会在没有通知的情况下变更。如果你依赖它，请锁定确切的包版本。在采用之前，请先阅读 **无法使用的内容** 部分。
+</Callout>
+
+## 要求 [#requirements]
+
+<Accordions>
+  <Accordion title="1. 启用试用或订阅">
+    在你的账户中开始 [免费试用](https://cloud.tiptap.dev/v2?trial=true) 或 [订阅 Start 套餐](https://cloud.tiptap.dev/v2/billing)。
+  </Accordion>
+  <Accordion title="2. 从私有注册表安装">
+    请按照 [设置指南](/docs/guides/pro-extensions) 完成验证，以访问 Tiptap 的私有 npm 仓库。
+  </Accordion>
+</Accordions>
+
+## 哪种设置适合我？ [#which-setup-applies-to-me]
+
+<Callout title="两种场景，同一套编辑器堆栈" type="info">
+  PagesTableKit 在这两种场景中都很有用，区别在于表格内容如何进入编辑器，而不是如何配置编辑器。基础扩展相同；第二种场景会在此基础上添加 Import 扩展。
+</Callout>
+
+- **仅 Pages 工作流。** 你正在构建一个分页编辑器（适合打印的布局、信件样式的文档、报告），并且需要表格能够正确分页。内容由手动输入。
+- **Pages + DOCX 导入工作流。** 你正在导入 `.docx` 文件，并在分页编辑器中渲染这些文件。你需要表格能够分页，**并且忠实反映原始 DOCX 的格式**（声明的宽度、行高、缩进）。
+
+两种场景都使用相同的编辑器堆栈：`ConvertKit`（用于架构）+ `TableKit`（用于支持安全分页的表格）+ `Pages`（用于布局）。场景 B 会额外添加 `ImportDocx`。下面的每个部分都会说明其适用的场景。
+
+<CodeDemo isPro path="/Extensions/ImportDocxCssStylesPages" />
+
+## 安装 [#install]
+
+```bash
+npm i @tiptap-pro/extension-convert-kit \
+      @tiptap-pro/extension-pages-tablekit \
+      @tiptap-pro/extension-pages
+```
+
+对于场景 B，还需要安装：
+
+```bash
+npm i @tiptap-pro/extension-import-docx
+```
+
+## 如何配置 [#how-to-set-it-up]
+
+PagesTableKit 提供了一个单独的 `TableKit` 扩展，它将 Table、TableRow、TableCell 和 TableHeader 扩展打包在一起。请只注册一次，而不是分别手动接入这四个扩展。
+
+### 场景 A：仅 Pages（不导入 DOCX） [#scenario-a-pages-only-no-docx-import]
+
+注册 `ConvertKit`（并禁用其内置的表格栈）、PagesTableKit 中的 `TableKit`，以及 `Pages`。
+
+```ts
+import { Editor } from '@tiptap/core'
+import { ConvertKit } from '@tiptap-pro/extension-convert-kit'
+import { TableKit } from '@tiptap-pro/extension-pages-tablekit'
+import { Pages } from '@tiptap-pro/extension-pages'
+
+const editor = new Editor({
+  extensions: [
+    ConvertKit.configure({ table: false }), // 禁用 ConvertKit 的表格
+    TableKit,
+    Pages.configure({
+      /* 页面格式、边距等 */
+    }),
+  ],
+})
+```
+
+ConvertKit 提供文档的节点和标记 schema；PagesTableKit 的 `TableKit` 提供分页安全的表格。ConvertKit 内置的 `ConvertTableKit` **不是**分页安全的，这就是我们在这里将其禁用的原因。
+
+### 场景 B：Pages + DOCX 导入 [#scenario-b-pages-docx-import]
+
+在同一套栈的基础上再添加 [ImportDocx 扩展](/docs/conversion/import/docx/editor-extension)。保持禁用 ConvertKit 的表格；PagesTableKit 的 `TableKit` 接受与 ConvertKit 表格相同的 DOCX 单元格属性，因此导入的表格会随着分页正确渲染。
+
+```ts
+import { Editor } from '@tiptap/core'
+import { ConvertKit } from '@tiptap-pro/extension-convert-kit'
+import { ImportDocx } from '@tiptap-pro/extension-import-docx'
+import { TableKit } from '@tiptap-pro/extension-pages-tablekit'
+import { Pages } from '@tiptap-pro/extension-pages'
+
+const editor = new Editor({
+  extensions: [
+    ConvertKit.configure({ table: false }),
+    TableKit,
+    ImportDocx.configure({
+      /* token, … */
+    }),
+    Pages.configure({
+      /* 页面格式、边距等 */
+    }),
+  ],
+})
+```
+
+## 支持的内容 [#what-works]
+
+### 通用行为（两种场景都适用） [#universal-behaviour-both-scenarios]
+
+- **Pagination-safe table rendering.** Tables sit inside the page content area and never horizontally overflow it.
+- **Column proportions preserved.** When every cell carries a `colwidth`, columns shrink proportionally to fit the page. A 10 % / 40 % / 50 % column split renders as 10 / 40 / 50 at any page width.
+- **Row height behaviour.**
+  - `heightRule: "exact"`: the row renders at the declared height. Content and cell borders that don't fit are clipped.
+  - `heightRule: "atLeast"` (or unset): the row grows vertically when content or narrower columns would otherwise force clipping.
+- **合并单元格。** 每个单元格都保留在自己的列中，也保留在合并单元格下方的行中。向下合并的单元格会在其覆盖的每一行中保留其边框和背景，当它们来自您自己的 CSS 时也是如此。请参阅[设置合并单元格的样式](#styling-merged-cells)。
+- **非常窄的列。** 当列比单元格的左右内边距窄时，两侧会按相同的比例收缩，因此单元格及其边框保留在列内。文档和 DOCX 导出保留原始填充。使用 ConvertKit，页眉和页脚中的表格将每个单元格边距限制为单元格宽度的四分之一。
+- **Live updates.** Edits that add, remove, or reorder cells re-lay the row out immediately.
+
+### 仅 DOCX 专属行为（场景 B） [#docx-specific-behaviour-scenario-b]
+
+当你的文档内容由 DOCX 导入器生成时，这些额外行为会自动启用。你不需要单独配置它们；如果转换器输出了该属性，PagesTableKit 就会遵守它。
+
+- **遵守已声明的 DOCX 宽度。** 如果 DOCX 表格作者设定的宽度大于页面，它会按比例缩小到内容区域，而不是溢出。
+- **DOCX 行高。** 使用 `w:trHeight` 且 `w:hRule="exact"` 时会裁剪；`w:hRule="atLeast"`（或缺失）时会增长。
+- **保留窄的间距列。** DOCX 间距列（1–15 px）不会被放大成可见宽度。
+- **负值 DOCX 缩进。** DOCX 中的负值 `w:tblInd`（Word 会把它渲染到纸张边缘的槽位/留白处）会保留到 `attrs.indent` 中，但会在视觉上被钳制为 0，防止表格推到页面边缘之外。
+- **单元格背景、垂直对齐、每侧边框。** 会从 DOCX 导入直接传递过来，无需额外处理。
+
+## 设置合并单元格样式 [#styling-merged-cells]
+
+在第一行下方的行中，由 `.tiptap-merged-cell-continuation` 元素绘制合并单元格。此元素复制单元格显示的背景和侧边框，无论它们来自单元格的属性（例如来自 DOCX 导入）还是来自您自己的 CSS。它在单元格覆盖的最后一行中绘制单元格的底部边框。 PagesTableKit 隐藏合并单元格本身的底部边框。
+
+当出现以下情况时，元素会再次读取单元格的样式：
+
+- 其表格发生更改。
+- 在文档头中添加或删除了 `<style>` 或 `<link>` 元素，`<style>` 元素的文本发生更改，或者其中之一的 `href`、`media` 或 `disabled` 属性发生更改。
+- 链接样式表完成加载。
+- 编辑器或其祖先之一的 `class` 或 `style` 属性发生更改。
+- 窗口大小已调整。
+- 文档中其他位置的编辑会更改单元格的背景或边框。一旦打字暂停，PagesTableKit 就会检查这一点。根据表外部的内容仅更改底部边框宽度的规则将在该表中的下一次编辑后显示。
+
+通过 CSSOM 更改的样式表（例如使用 `insertRule` 或 `deleteRule`）不会更改任何元素，也不会触发任何事件，因此 PagesTableKit 看不到它。进行这样的更改后调用 `refreshTableStyles()`：
+
+```ts
+document.styleSheets[0].insertRule('td { border: 2px solid red }')
+editor.commands.refreshTableStyles()
+```
+
+复制的背景和边框是元素上的内联样式。要以其他方式设置其样式，请使用其属性：
+
+- `data-merged-cell` is the merged cell's node type: `tableCell` or `tableHeader`.
+- `data-merged-cell-end` 设置在单元格覆盖的最后一行中。
+
+## 不支持的内容 [#what-wont-work]
+
+<Callout type="warning" title="这些是有意设定的限制">
+  这些不是 bug。它们是该功能明确且文档化的边界。如果你的工作流依赖下面任何一项，这个功能就不是合适的工具。
+</Callout>
+
+### 通用限制（两种场景都适用） [#universal-limits-both-scenarios]
+
+- **不带 Pages 扩展的编辑器。** PagesTableKit 是为 Pages 的分页布局设计的；它依赖 Pages 将行限制在页面内。在标准编辑器中，行无法正确渲染，过宽的表格会在水平方向溢出。请改用普通表格扩展。
+- **手动编写且混合使用 `colwidth` / 不使用 `colwidth` 的行。** 当**每个**单元格都带有列宽时，才会触发按比例收缩行为。如果某些单元格带宽度而某些没有，列的渲染比例可能与你预期不同。
+- **列宽拖拽控制柄。** 支持来自 `@tiptap/extension-table` 的拖拽调整大小，但最终渲染宽度可能会按比例而不是你拖到的精确像素值呈现，尤其是在每个单元格已经带有列宽时。
+- **高大的合并单元格。** 跨行合并单元格的第一行会增长以容纳该单元格的全部内容，因此表格可能比 Word 中更高。
+
+### 仅 DOCX 限制（场景 B） [#docx-specific-limits-scenario-b]
+
+- **浮动表格。** DOCX `w:tblpPr`（相对于锚点并带文本环绕定位的表格）不会被导入器转换；浮动表格会按普通的纵向堆叠表格渲染。
+- **与 Microsoft Word 表格布局的像素级一致。** Word 使用专有的布局算法，将固定和比例尺寸与内容测量混合在一起。对于使用 Word“自动调整为内容”设置创建的表格，可能会出现细微差异。
+
+## 已知问题 [#known-issues]
+
+### 行必须能放进单个页面 [#rows-must-fit-on-a-single-page]
+
+默认情况下，当表格行放不下当前页面时，Pages 会将整行移到下一页。这与 Microsoft Word 不同，Word 会将高大的行拆分到多个页面。
+
+如果某一行的高度大于页面内容区域，那么即使把它移到下一页，它也仍然放不下：编辑器会继续尝试把它往后移动，并陷入无限循环。最终会导致无限分页循环和损坏的编辑器。
+
+**如何避免。** 保持行高小于页面内容区域。尤其注意：
+
+- `heightRule: "atLeast"` 的行：其内容可能无限增长。
+- 继承了非常高的精确高度行的 DOCX 导入：这些行是为比目标页面格式更大的纸张编写的。
+- 单元格内嵌套的表格：这可能导致外层行比页面更高。
+
+要将高大的行（包括带有合并单元格或嵌套表格的行）拆分到多个页面，请启用[行分页拆分](/docs/pages/previous/guides/row-fragmentation)。
+
+## 预期会发生什么 [#what-to-expect]
+
+### 通用（两种场景都适用） [#universal-both-scenarios]
+
+- 表格位于页面内容区域内；精确高度行会裁剪，`atLeast` 行会增长。
+- 每次事务都会生效；增加或删除单元格会立即重新布局该行。
+- 超大的表格（成千上万行）在编辑时可能会带来明显的布局开销。如果遇到这种情况，可以考虑手动对大表格分页，或将其拆分到多个文档中。
+
+### 仅 DOCX（场景 B） [#docx-specific-scenario-b]
+
+- 导入时，DOCX 表格会保留其声明的宽度、行高、缩进、背景颜色以及每侧边框。
+- 过宽的 DOCX 表格（Word 模板中常见的全宽表格）会在视觉上缩小以适配页面，而不是溢出。
+- 渲染前不需要对导入的 DOCX JSON 做后处理；扩展会直接读取导入器生成的属性。
+
+## 不要指望 [#what-not-to-expect]
+
+### 通用（两种场景都适用） [#universal-both-scenarios-1]
+
+- **Pages 的替代品。** PagesTableKit 只负责表格。分页、页面容器、页眉和页脚都是 Pages 的职责。
+- **来自你自定义 DOM 代码的列宽变更。** 列宽来自 ProseMirror 文档。请通过 `@tiptap/extension-table` 的命令（或你自己的事务）来改变它们，而不是直接写入 `dom.style`。
+
+### 仅 DOCX（场景 B） [#docx-specific-scenario-b-1]
+
+- **往返一致性（round-trip identity）。** 通过 Convert 管道导入再导出 DOCX 不能保证字节级完全一致。导入时会丢弃不支持的 DOCX 功能（浮动、某些表格样式）。
+
+## 配置参考 [#configuration-reference]
+
+PagesTableKit 导出一个单独的 `TableKit` 扩展，将 Table、TableRow、TableCell 和 TableHeader 打包在一起。
+
+```ts
+import { TableKit } from '@tiptap-pro/extension-pages-tablekit'
+
+// 使用默认值
+TableKit,
+```
+
+每个打包的扩展都可以通过 `TableKit.configure()` 进行配置（或设置为 `false` 以禁用）：
+
+```ts
+TableKit.configure({
+  table: { cellMinWidth: 1 }, // 来自 @tiptap/extension-table 的 Table 选项
+  tableRow: {
+    /* TableRow 选项 */
+  },
+  tableCell: {
+    /* TableCell 选项 */
+  },
+  tableHeader: false, // 完全禁用表头扩展
+})
+```
+
+这些键都会透传到其底层扩展的标准选项。
+
+PagesTableKit 还新增了一个自己的选项：
+
+```ts
+TableKit.configure({
+  // 让高大的行继续到下一页，而不是整体下移。
+  // 实验性功能，默认关闭。
+  experimentalRowFragmentation: true,
+})
+```
+
+请参阅[跨越分页符的行](/docs/pages/previous/guides/row-fragmentation)，了解它的行为以及适用的行类型。
+
+它还添加了一个命令：
+
+```ts
+editor.commands.refreshTableStyles()
+```
+
+`refreshTableStyles()` 在不导致 DOM 突变的更改（例如用 `insertRule` 添加的规则）之后再次读取表 CSS。合并的单元格和单元格填充然后遵循新的样式。该命令不会更改文档，也不会添加撤消步骤。
+
+## Related
+
+- [Pages 概览](/docs/pages/previous/getting-started/overview)：PagesTableKit 所需的分页扩展。
+- [跨越分页符的行](/docs/pages/previous/guides/row-fragmentation)：让高大的行继续到下一页。
+- [页面中的表格](/docs/pages/previous/guides/table-with-pages)：在 Pages 中编写表格的一般指南。
+- [ConvertKit](/docs/conversion/import/docx/convertkit)：支持 DOCX 的编辑器套件；用于场景 B。
+- [编辑器扩展（导入 DOCX）](/docs/conversion/import/docx/editor-extension)：`ImportDocx` 扩展如何将 Word 内容导入你的编辑器。
+- [CSS 注入（导入）](/docs/conversion/import/docx/css-injection)：将 DOCX 样式目录提取为 CSS，以便在分页内容中保持一致的排版。

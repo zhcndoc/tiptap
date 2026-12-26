@@ -1,0 +1,282 @@
+---
+title: 设置转换后的内容样式
+tags:
+  - type: beta
+meta:
+  title: 转换后的内容样式 | Tiptap Conversion
+  description: 为什么导入的文档在编辑器中看起来不同，以及如何通过 CSS、扩展配置和自定义属性来控制转换内容的视觉外观。
+  category: 转换
+---
+
+
+将 DOCX 文件导入编辑器时，文档结构得以保留，但外观会发生变化。本指南解释原因、可用的样式信息以及如何控制样式。
+
+要快速了解各阶段支持的功能，请查看[支持的功能](/docs/conversion/getting-started/feature-support-matrix)矩阵。要查看每项功能的详情，包括提取的属性和所需扩展，请参阅[内容参考](/docs/conversion/content-types/overview)页面。
+
+## 为什么 Word 的样式不会被传递 [#why-word-styling-does-not-transfer]
+
+Tiptap 是无头的。它会转换文档结构（节点、标记、属性），但不会应用 Word 的视觉主题。Word 文档使用分层样式系统：文档主题、命名样式定义（例如 “Heading 2”），以及对单个文本片段的直接格式覆盖。转换服务会翻译结构含义（“这是一个 Heading 2”），但不会翻译视觉呈现（“Heading 2 是 Aptos Light 13pt 蓝色”）。
+
+你的编辑器使用你的 CSS 来渲染内容。编辑器中的 `<h2>` 会按照你的样式表对 `h2` 的定义来显示，而不是按照 Word 对 “Heading 2” 的定义来显示。
+
+## 保留了哪些样式 [#what-styling-is-preserved]
+
+转换服务会从 DOCX 中提取两类样式信息：
+
+### 行内格式（文本节点上的标记） [#inline-formatting-marks-on-text-nodes]
+
+这些会作为单个文本节点上的标记存储，并由标准 Tiptap 扩展**自动渲染**为 `<span>` 元素上的行内 `style` 属性：
+
+| 样式 | 标记属性 | 需要的扩展 | HTML 输出 |
+| --- | --- | --- | --- |
+| 文本颜色 | `textStyle.color` | Color | `style="color: #FF0000"` |
+| 字体族 | `textStyle.fontFamily` | FontFamily | `style="font-family: Courier New"` |
+| 字体大小 | `textStyle.fontSize` | FontSize | `style="font-size: 14px"` |
+| 背景颜色 | `textStyle.backgroundColor` | BackgroundColor | `style="background-color: #FFFF00"` |
+| 高亮 | `highlight.color` | 高亮（`multicolor: true`） | `<mark style="background-color: yellow">` |
+| 字符间距 | `textStyle.letterSpacing` | [需要扩展 TextStyle](#extending-extensions-for-unsupported-attributes) | `style="letter-spacing: 2px"` |
+| 加粗、斜体、下划线、删除线 | 独立标记 | ConvertKit（内置） | `<strong>`, `<em>`, `<u>`, `<s>` |
+
+行高不在此表中，因为 Word 将行距存储在段落上，而不是存储在文本运行上。导入器始终会将其作为段落节点属性输出；请参见下方的块级格式部分。
+
+如果你安装了这些扩展（推荐集合见 [ConvertKit](/docs/conversion/import/docx/convertkit)），行内格式将自动渲染，无需额外的 CSS。
+
+### 块级格式（段落和标题节点上的属性） [#block-level-formatting-attributes-on-paragraph-and-heading-nodes]
+
+这些会作为 `paragraph` 和 `heading` 节点上的属性存储。是否渲染取决于你安装了哪些扩展。
+
+| 样式 | 节点属性 | 格式 | 使用标准扩展 | 使用 [ConvertKit](/docs/conversion/import/docx/convertkit) |
+| --- | --- | --- | --- | --- |
+| 文本对齐 | `textAlign` | `"left"`, `"center"`, `"right"`, `"justify"` | 需要 `TextAlign` | 已渲染（已包含 TextAlign） |
+| 段前间距 | `spacingBefore` | 数值（像素） | 不渲染 | `margin-top: Npx` |
+| 段后间距 | `spacingAfter` | 数值（像素） | 不渲染 | `margin-bottom: Npx` |
+| 左缩进 | `indent` | 数值（像素） | 不渲染 | `padding-left: Npx` |
+| 右缩进 | `indentRight` | 数值（像素） | 不渲染 | `padding-right: Npx` |
+| 首行缩进 | `firstLineIndent` | 数值（像素） | 不渲染 | `text-indent: Npx`（负值表示悬挂缩进） |
+| 行高 | `lineHeight` | 字符串（例如 `"1.5"`、`"24px"`） | 不渲染 | `line-height: <value>` |
+| 字体大小（段落标记） | `fontSize` | 字符串（例如 `"11pt"`） | 不渲染（由标记级 `textStyle.fontSize` 通过 `FontSize` 渲染） | `font-size: <value>`（用于空白段落） |
+| 上下文间距 | `contextualSpacing` | 布尔值 | 不渲染 | `data-contextual-spacing="true"` + 注入的 CSS 规则，用于抑制相邻上下文间距段落之间的外边距 |
+| 与下一段保持在一起 | `keepNext` | 布尔值 | 不渲染 | 保留在 JSON 中用于导出，不生成 CSS |
+| 保持行在一起 | `keepLines` | 布尔值 | 不渲染 | 保留在 JSON 中用于导出，不生成 CSS |
+
+`indent` 和 `firstLineIndent` 在列表项内的段落上有不同的读取方式。当列表声明了编辑器注册的编号格式时，这两个属性会共同定位整个列表项、标记和文本，而不是只给段落添加内边距。没有注册格式的列表会像表格所示，在段落上渲染为 `padding-left` 和 `text-indent`。请参阅[单条目缩进](/docs/conversion/export/docx/ordered-list-numbering#indents-on-a-single-item)。
+
+<Callout type="warning" title="Schema validation strips unrecognized attributes">
+  当你调用 `setEditorContent()` 时，ProseMirror 会根据编辑器的 schema 校验内容。未在节点规范中定义的属性会被移除。`context.content` 中的原始 JSON 仍然包含所有属性，但一旦内容加载进编辑器后，它们就会丢失。要保留这些属性，请安装 [ConvertKit](/docs/conversion/import/docx/convertkit)（它会为上面所有属性扩展 schema），或者自行扩展节点 schema。
+</Callout>
+
+## 通过编辑器样式尽量还原 Word [#styling-your-editor-to-approximate-word]
+
+即使不能保留每个段落属性，你仍然可以通过 CSS 让外观接近 Word。
+
+### 基础标题样式 [#base-heading-styles]
+
+Word 的默认标题样式使用特定的字体、字号和颜色。你可以在编辑器中这样近似：
+
+```css
+.tiptap h1 {
+  font-family: 'Aptos Light', sans-serif;
+  font-size: 16pt;
+  font-weight: bold;
+  color: #2E74B5;
+  margin-top: 12pt;
+  margin-bottom: 6pt;
+  line-height: 1.15;
+}
+
+.tiptap h2 {
+  font-family: 'Aptos Light', sans-serif;
+  font-size: 14pt;
+  font-weight: bold;
+  color: #2E74B5;
+  margin-top: 12pt;
+  margin-bottom: 6pt;
+  line-height: 1.15;
+}
+
+.tiptap h3 {
+  font-family: 'Aptos', sans-serif;
+  font-size: 13pt;
+  font-weight: bold;
+  color: #2E74B5;
+  margin-top: 12pt;
+  margin-bottom: 6pt;
+  line-height: 1.15;
+}
+```
+
+### 正文文本 [#body-text]
+
+Word 的默认 “Normal” 样式使用 Aptos 11pt，段后间距为 10pt，行高为 1.15：
+
+```css
+.tiptap p {
+  font-family: 'Aptos', sans-serif;
+  font-size: 11pt;
+  margin-top: 0;
+  margin-bottom: 10pt;
+  line-height: 1.15;
+}
+```
+
+### 表格 [#tables]
+
+Word 表格通常有细边框且没有单元格内边距。编辑器的默认表格样式可能不同：
+
+```css
+.tiptap table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.tiptap td,
+.tiptap th {
+  border: 1px solid #d0d0d0;
+  padding: 4px 8px;
+  vertical-align: top;
+}
+
+.tiptap th {
+  font-weight: bold;
+  background-color: #f5f5f5;
+}
+```
+
+### 列表 [#lists]
+
+Word 为嵌套列表使用特定的缩进。在 CSS 中可这样匹配：
+
+```css
+.tiptap ul,
+.tiptap ol {
+  padding-left: 24px;
+  margin-top: 0;
+  margin-bottom: 2pt;
+}
+
+.tiptap li {
+  line-height: 1.15;
+}
+
+.tiptap li > ul,
+.tiptap li > ol {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+```
+
+## 使导出样式与编辑器样式保持一致 [#matching-export-styles-with-editor-styles]
+
+导出扩展在写入 DOCX 文件时会应用自己的默认样式。这些默认值（Normal 使用 Aptos 11pt，以及特定的标题字号和颜色）可能与用户在编辑器中看到的内容不一致。为了让导入、编辑和导出之间的外观保持一致，请将编辑器 CSS 与导出的 `styleOverrides` 对齐：
+
+```ts
+ExportDocx.configure({
+  styleOverrides: {
+    paragraphStyles: [
+      {
+        id: 'Normal',
+        name: 'Normal',
+        run: { font: 'Aptos', size: 22 }, // 11pt，单位为半磅
+        paragraph: {
+          spacing: { after: 200, line: 276 }, // 段后 10pt，行高 1.15
+        },
+      },
+      {
+        id: 'Heading1',
+        name: 'Heading 1',
+        basedOn: 'Normal',
+        next: 'Normal',
+        run: { font: 'Aptos Light', size: 32, bold: true, color: '2E74B5' },
+        paragraph: {
+          spacing: { before: 240, after: 120, line: 276 },
+        },
+      },
+    ],
+  },
+})
+```
+
+如果你在编辑器 CSS 中使用了不同的字体或字号，请同步更新导出的 `styleOverrides`，以便导出的 DOCX 反映用户在编辑时所看到的样式。
+
+## 为不支持的属性扩展扩展 [#extending-extensions-for-unsupported-attributes]
+
+[ConvertKit](/docs/conversion/import/docx/convertkit) 已经为 Convert API 生成的 DOCX 特定属性扩展了 `Paragraph`、`Heading`、`Image` 以及表格栈。如果你使用 ConvertKit，上表中的段落和标题属性会自动渲染；你不需要自己编写扩展。
+
+下面的模式适用于 ConvertKit 未覆盖的属性（典型情况是 `textStyle.letterSpacing`，Convert API 会提取它，但没有内置扩展来渲染），或者适用于选择不使用 ConvertKit、需要自己实现的编辑器。
+
+<Callout title="Roadmap" type="idea">
+  将剩余的 text-style 属性（从 `letterSpacing` 开始）纳入 ConvertKit 捆绑的 `TextStyleKit` 已列入路线图，因此你将在未来的版本中开箱即用。在那之前，如下所示自己扩展 `TextStyle`，今天就能获得相同的渲染效果，而无需等待上游变更。
+</Callout>
+
+```ts
+import { TextStyle } from '@tiptap/extension-text-style'
+
+const TextStyleWithLetterSpacing = TextStyle.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      letterSpacing: {
+        default: null,
+        parseHTML: (element) => element.style.letterSpacing || null,
+        renderHTML: (attributes) => {
+          if (!attributes.letterSpacing) return {}
+          return { style: `letter-spacing: ${attributes.letterSpacing}` }
+        },
+      },
+    }
+  },
+})
+```
+
+然后禁用内置的 `TextStyle`，并将你扩展后的版本与 ConvertKit 一起添加：
+
+```ts
+ConvertKit.configure({
+  textStyleKit: { textStyle: false },
+}),
+TextStyleWithLetterSpacing,
+```
+
+同样的模式也适用于转换器输出的任何其他属性，只要没有扩展来渲染它。关于扩展现有扩展的完整机制，请参阅 [custom extensions guide](/docs/editor/extensions/custom-extensions/extend-existing)。
+
+## 在加载前拦截内容 [#intercepting-content-before-loading]
+
+如果你想在内容进入编辑器之前转换或提取样式数据，请使用 `onImport` 回调，而不是自动的 `setEditorContent()`：
+
+```ts
+editor.chain().importDocx({
+  file,
+  onImport(context) {
+    if (context.error) {
+      console.error(context.error)
+      return
+    }
+
+    // context.content 包含带有所有属性的原始 JSON
+    // 你可以在这里检查、转换或提取样式数据
+    const doc = context.content
+
+    // 示例：记录所有段落间距值
+    function walkNodes(nodes) {
+      for (const node of nodes) {
+        if (node.type === 'paragraph' && node.attrs) {
+          console.log('间距:', node.attrs.spacingBefore, node.attrs.spacingAfter)
+        }
+        if (node.content) walkNodes(node.content)
+      }
+    }
+    walkNodes(doc.content || [])
+
+    // 然后加载到编辑器中（这会触发 schema 校验）
+    context.setEditorContent()
+  },
+}).run()
+```
+
+## 自动导入样式 [#automatic-style-import]
+
+如果不想手写 CSS 来模拟 Word 的外观，可以使用实验性的 [CSS 注入](/docs/conversion/import/docx/css-injection)功能。它会提取导入文档的命名样式目录（`Heading1`、`Normal`、`Quote` 等），以 CSS 对象返回，或作为带作用域的 `<style>` 标签注入页面。这样无需为每份文档手写 CSS，也能更接近源文档在 Word 中的外观。
+
+CSS 注入支持 16 个选择器（块级：`p`、`h1` 至 `h6`、`blockquote`、`ul li`、`ol li`；行内：`strong`、`em`、`u`、`s`、`a`、`code`）和 11 个排版属性（`fontSize`、`color`、`fontFamily`、`fontWeight`、`fontStyle`、`textDecoration`、`backgroundColor`、`textAlign`、`marginTop`、`marginBottom`、`lineHeight`）。它有意排除了单个文本片段上的行内覆盖设置和任意选择器。请参阅该页面了解全部注意事项。
+
+这两项功能可以配合使用：ConvertKit 确保导入的节点属性通过编辑器模式校验并正确渲染，CSS 注入则以层叠样式的形式引入文档的排版样式目录。如果两项功能都无法满足需求，本指南前面介绍的手写 CSS 方法仍然有用。

@@ -1,0 +1,127 @@
+---
+title: 服务端的编号格式
+description: 在服务器上按存储文档自身的格式、语言和列表编号设置输出数字，并在没有编辑器的情况下存储格式。
+keywords:
+  - Node.js
+  - backend
+  - headless
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 服务端的编号格式 | Tiptap Number Formats 文档
+  description: 在服务器上按存储文档自身的格式、语言和列表编号设置输出数字，并在没有编辑器的情况下存储格式。
+  category: 编号格式
+---
+
+<Intro>
+在 Node.js 中按编辑器显示的方式输出编号，例如用于电子邮件或文本导出。您需要文档已保存的 JSON，无需浏览器或编辑器。
+</Intro>
+
+## 共享格式 [#share-the-formats]
+
+将扩展和[代码中定义的格式](/docs/number-formats/formats/define)放在浏览器和服务器都会导入的同一个文件中：
+
+```ts title="extensions.ts"
+import {
+  defineNumberFormat,
+  LIST_LEVELS,
+  ListNumbering,
+  NumberFormats,
+} from '@tiptap-pro/extension-number-formats'
+import StarterKit from '@tiptap/starter-kit'
+
+// § 1, § 2, § 3
+defineNumberFormat('clause', {
+  system: 'numeric',
+  symbols: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
+  prefix: '§ ',
+})
+
+export const defaultLevels = LIST_LEVELS.decimal
+export const extensions = [StarterKit, NumberFormats, ListNumbering.configure({ defaultLevels })]
+```
+
+如果服务器未定义某种格式，`formatNumber()` 会输出 1、2、3，不会报错，而列表编号会显示 `{1}` 等占位符。
+
+## 输出数字 [#write-a-number]
+
+加载 JSON，然后将文档中存储的格式和语言传给 `formatNumber()`：
+
+```ts title="numbers.ts"
+import { formatNumber, numberFormatContextOf } from '@tiptap-pro/extension-number-formats'
+import { getSchema } from '@tiptap/core'
+import type { JSONContent } from '@tiptap/core'
+import { extensions } from './extensions.js'
+
+export const schema = getSchema(extensions)
+
+export function clauseLabel(stored: JSONContent, clause: number): string {
+  const doc = schema.nodeFromJSON(stored)
+
+  return formatNumber(clause, 'clause', numberFormatContextOf(doc))
+}
+```
+
+对于第 4 条，`clauseLabel()` 返回“§ 4”。使用 Pages 时，请按照[服务端的 Pages](/docs/pages/guides/on-a-server) 中所示的方式创建模式。
+
+## 输出列表编号 [#write-list-numbers]
+
+文档不存储列表的编号。要获取这些编号（例如用于文本导出），请用与 `ListNumbering` 相同的选项调用 `listMarkersOf()`：
+
+```ts
+import { listMarkersOf } from '@tiptap-pro/extension-number-formats'
+import type { JSONContent } from '@tiptap/core'
+import { defaultLevels } from './extensions.js'
+import { schema } from './numbers.js'
+
+export function numberedClauses(stored: JSONContent): string[] {
+  const doc = schema.nodeFromJSON(stored)
+
+  return listMarkersOf(doc, { defaultLevels }).map(({ pos, marker }) => {
+    const clause = doc.nodeAt(pos)?.firstChild?.textContent ?? ''
+
+    return `${marker} ${clause}`
+  })
+}
+```
+
+对于租赁合同，此调用会返回“1. Rent”和“1.1. The rent is due on the first day of each month”这样的文本行。
+
+## 存储格式 [#store-a-format]
+
+要向[已存储的文档](/docs/number-formats/formats/store)添加格式，请使用事务函数代替命令。此示例添加 001、002、003：
+
+```ts
+import {
+  isNumberFormat,
+  numberFormatContextOf,
+  setNumberFormatTransaction,
+} from '@tiptap-pro/extension-number-formats'
+import type { JSONContent } from '@tiptap/core'
+import { EditorState } from '@tiptap/pm/state'
+import { schema } from './numbers.js'
+
+export function withInvoiceFormat(stored: JSONContent): JSONContent {
+  const doc = schema.nodeFromJSON(stored)
+
+  // Storing a name again would replace its format
+  if (isNumberFormat('invoice', numberFormatContextOf(doc))) {
+    return stored
+  }
+
+  const { tr } = EditorState.create({ doc })
+
+  return setNumberFormatTransaction(tr, 'invoice', {
+    system: 'numeric',
+    symbols: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
+    pad: { length: 3, symbol: '0' },
+  }).doc.toJSON()
+}
+```
+
+要设置语言，请使用 `setNumberLanguageTransaction(tr, 'de')`。
+
+如果多人使用 Collaboration 编辑文档，请[修改共享文档](/docs/pages/guides/on-a-server#change-a-shared-document)，不要修改已存储的 JSON。将相应函数中的 `withPetClause(doc)` 替换为 `setNumberFormatTransaction(EditorState.create({ doc }).tr, name, definition).doc`。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-number-formats/docs/guides/on-a-server.md. Change it there: the next sync overwrites edits made here. */}

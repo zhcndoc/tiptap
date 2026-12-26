@@ -1,0 +1,141 @@
+---
+title: 安装 Number Formats
+description: 安装 Number Formats，了解您需要哪些部分，并在第一个编辑器中查看格式的实际效果。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 安装 Number Formats | Tiptap Number Formats 文档
+  description: 安装 Number Formats，了解您需要哪些部分，并在第一个编辑器中查看格式的实际效果。
+  category: 编号格式
+---
+
+<Intro>
+将编号格式添加到应用中，用于列表、代码生成的文本，或定义和存储自定义格式。如果只是通过名称设置页码或脚注格式，就无需执行本页的步骤。请按相应的安装页面安装 Pages 或 Footnotes，并在其中设置格式。
+</Intro>
+
+{/* steps */}
+1. **加入试点计划。** 请通过[试点计划表单](https://tiptap.dev/contact-sales?form=pilot-program)联系我们的团队。
+2. **配置私有注册表。** 按照[私有注册表指南](/docs/guides/pro-extensions)添加 Tiptap 令牌。
+3. **安装软件包。** 运行：
+
+   ```bash
+   npm install @tiptap-pro/extension-number-formats @tiptap/core @tiptap/pm @tiptap/starter-kit
+   ```
+
+   对于 React，还需运行：
+
+   ```bash
+   npm install @tiptap/react
+   ```
+
+## 第一个编辑器 [#first-editor]
+
+列表是查看格式实际效果的最快方式。此编辑器使用 `ListNumbering` 扩展将合同条款编号为 1.、1.1. 和 1.1.1.。使用原生 JavaScript 时，HTML 中需要 `<div id="editor"></div>`。使用 React 时，请渲染 `ContractEditor` 组件：
+
+```ts tab="Vanilla"
+import { Editor } from '@tiptap/core'
+import StarterKit from '@tiptap/starter-kit'
+import { LIST_LEVELS, ListNumbering } from '@tiptap-pro/extension-number-formats'
+
+const content = `
+  <ol>
+    <li><p>Rent</p>
+      <ol>
+        <li><p>The rent is 1,200 euros a month.</p></li>
+        <li><p>The tenant pays it in advance.</p>
+          <ol>
+            <li><p>It is due on the first day of the month.</p></li>
+          </ol>
+        </li>
+      </ol>
+    </li>
+    <li><p>Deposit</p></li>
+  </ol>
+`
+
+const editor = new Editor({
+  element: document.querySelector('#editor'),
+  extensions: [StarterKit, ListNumbering.configure({ defaultLevels: LIST_LEVELS.decimal })],
+  content,
+})
+```
+
+```tsx tab="React"
+'use client'
+
+import { EditorContent, useEditor } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+import { LIST_LEVELS, ListNumbering } from '@tiptap-pro/extension-number-formats'
+
+const content = `
+  <ol>
+    <li><p>Rent</p>
+      <ol>
+        <li><p>The rent is 1,200 euros a month.</p></li>
+        <li><p>The tenant pays it in advance.</p>
+          <ol>
+            <li><p>It is due on the first day of the month.</p></li>
+          </ol>
+        </li>
+      </ol>
+    </li>
+    <li><p>Deposit</p></li>
+  </ol>
+`
+
+export function ContractEditor() {
+  const editor = useEditor({
+    // Next.js renders this on the server first, which has no editor
+    immediatelyRender: false,
+    extensions: [StarterKit, ListNumbering.configure({ defaultLevels: LIST_LEVELS.decimal })],
+    content,
+  })
+
+  return <EditorContent editor={editor} />
+}
+```
+
+然后将以下 CSS 添加到应用中。没有它，浏览器会在列表中显示自己生成的普通编号：
+
+```css
+.tiptap ol {
+  --list-indent: 3rem;
+  padding-inline-start: var(--list-indent);
+}
+
+/* Hide the number of the browser */
+.tiptap li[data-tt-list-marker] {
+  list-style-type: none;
+}
+
+/* Show the number in front of the first line */
+.tiptap [data-tt-list-marker-box]::before {
+  content: attr(data-tt-list-marker-box);
+  float: inline-start;
+  box-sizing: border-box;
+  min-width: var(--list-indent);
+  margin-inline-start: calc(-1 * var(--list-indent));
+  padding-inline-end: 0.5em;
+  white-space: nowrap;
+}
+```
+
+编辑器为 Rent 编号 1.，其下的条款编号为 1.1. 和 1.2.。再深一级的条款编号为 1.2.1.。
+
+编号不是文档的一部分，因此 `getJSON()` 和 `getHTML()` 返回的列表中不包含编号。要在其他编辑器中显示它们，请使用相同的扩展、设置和 CSS。
+
+## 软件包的其他部分 [#other-parts-of-the-package]
+
+`ListNumbering` 仅用于为列表编号。需要时可以添加以下部分：
+
+- 要在代码中输出数字，例如在标签中显示 IV，请[调用函数](/docs/number-formats/write-counts/format-a-number)。无需扩展或编辑器。
+- 要让用户将自定义格式或语言保存在文档中，请[添加 `NumberFormats` 扩展](/docs/number-formats/formats/store)。列表、页码和注释都可以使用这些格式。
+
+## 后续步骤 [#next-steps]
+
+- [查看全部格式](/docs/number-formats/api-reference/built-in-formats)
+- [定义自己的格式](/docs/number-formats/formats/define)
+- [用其他样式为列表编号](/docs/number-formats/guides/number-lists)
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-number-formats/docs/install.md. Change it there: the next sync overwrites edits made here. */}

@@ -1,0 +1,218 @@
+---
+title: 在对话框中编写注释
+description: 用户插入脚注时打开自定义对话框，将文本写入注释，并处理用户取消对话框的情况。
+keywords:
+  - onInsertNote
+  - modal
+  - prompt
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 在对话框中编写注释 | Tiptap Footnotes 文档
+  description: 用户插入脚注时打开自定义对话框，将文本写入注释，并处理用户取消对话框的情况。
+  category: 脚注
+---
+
+<Intro>
+在编辑器将注释插入文档之前，通过自定义对话框询问用户要写入的文本。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/FootnotesNoteDialog" caption={<>在此演示中，输入 <code>[^]</code> 或点击“Footnote”，写一条注释并保存。然后重复上述步骤，这次选择取消。</>} />
+
+## 打开对话框 [#open-the-dialog]
+
+设置 `onInsertNote`。当用户按下[注释快捷键](/docs/footnotes/keyboard-shortcuts)或输入 `[^]` 或 `[^^]` 时，编辑器会调用此函数，不会直接插入空注释。
+
+此示例使用浏览器的 `<dialog>` 元素。使用原生 JavaScript 时，HTML 中需要 `<div id="editor"></div>` 和 `<button id="add-footnote">Footnote</button>`。在 React 中，请渲染 `BridgeEditor` 组件：
+
+```ts tab="Vanilla"
+import { Editor } from '@tiptap/core'
+import StarterKit from '@tiptap/starter-kit'
+import { Footnotes, mountFootnoteStyles } from '@tiptap-pro/extension-footnotes'
+import type { NoteInsertRequest } from '@tiptap-pro/extension-footnotes'
+
+mountFootnoteStyles(document)
+
+function openNoteDialog(request: NoteInsertRequest) {
+  const dialog = document.createElement('dialog')
+
+  dialog.innerHTML = `
+    <form method="dialog">
+      <label>Text of the ${request.placement} <input required /></label>
+      <button>Save</button>
+      <button type="button">Cancel</button>
+    </form>
+  `
+
+  dialog.addEventListener('submit', event => {
+    const text = dialog.querySelector('input')?.value ?? ''
+
+    // Keep the dialog open if the note could not go in, so the text is not lost
+    if (!request.insert({ type: 'text', text })) {
+      event.preventDefault()
+    }
+  })
+
+  dialog.querySelector('[type="button"]')?.addEventListener('click', () => dialog.close())
+
+  // Also runs for Escape. After a saved note, cancel() does nothing
+  dialog.addEventListener('close', () => {
+    request.cancel()
+    dialog.remove()
+  })
+
+  document.body.append(dialog)
+  dialog.showModal()
+}
+
+const editor = new Editor({
+  element: document.querySelector('#editor'),
+  extensions: [
+    StarterKit,
+    Footnotes.configure({
+      defaultPlacement: 'footnote',
+      typedNotes: true,
+      onInsertNote: openNoteDialog,
+    }),
+  ],
+  content: '<p>The bridge opened in 1893.</p>',
+})
+
+document.querySelector('#add-footnote')?.addEventListener('click', () => {
+  if (!editor.can().insertFootnote()) {
+    return
+  }
+
+  openNoteDialog({
+    placement: 'footnote',
+    insert: content => editor.chain().focus().insertFootnote({ content }).run(),
+    cancel: () => editor.chain().focus().run(),
+  })
+})
+```
+
+```tsx tab="React"
+'use client'
+
+import { EditorContent, useEditor } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+import { Footnotes, mountFootnoteStyles } from '@tiptap-pro/extension-footnotes'
+import type { NoteInsertRequest } from '@tiptap-pro/extension-footnotes'
+import { useEffect, useRef, useState } from 'react'
+
+// Next.js also runs this file on the server, which has no document
+if (typeof document !== 'undefined') {
+  mountFootnoteStyles(document)
+}
+
+interface NoteDialogProps {
+  request: NoteInsertRequest
+  onClose: () => void
+}
+
+function NoteDialog({ request, onClose }: NoteDialogProps) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [text, setText] = useState('')
+
+  useEffect(() => {
+    dialog.current?.showModal()
+  }, [])
+
+  return (
+    <dialog
+      ref={dialog}
+      // Also runs for Escape. After a saved note, cancel() does nothing
+      onClose={() => {
+        request.cancel()
+        onClose()
+      }}
+    >
+      <form
+        method="dialog"
+        onSubmit={event => {
+          // Keep the dialog open if the note could not go in, so the text is not lost
+          if (!request.insert({ type: 'text', text })) {
+            event.preventDefault()
+          }
+        }}
+      >
+        <label>
+          Text of the {request.placement}{' '}
+          <input required value={text} onChange={event => setText(event.target.value)} />
+        </label>
+        <button>Save</button>
+        <button type="button" onClick={() => dialog.current?.close()}>
+          Cancel
+        </button>
+      </form>
+    </dialog>
+  )
+}
+
+export function BridgeEditor() {
+  const [request, setRequest] = useState<NoteInsertRequest | null>(null)
+
+  const editor = useEditor({
+    extensions: [
+      StarterKit,
+      Footnotes.configure({
+        defaultPlacement: 'footnote',
+        typedNotes: true,
+        onInsertNote: setRequest,
+      }),
+    ],
+    content: '<p>The bridge opened in 1893.</p>',
+    immediatelyRender: false,
+  })
+
+  const addFootnote = () => {
+    if (!editor?.can().insertFootnote()) {
+      return
+    }
+
+    setRequest({
+      placement: 'footnote',
+      insert: content => editor.chain().focus().insertFootnote({ content }).run(),
+      cancel: () => editor.chain().focus().run(),
+    })
+  }
+
+  return (
+    <>
+      <button type="button" onClick={addFootnote}>
+        Footnote
+      </button>
+      <EditorContent editor={editor} />
+      {request && <NoteDialog request={request} onClose={() => setRequest(null)} />}
+    </>
+  )
+}
+```
+
+当用户点击“保存”时，编辑器插入带有文本的注释，并将光标放在编号之后。`insertFootnote()` 不会调用 `onInsertNote`，因此按钮会自行打开对话框。
+
+## 保存或取消 [#save-or-cancel]
+
+要响应请求，请调用以下方法之一：
+
+- **`insert(content)`** 在光标处插入注释，并返回编辑器是否成功插入。之后再次调用不会执行任何操作，因此双击“保存”也不会插入两条注释。
+- **`cancel()`** 不会插入内容，并将用户输入的 `[^]` 放回正文。只要对话框关闭时未添加注释，就应调用它。否则编辑器会丢弃用户输入的字符。
+
+请像示例中那样将用户输入的内容作为文本节点传入。编辑器会将普通字符串解析为 HTML，因此可能丢弃 `<` 及其后的文本。
+
+请像 `showModal()` 那样保持对话框为模态。否则用户可以在对话框打开时移动光标，编辑器会在新的位置插入注释。
+
+## 让用户设置文本格式 [#let-users-format-the-text]
+
+要允许粗体或链接，请在对话框中放置第二个不带 `Footnotes` 的 Tiptap 编辑器。然后保存它的内容，取代原先的文本节点：
+
+```ts
+request.insert(noteEditor.getJSON())
+```
+
+## 无需对话框的注释 [#notes-without-the-dialog]
+
+用户输入 `^[text]` 时，代码中已包含注释文本，因此编辑器会跳过对话框直接插入注释。如需关闭此代码，请设置 `typedNotes: { inline: false }`。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-footnotes/docs/guides/note-dialog.md. Change it there: the next sync overwrites edits made here. */}

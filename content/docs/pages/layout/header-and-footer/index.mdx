@@ -1,0 +1,167 @@
+---
+title: 页眉和页脚
+description: 在每一页上放置标题或徽标，为首页、偶数页或某一节设置不同的页眉和页脚。
+keywords:
+  - header
+  - footer
+  - running head
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 页眉和页脚 | Tiptap Pages 文档
+  description: 在每一页上放置标题或徽标，为首页、偶数页或某一节设置不同的页眉和页脚。
+  category: 页面
+---
+
+<Intro>
+通过代码或工具栏按钮，在每页顶部或底部放置标题、徽标或其他内容。用户也可以双击页眉或页脚进行编辑，然后按 Escape 退出。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationHeaderFooter" caption={<>在此演示中，打开页眉，修改其文本并滚动到下一页。</>} />
+
+命令将页眉和页脚统称为“furniture”。要操作页脚，请在示例中传入 `zone: 'footer'`。
+
+## 在每一页上显示标题或徽标 [#title-or-logo-on-every-page]
+
+要通过代码写入页眉，请打开页眉，替换其文本，再将其关闭。以下函数也会在本页的其他示例中执行这些操作：
+
+```ts
+import type { Content } from '@tiptap/core'
+import type { OpenFurnitureOptions } from '@tiptap-pro/extension-pagination'
+
+function writeFurniture(options: OpenFurnitureOptions, content: Content) {
+  // Without this check, selectAll() selects the document when no header opens
+  if (!editor.commands.openFurniture(options)) {
+    return
+  }
+
+  editor.chain().selectAll().insertContent(content).closeFurniture().run()
+}
+
+writeFurniture({ zone: 'header', pageIndex: 0, slot: 'default' }, 'Annual report 2026')
+```
+
+这样 Pages 就会在每一页上显示标题，除非首页、偶数页或后续的节有自己的页眉。Pages 会随文档一起保存页眉，因此只需设置一次。
+
+Pages 还会一并保存页面大小和页边距。此后 Pages 会优先使用保存的值，忽略 `setup` 选项，因此要更改这些值，请使用 [`setPageSetup()`](/docs/pages/layout/page-format#size-and-margins-from-a-toolbar)。
+
+请勿将 `openFurniture()` 和 `selectAll()` 放在同一条调用链中。如果页眉未能打开，例如编辑器处于[无分页](/docs/pages/layout/page-format#pageless)模式，调用链仍会继续执行，替换整个文档中的文本。如果文档[必须以标题开头](/docs/pages/layout/sections#a-document-that-begins-with-a-fixed-title)，请先修改 `doc` 节点，`openFurniture()` 才能打开页眉。
+
+要添加徽标，请将 [Image 扩展](/docs/editor/extensions/nodes/image)添加到编辑器中，插入图像来代替文本：
+
+```ts
+writeFurniture(
+  { zone: 'header', pageIndex: 0, slot: 'default' },
+  { type: 'image', attrs: { src: 'https://example.com/logo.svg', alt: 'Northwind', height: 32 } },
+)
+```
+
+页眉还可以包含[页码](/docs/pages/layout/page-numbers)。要让每份新文档都使用相同的页眉或页脚，或在服务器上写入页眉或页脚，请[将其放入 JSON](/docs/pages/guides/on-a-server#headers-and-footers)。
+
+## 工具栏按钮 [#toolbar-button]
+
+要让用户编辑光标所在页的页眉，请在按钮中调用：
+
+```ts
+editor.chain().focus().openFurniture({ zone: 'header', reveal: true }).run()
+```
+
+请保留 `focus()`，因为 `openFurniture()` 不会让编辑器获得焦点。缺少 `focus()` 时，用户无法在页眉中输入内容。
+
+要返回正文，请调用：
+
+```ts
+editor.chain().focus().closeFurniture().run()
+```
+
+要防止用户双击打开页眉，请设置 [`furnitureClicks: false`](/docs/pages/api-reference/options#clicks)。此时，按 Escape 或双击正文也无法再关闭页眉，因此请添加用于关闭页眉的按钮。
+
+## 首页 [#first-page]
+
+要在封面页上隐藏页眉和页脚，请为首页设置独立的页眉和页脚。它们最初为空：
+
+```ts
+editor.commands.setFurnitureFlags(0, { differentFirstPage: true, differentOddEven: false })
+```
+
+`0` 代表第一个[节](/docs/pages/layout/sections)，即文档中有独立页面设置的部分。每次都要传入两个开关。再次关闭某个开关时，Pages 会隐藏相应的页眉和页脚，但会保留其内容。新节中两个开关默认都处于关闭状态，请根据需要在该节中开启。
+
+要填写首页的页眉，请将 `slot: 'first'` 传给[写入页眉的函数](#title-or-logo-on-every-page)：
+
+```ts
+writeFurniture({ zone: 'header', pageIndex: 0, slot: 'first' }, 'Draft')
+```
+
+## 偶数页 [#even-pages]
+
+要在页码为偶数的页面上使用不同的页眉，请开启 `differentOddEven` 并使用 `slot: 'even'` 填写页眉：
+
+```ts
+editor.commands.setFurnitureFlags(0, { differentFirstPage: false, differentOddEven: true })
+writeFurniture({ zone: 'header', pageIndex: 0, slot: 'even' }, 'Northwind Cooperative')
+```
+
+此时偶数页也会有独立的页脚，初始内容为空。如果首页有独立的页眉，请传入 `differentFirstPage: true` 以保留它。
+
+## 单个节 [#one-section]
+
+如果某一节没有自己的页眉，Pages 会显示上一节的页眉。此时用户在任一节中编辑页眉，都会同时更改这两节。
+
+要仅更改光标所在的节，请先调用 `unlinkFurniture()`，让该节拥有独立的副本：
+
+```ts
+if (editor.commands.openFurniture({ zone: 'header' })) {
+  editor.chain().unlinkFurniture().selectAll().insertContent('Appendix').closeFurniture().run()
+}
+```
+
+如果下一节没有自己的页眉，Pages 也会在那里显示新页眉。要避免这种情况，请先打开下一节的页眉并调用 `unlinkFurniture()`，然后再更改当前页眉。如果前面的节都没有页眉，请在更改后执行此操作，并使用 `removeFurniture()` 清空副本。
+
+要在之后撤销拆分，请打开页眉并调用 `linkFurniture('previous')`。此命令会删除该节自己的页眉。移除分节符时，Pages 也会删除该页眉。
+
+## 移除 [#remove]
+
+要清空光标所在页的页眉，请调用：
+
+```ts
+editor.commands.removeFurniture({ zone: 'header' })
+```
+
+此命令会删除显示该页眉的所有页面上的页眉内容，包括其他节中的页面。当用户全选文档并输入内容将其覆盖时，编辑器会保留第一节的页眉，移除其他节及其页眉。要清空首页或偶数页的页眉，请传入相应的 `slot`。
+
+如果页眉同时包含文本和徽标，示例中的 `writeFurniture()` 可能会保留徽标。要替换这样的页眉，请先将其清空。
+
+## 距边缘的距离 [#distance-from-the-edge]
+
+要移动某一节的页眉或页脚，请以像素为单位传入二者与纸张边缘的距离。`null` 表示使用默认值 1.25 厘米：
+
+```ts
+import { cmToPixels } from '@tiptap-pro/extension-pagination'
+
+editor.commands.setFurnitureOffsets(0, { header: cmToPixels(2), footer: null })
+```
+
+页眉超出上边距时，Pages 会将页面正文下移。同理，页脚超出下边距时，正文可用的空间也会减少。
+
+## 命令参数 [#command-arguments]
+
+页面和节均从 0 开始计数。`slot` 可以是 `'first'`、`'even'` 或表示常规页眉或页脚的 `'default'`。
+
+| 命令                | 参数       | 类型                   | 默认值                                    | 描述                                                                                                           |
+| ---------------------- | -------------- | ---------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `openFurniture()`      | `zone`         | `'header' \| 'footer'` | 必填                                   | 要打开的内容                                                                                                          |
+|                        | `pageIndex`    | `number`               | 光标所在页                   | 要在哪一页打开                                                                                                |
+|                        | `slot`         | `string`               | 当前页显示的页眉或页脚                     | 要打开该页所在节的哪个页眉或页脚                                                                  |
+|                        | `reveal`       | `boolean`              | `false`                                    | 是否滚动到该位置                                                                                               |
+| `stepFurniture()`      | `direction`    | `1 \| -1`              | 必填                                   | 页眉或页脚打开时，`1` 打开下一个同类项，即使它位于下一节，`-1` 则打开上一个 |
+| `linkFurniture()`      | `source`       | `'previous' \| number` | 必填                                   | 要显示哪一节的页眉或页脚                                                                            |
+| `removeFurniture()`    | `zone`         | `'header' \| 'footer'` | 必填                                   | 要清空的内容                                                                                                         |
+|                        | `slot`         | `string`               | 已打开的页眉或页脚，或当前页显示的页眉或页脚    | 要清空哪个页眉或页脚                                                                                       |
+|                        | `sectionIndex` | `number`               | 当前打开的节或光标所在的节 | 要清空哪一节中的页眉或页脚                                                                                            |
+| `setFurnitureOffset()` | `zone`         | `'header' \| 'footer'` | 必填                                   | 要移动的内容。命令只移动一个 `slot`                                                                       |
+|                        | `slot`         | `string`               | 必填                                   | 要移动哪个页眉或页脚                                                                                        |
+|                        | `sectionIndex` | `number`               | 必填                                   | 所在的节                                                                                                  |
+|                        | `offset`       | `number \| null`       | 必填                                   | 距纸张边缘的像素数，或传入 `null` 以使用该节设置的距离                                                            |
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/layout/header-and-footer/README.md. Change it there: the next sync overwrites edits made here. */}

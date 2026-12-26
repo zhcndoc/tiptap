@@ -1,0 +1,132 @@
+---
+title: 服务端页码
+description: 在服务器上确定标题所在的页面和文档总页数，无需浏览器。
+keywords:
+  - page count
+  - paginate
+  - table of contents
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 服务端页码 | Tiptap Pages 文档
+  description: 在服务器上确定标题所在的页面和文档总页数，无需浏览器。
+  category: 页面
+---
+
+<Intro>
+在服务器上确定文档总页数或某个标题所在的页面。服务器无法测量文本高度，因此需要您传入高度，结果的精度取决于这些高度值的准确程度。
+</Intro>
+
+## 是否需要此功能 [#do-you-need-this]
+
+要在[页眉或页脚](/docs/pages/layout/page-numbers)中显示页码或[打印](/docs/pages/layout/printing-and-pdf)，无需使用本页介绍的方法，因为编辑器会计算页码。
+
+如果编号必须与编辑器完全一致，请[在浏览器中读取](/docs/pages/positions-and-events/reading)并随文档保存，或在无头 Chromium 中打开应用。如果只需估算值，请按下一节所示使用 `paginate()`。
+
+## 各标题所在页面 [#page-of-each-heading]
+
+此示例根据字符数估算行数，并列出标题及所在页码。它使用[与浏览器共用的文件](/docs/pages/guides/on-a-server)中的 `extensions` 和 `setup`：
+
+```ts
+import { createSourceSchema, pageAt, paginate } from '@tiptap-pro/extension-pagination'
+import type { PageMeasurement } from '@tiptap-pro/extension-pagination'
+import type { JSONContent } from '@tiptap/core'
+import type { Node } from '@tiptap/pm/model'
+import { extensions, setup } from './extensions.js'
+
+// Pixels, for 16px text. Replace them with the values of your CSS.
+const CHARACTER_WIDTH = 7.5
+const LINE_HEIGHT = 24
+const SPACE_BELOW = 16
+
+// Where each line starts, as an offset in the block
+function lineStarts(block: Node, contentWidth: number): number[] {
+  const charactersPerLine = Math.max(1, Math.floor(contentWidth / CHARACTER_WIDTH))
+  const starts: number[] = []
+
+  function addLines(textblock: Node, start: number) {
+    const lineCount = Math.max(1, Math.ceil(textblock.content.size / charactersPerLine))
+
+    for (let line = 0; line < lineCount; line += 1) {
+      starts.push(start + line * charactersPerLine)
+    }
+  }
+
+  if (block.isTextblock) {
+    addLines(block, 0)
+  }
+
+  block.descendants((node, position) => {
+    if (node.isTextblock) {
+      addLines(node, position + 1)
+    }
+  })
+
+  return starts
+}
+
+const measure: PageMeasurement = {
+  blockHeight(block, _blockIndex, contentWidth) {
+    // It holds the headers and takes no space in the text
+    if (block.type.name === 'sectionBreak') {
+      return 0
+    }
+
+    return lineStarts(block, contentWidth).length * LINE_HEIGHT + SPACE_BELOW
+  },
+  blockLines(block, blockIndex, contentWidth) {
+    if (block.type.name === 'sectionBreak') {
+      return null
+    }
+
+    const [, ...laterLines] = lineStarts(block, contentWidth)
+
+    return {
+      totalHeight: measure.blockHeight(block, blockIndex, contentWidth),
+      breaks: laterLines.map((offset, index) => ({
+        offset,
+        heightBefore: (index + 1) * LINE_HEIGHT,
+      })),
+    }
+  },
+}
+
+export function headingsWithPages(stored: JSONContent) {
+  const doc = createSourceSchema(extensions).nodeFromJSON(stored)
+  const { pages } = paginate({ sourceDoc: doc, extensions, setup, measure })
+  const headings: { text: string; page: string | undefined }[] = []
+
+  doc.descendants((node, position) => {
+    if (node.type.name === 'heading') {
+      // Behind the start of the heading, which can still count as the page before
+      headings.push({ text: node.textContent, page: pageAt(pages, position + 1)?.pageLabel })
+    }
+
+    // Skip headings in headers and footers
+    return node.type.name !== 'sectionBreak'
+  })
+
+  return { pageCount: pages.length, headings }
+}
+```
+
+我们对包含段落和列表、最多 39 页的文档进行了测试。当这三个值与 CSS 匹配时，每个标题的页码误差不超过一页。示例会高估表格高度，因为它会将每个单元格的行数依次相加。
+
+请按此处的方式传入 `setup`，因为 `paginate()` 不会从 `Pagination` 中读取它。
+
+## 需要测量的内容 [#what-to-measure]
+
+要更接近编辑器的结果，请用实际测量值替换估算值，并补上示例省略的函数：
+
+| 函数或字段 | 返回的内容                                                                            | 未提供时                                                                                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `blockHeight`     | 顶层块的高度及其下方的间距                                     | 必填                                                                                                                                                 |
+| `blockLines`      | 每一行的起始位置，以便拆分块                                          | `paginate()` 将整个块移到下一页，较长的块会溢出页面，`paginate()` 还会忽略段落中间的分页符 |
+| `blockMargins`    | 块上下的间距。下方间距与 `blockHeight` 包含的间距相同 | `paginate()` 不会在块上方添加间距                                                                                                                 |
+| `bandHeight`      | 页眉或页脚的高度                                                           | `paginate()` 假定页边距能容纳每个页眉和页脚                                                                                                 |
+| `notes`           | 脚注的高度                                                                    | `paginate()` 不会在引用脚注的页面上为它们预留空间                                                                             |
+
+所有高度都以像素为单位。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/guides/page-numbers-on-a-server.md. Change it there: the next sync overwrites edits made here. */}

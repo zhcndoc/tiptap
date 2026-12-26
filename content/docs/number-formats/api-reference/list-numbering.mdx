@@ -1,0 +1,159 @@
+---
+title: 列表编号
+description: ListNumbering 扩展的选项、它为列表添加的属性、层级字段，以及如何读取列表项的编号。
+keywords:
+  - ListNumbering
+  - multilevel list
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 列表编号 | Tiptap Number Formats 文档
+  description: ListNumbering 扩展的选项、它为列表添加的属性、层级字段，以及如何读取列表项的编号。
+  category: 编号格式
+---
+
+<Intro>
+查找 `ListNumbering` 扩展的选项、列表属性和层级字段。首次为列表设置样式时，请参阅[为列表编号](/docs/number-formats/guides/number-lists)。
+</Intro>
+
+## 选项 [#options]
+
+大多数应用只需设置 `defaultLevels`：
+
+```ts
+import { LIST_LEVELS, ListNumbering } from '@tiptap-pro/extension-number-formats'
+
+ListNumbering.configure({ defaultLevels: LIST_LEVELS.decimal })
+```
+
+使用 Pages 时，请省略 `ignore` 和 `continuationOf`，因为 Pages 会负责设置它们：
+
+| 选项           | 类型                                   | 默认值                         | 描述                                                                                                                             |
+| ---------------- | -------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `defaultLevels`  | `ListLevels \| null`                   | `null`                          | 所有没有独立层级设置的编号列表使用的层级                                                                              |
+| `levelsOf`       | `(list, lookup) => ListLevels \| null` | `null`                          | [命名列表样式](#a-list-style-that-all-its-lists-follow)的层级。如果列表有自己的层级设置，编辑器会使用列表本身的设置    |
+| `lookupOf`       | `(doc) => object \| null`              | `null`                          | 从文档读取 `levelsOf` 需要的内容，并通过 `lookup` 传入。每份文档只运行一次，无需为每个列表分别运行                     |
+| `types`          | `string[]`                             | `['orderedList']`               | 要编号的节点。如果您的编号列表使用其他名称，请修改此项                                                                 |
+| `levelTypes`     | `string[]`                             | `['orderedList', 'bulletList']` | 计入层级的节点。默认情况下，项目符号列表中的编号列表位于第 2 级                                         |
+| `ignore`         | `ListNumberingIgnore \| null`          | `null`                          | 用于在视图中拆分或重复列表的编辑器。对于拆分列表的后续部分返回 `'descend'`，对于重复节点返回 `true` |
+| `continuationOf` | `ListContinuationOf \| null`           | `null`                          | 拆分后的列表各部分共用的键，或 `null`                                                                         |
+
+全部选项的类型为 `ListNumberingOptions`。
+
+### 让多个列表遵循同一种列表样式 [#a-list-style-that-all-its-lists-follow]
+
+`setListLevels()` 将层级复制到列表上。若要在以后同时更改多个列表，请只在列表上存储样式名称，并通过 `levelsOf` 查找其层级：
+
+```ts
+import { ListNumbering } from '@tiptap-pro/extension-number-formats'
+import type { ListLevels } from '@tiptap-pro/extension-number-formats'
+import { Editor, Extension } from '@tiptap/core'
+import StarterKit from '@tiptap/starter-kit'
+
+const styles: Record<string, ListLevels> = {
+  contract: [{ template: '§ {1}' }, { template: '({2})' }],
+  appendix: [{ format: 'upperAlpha', template: 'Appendix {1}' }],
+}
+
+const ListStyle = Extension.create({
+  name: 'listStyle',
+  addGlobalAttributes() {
+    return [{ types: ['orderedList'], attributes: { listStyle: { default: null } } }]
+  },
+})
+
+const editor = new Editor({
+  element: document.querySelector('#editor'),
+  extensions: [
+    StarterKit,
+    ListStyle,
+    ListNumbering.configure({ levelsOf: list => styles[list.attrs.listStyle] ?? null }),
+  ],
+  content: '<ol><li>Rent</li><li>Deposit</li></ol>',
+})
+
+editor.commands.updateAttributes('orderedList', { listStyle: 'contract' })
+```
+
+使用[安装页面](/docs/number-formats/install)中的 CSS 后，列表会显示 § 1 和 § 2。更改代码中的 `contract` 时，编辑器会更新所有使用该样式的列表编号。
+
+## 列表属性 [#attributes-of-a-list]
+
+`ListNumbering` 为 `types` 中的节点添加三个属性，默认节点为 `orderedList`。`start` 由 Tiptap 自身提供。
+
+| 属性        | 类型                   | 在 HTML 中                   | 描述                                                                                                 |
+| ---------------- | ---------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `listLevels`     | `ListLevels \| null`   | `data-tt-list-levels`     | 此列表及其内部列表的层级                                                             |
+| `numberFormat`   | `NumberFormat \| null` | `data-tt-number-format`   | 仅用于此列表的格式。编辑器使用它代替层级格式                              |
+| `numberTemplate` | `string \| null`       | `data-tt-number-template` | 仅用于此列表的[模板](/docs/number-formats/api-reference/number-templates)。编辑器使用它代替层级模板 |
+
+使用 [`setListLevels()` 和 `setListLevel()`](/docs/number-formats/api-reference/commands) 设置它们，单个列表的设置请参阅[自定义列表编号](/docs/number-formats/guides/own-list-numbers)。
+
+## 层级字段 [#fields-of-a-level]
+
+`ListLevels` 是由 `ListLevel` 对象构成的数组，第 1 级排在最前面。所有字段均可选：
+
+| 字段      | 类型           | 默认值              | 描述                                                                                                            |
+| ---------- | -------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `format`   | `NumberFormat` | `'decimal'`          | 此层级编号的[格式](/docs/number-formats/api-reference/built-in-formats)，也适用于在更深层级的模板中显示该编号的情况         |
+| `template` | `string`       | 第 2 级为 `'{2}.'` | 编号周围的文本，采用[模板](/docs/number-formats/api-reference/number-templates)形式                                                     |
+| `start`    | `number`       | `1`                  | 此层级上每个列表的起始编号。如果列表自身的 `start` 不为 1，编辑器会采用该值 |
+| `restart`  | `boolean`      | `true`               | 设为 `false` 时，列表在同一个最外层列表内延续此层级上一个列表的编号           |
+
+## 读取指定位置的层级 [#read-the-levels-at-a-position]
+
+要在工具栏中显示光标所在的列表样式，请从编辑器的存储中调用 `levelsAt`。它使用扩展的选项：
+
+```ts
+const { doc, selection } = editor.state
+const current = editor.storage.listNumbering.levelsAt(doc, selection.from)
+```
+
+如果指定位置不在编号列表内，`levelsAt` 返回 `null`。否则结果类型为 `ListLevelsAt`：
+
+| 字段    | 类型                                     | 描述                                                                                                                          |
+| -------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `levels` | `ListLevels \| null`                     | 用于为列表编号的层级，没有时为 `null`。其中不包含列表的 `numberFormat` 和 `numberTemplate` |
+| `source` | `'list' \| 'style' \| 'default' \| null` | 层级来自列表本身、`levelsOf` 还是 `defaultLevels`。类型为 `ListLevelsSource`                            |
+| `depth`  | `number`                                 | 指定位置的层级，最外层为 1                                                                                       |
+| `node`   | `Node \| null`                           | `setListLevel()` 会更改的列表。对于通过 `levelsOf` 获取层级的项目符号列表，该值为 `null`                                     |
+| `pos`    | `number \| null`                         | 此列表的位置，没有列表时为 `null`                                                                                     |
+
+存储中还有两个供[列表样式菜单](/docs/number-formats/guides/list-style-menu)使用的条目。存储的类型为 `ListNumberingStorage`。
+
+| 名称       | 参数                  | 描述                                                                                  |
+| ---------- | -------------------------- | -------------------------------------------------------------------------------------------- |
+| `markerOf` | `doc`, `levels`, `numbers` | 列表项将显示的编号，例如 `LIST_LEVELS.legal` 配合 `[1, 2]` 时显示 `'Section 1.02'` |
+| `presets`  | 无                       | 与 `LIST_LEVELS` 相同的对象                                                             |
+
+未使用编辑器时，请调用 `listLevelsAt(doc, position, options)`。将传给 `ListNumbering.configure()` 的内容作为 `options` 传入。
+
+## 读取编号 [#read-the-numbers]
+
+文档不会存储列表项的编号。若要获取这些编号（例如用于文本导出），请将文档和选项传给 `listMarkersOf()`：
+
+```ts
+import { LIST_LEVELS, listMarkersOf } from '@tiptap-pro/extension-number-formats'
+
+const numbers = listMarkersOf(editor.state.doc, { defaultLevels: LIST_LEVELS.decimal })
+
+for (const { pos, marker } of numbers) {
+  console.log(marker, editor.state.doc.nodeAt(pos)?.firstChild?.textContent)
+}
+```
+
+结果不包含由浏览器编号的列表。每个条目的类型为 `ListMarker`。
+
+## 供 CSS 使用的数据属性 [#data-attributes-for-css]
+
+在编辑器中，`ListNumbering` 会将每个编号写入两个元素上的属性。`getHTML()` 不会返回其中任何一个属性。
+
+| 属性                 | 元素                                                                         | 用途                                                      |
+| ------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `data-tt-list-marker`     | 列表项                                                                   | 隐藏浏览器生成的编号                                 |
+| `data-tt-list-marker-box` | 列表项的第一段。如果列表项以其他内容开头，则为列表项本身 | 通过 `content: attr(data-tt-list-marker-box)` 显示编号 |
+
+[安装 Number Formats](/docs/number-formats/install) 中提供了相应的 CSS。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-number-formats/docs/api-reference/list-numbering.md. Change it there: the next sync overwrites edits made here. */}

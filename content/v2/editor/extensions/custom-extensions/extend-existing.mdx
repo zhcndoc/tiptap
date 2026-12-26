@@ -1,0 +1,625 @@
+---
+title: 添加到现有扩展
+meta:
+  title: 扩展扩展 | Tiptap 编辑器文档
+  description: 在 Tiptap 中扩展已存在的扩展，以添加新功能和特性。文档中有更多信息！
+  category: 编辑器
+---
+
+
+每个扩展都有一个 `extend()` 方法，该方法接受一个对象，包含您希望更改或添加的所有内容。
+
+假设您想更改项目符号列表的键盘快捷键。您应该首先查看扩展的源代码，在本例中是 [`BulletList` 节点](https://github.com/ueberdosis/tiptap/blob/main/packages/extension-bullet-list/src/bullet-list.ts)。对于覆盖键盘快捷键的示例，您的代码可以如下所示：
+
+```js
+// 1. Import the extension
+import BulletList from '@tiptap/extension-bullet-list'
+
+// 2. Overwrite the keyboard shortcuts
+const CustomBulletList = BulletList.extend({
+  addKeyboardShortcuts() {
+    return {
+      'Mod-l': () => this.editor.commands.toggleBulletList(),
+    }
+  },
+})
+
+// 3. Add the custom extension to your editor
+new Editor({
+  extensions: [
+    CustomBulletList(),
+    // …
+  ],
+})
+```
+
+对现有扩展的每个方面都适用相同的原则，除了名称。让我们看看您可以通过扩展方法更改的所有内容。我们在每个示例中重点关注一个方面，但您也可以结合所有这些示例，并在一个 `extend()` 调用中更改多个方面。
+
+## 名称 [#name]
+
+扩展名称在很多地方被使用，改变它并不是很容易。如果您想更改现有扩展的名称，您可以复制整个扩展并在所有出现的地方更改名称。
+
+扩展名称也是 JSON 的一部分。如果您 [以 JSON 存储内容](/docs/v2/guides/output-json-html#option-1-json)，您也需要在这里更改名称。
+
+## 优先级 [#priority]
+
+优先级定义扩展注册的顺序。默认优先级为 `100`，大多数扩展都是这个值。具有更高优先级的扩展将更早加载。
+
+```js
+import Link from '@tiptap/extension-link'
+
+const CustomLink = Link.extend({
+  priority: 1000,
+})
+```
+
+扩展加载的顺序影响两个方面：
+
+1. ### 插件顺序 [#plugin-order]
+
+优先级较高的扩展所提供的 ProseMirror 插件会先运行。
+
+2. ### 模式顺序 [#schema-order]
+
+例如，[`Link`](/docs/v2/editor/extensions/marks/link) 标记具有更高的优先级，这意味着它将被渲染为 `<a href="…"><strong>Example</strong></a>` 而不是 `<strong><a href="…">Example</a></strong>`。
+
+## 设置 [#settings]
+
+所有设置都可以通过扩展进行配置，但是如果您想更改默认设置，例如为其他开发人员在 Tiptap 上提供一个库，您可以这样做：
+
+```js
+import Heading from '@tiptap/extension-heading'
+
+const CustomHeading = Heading.extend({
+  addOptions() {
+    return {
+      ...this.parent?.(),
+      levels: [1, 2, 3],
+    }
+  },
+})
+```
+
+## 存储 [#storage]
+
+在某些时候，您可能想在扩展实例中保存一些数据。该数据是可变的。您可以在扩展中通过 `this.storage` 访问它。
+
+```js
+import { Extension } from '@tiptap/core'
+
+const CustomExtension = Extension.create({
+  name: 'customExtension',
+
+  addStorage() {
+    return {
+      awesomeness: 100,
+    }
+  },
+
+  onUpdate() {
+    this.storage.awesomeness += 1
+  },
+})
+```
+
+在扩展外部，您可以通过 `editor.storage` 访问。确保每个扩展都有一个唯一的名称。
+
+```js
+const editor = new Editor({
+  extensions: [CustomExtension],
+})
+
+const awesomeness = editor.storage.customExtension.awesomeness
+```
+
+## 架构 [#schema]
+
+Tiptap 使用严格的架构，配置内容可以如何结构化、嵌套、行为及更多。您可以 [更改现有扩展的所有架构方面](/docs/v2/editor/core-concepts/schema)。让我们通过一些常见用例进行介绍。
+
+默认的 `Blockquote` 扩展可以包装其他节点，如标题。如果您只想允许段落在您的引用块中，请相应地设置 `content` 属性：
+
+```js
+// 引用块只能包含段落
+import Blockquote from '@tiptap/extension-blockquote'
+
+const CustomBlockquote = Blockquote.extend({
+  content: 'paragraph*',
+})
+```
+
+模式甚至允许您让节点可拖动，这就是 `draggable` 选项的用途。它默认为 `false`，但您可以覆盖它。
+
+```js
+// 可拖动的段落
+import Paragraph from '@tiptap/extension-paragraph'
+
+const CustomParagraph = Paragraph.extend({
+  draggable: true,
+})
+```
+
+这只是两个小例子，[底层的 ProseMirror 模式](https://prosemirror.net/docs/ref/#model.SchemaSpec)实际上非常强大。
+
+## 属性 [#attributes]
+
+您可以使用属性在内容中存储附加信息。假设您想扩展默认的 `Paragraph` 节点以具有不同的颜色：
+
+```js
+const CustomParagraph = Paragraph.extend({
+  addAttributes() {
+    // 返回一个包含属性配置的对象
+    return {
+      color: {
+        default: 'pink',
+      },
+    }
+  },
+})
+
+// 结果:
+// <p color="pink">示例文本</p>
+```
+
+这样就足以让 Tiptap 识别新属性，并将 `'pink'` 设为默认值。默认情况下，所有属性都会渲染为 HTML 属性，并在初始化时从内容中解析。
+
+让我们继续使用颜色示例，假设您想添加一个内联样式以实际改变文本的颜色。使用 `renderHTML` 函数，您可以返回将在输出中呈现的 HTML 属性。
+
+此示例根据 `color` 的值添加一个 HTML style 属性：
+
+```js
+const CustomParagraph = Paragraph.extend({
+  addAttributes() {
+    return {
+      color: {
+        default: null,
+        // 获取属性值
+        renderHTML: (attributes) => {
+          // …并返回一个包含 HTML 属性的对象。
+          return {
+            style: `color: ${attributes.color}`,
+          }
+        },
+      },
+    }
+  },
+})
+
+// 结果:
+// <p style="color: pink">示例文本</p>
+```
+
+您还可以控制如何从 HTML 中解析属性。也许您想将颜色存储在名为 `data-color` 的属性中（而不仅仅是 `color`），以下是这样做的方式：
+
+```js
+const CustomParagraph = Paragraph.extend({
+  addAttributes() {
+    return {
+      color: {
+        default: null,
+        // 自定义 HTML 解析（例如，加载初始内容）
+        parseHTML: (element) => element.getAttribute('data-color'),
+        // …并自定义 HTML 呈现。
+        renderHTML: (attributes) => {
+          return {
+            'data-color': attributes.color,
+            style: `color: ${attributes.color}`,
+          }
+        },
+      },
+    }
+  },
+})
+
+// 结果:
+// <p data-color="pink" style="color: pink">示例文本</p>
+```
+
+您可以完全禁用属性的渲染，使用 `rendered: false`。
+
+### 扩展现有属性 [#extend-existing-attributes]
+
+如果您想向扩展添加一个属性并保留现有属性，您可以通过 `this.parent()` 访问它们。
+
+在某些情况下，它是未定义的，因此请确保检查这种情况，或使用可选链 `this.parent?.()`
+
+```js
+const CustomTableCell = TableCell.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      myCustomAttribute: {
+        // …
+      },
+    }
+  },
+})
+```
+
+## 全局属性 [#global-attributes]
+
+属性可以同时应用于多个扩展。这对于文本对齐、行高、颜色、字体系列和其他样式相关属性非常有用。
+
+仔细查看 [`TextAlign`](/docs/v2/editor/extensions/functionality/textalign) 扩展的 [完整源代码](https://github.com/ueberdosis/tiptap/tree/main/packages/extension-text-align)，以查看更复杂的示例。但这里是其工作的简单介绍：
+
+```js
+import { Extension } from '@tiptap/core'
+
+const TextAlign = Extension.create({
+  addGlobalAttributes() {
+    return [
+      {
+        // 扩展以下扩展
+        types: ['heading', 'paragraph'],
+        // …添加这些属性
+        attributes: {
+          textAlign: {
+            default: 'left',
+            renderHTML: (attributes) => ({
+              style: `text-align: ${attributes.textAlign}`,
+            }),
+            parseHTML: (element) => element.style.textAlign || 'left',
+          },
+        },
+      },
+    ]
+  },
+})
+```
+
+## 渲染 HTML [#render-html]
+
+使用 `renderHTML` 函数，您可以控制扩展如何渲染为 HTML。我们向其传递一个包含所有本地属性、全局属性和配置的 CSS 类的属性对象。以下是来自 `Bold` 扩展的示例：
+
+```js
+renderHTML({ HTMLAttributes }) {
+  return ['strong', HTMLAttributes, 0]
+},
+```
+
+数组中的第一个值应为 HTML 标签的名称。如果第二个元素是一个对象，则将其解释为一组属性。后面的任何元素都将作为子元素渲染。
+
+数字零（表示空洞）用于指示内容应插入的位置。让我们看看 `CodeBlock` 扩展的渲染，其中包含两个嵌套标签：
+
+```js
+renderHTML({ HTMLAttributes }) {
+  return ['pre', ['code', HTMLAttributes, 0]]
+},
+```
+
+如果您想在此处添加一些特定属性，请从 `@tiptap/core` 中导入 `mergeAttributes` 辅助函数：
+
+```js
+import { mergeAttributes } from '@tiptap/core'
+
+// ...
+
+renderHTML({ HTMLAttributes }) {
+  return ['a', mergeAttributes(HTMLAttributes, { rel: this.options.rel }), 0]
+},
+```
+
+## 解析 HTML [#parse-html]
+
+`parseHTML()` 函数尝试从 HTML 加载编辑器文档。该函数将 HTML DOM 元素作为参数传递，并且预计返回一个包含属性及其值的对象。这是来自 [`Bold`](/docs/v2/editor/extensions/marks/bold) 标记的简化示例：
+
+```js
+parseHTML() {
+  return [
+    {
+      tag: 'strong',
+    },
+  ]
+},
+```
+
+这定义了一条规则，将所有 `<strong>` 标签转换为 `Bold` 标记。但您可以更高级，这里是该扩展的完整示例：
+
+```js
+parseHTML() {
+  return [
+    // <strong>
+    {
+      tag: 'strong',
+    },
+    // <b>
+    {
+      tag: 'b',
+      getAttrs: node => node.style.fontWeight !== 'normal' && null,
+    },
+    // <span style="font-weight: bold"> 和 <span style="font-weight: 700">
+    {
+      style: 'font-weight',
+      getAttrs: value => /^(bold(er)?|[5-9]\d{2,})$/.test(value as string) && null,
+    },
+  ]
+},
+```
+
+这会检查 `<strong>` 和 `<b>` 标签，以及任何通过行内样式将 `font-weight` 设为粗体的 HTML 标签。
+
+如您所见，您可以选择性地传递一个 `getAttrs` 回调，以添加更复杂的检查，例如针对特定的 HTML 属性。回调会传递 HTML DOM 节点，检查 `style` 属性时再传递值。
+
+想知道这里的 `&& null` 有什么作用？[检查成功时，ProseMirror 期望返回 `null` 或 `undefined`。](https://prosemirror.net/docs/ref/version/0.18.0.html#model.ParseRule.getAttrs)
+
+[将 `priority` 传递给规则](https://prosemirror.net/docs/ref/version/0.18.0.html#model.ParseRule.priority) 以解决与其他扩展的冲突，例如，如果您构建了一个自定义扩展，该扩展搜索具有类属性的段落，但您已经使用了默认段落扩展。
+
+### 使用 getAttrs [#using-getattrs]
+
+在示例中您可能注意到的 `getAttrs` 函数有两个目的：
+
+1. 检查 HTML 属性以确定规则是否匹配（以及是否从该 HTML 创建标记或节点）。当函数返回 `false` 时，它不匹配。
+2. 获取 DOM 元素并使用 HTML 属性相应地设置您的标记或节点属性：
+
+```js
+parseHTML() {
+  return [
+    {
+      tag: 'span',
+      getAttrs: element => {
+        // 检查元素是否具有属性
+        element.hasAttribute('style')
+        // 获取内联样式
+        element.style.color
+        // 获取特定属性
+        element.getAttribute('data-color')
+      },
+    },
+  ]
+},
+```
+
+您可以返回一个对象，属性作为键，并且解析值以设置您的标记或节点属性。我们建议将 `parseHTML` 使用在 `addAttributes()` 内，这样可以使代码更清晰。
+
+```js
+addAttributes() {
+  return {
+    color: {
+      // 根据 `data-color` 属性的值设置颜色属性
+      parseHTML: element => element.getAttribute('data-color'),
+    }
+  }
+},
+```
+
+在 [ProseMirror 参考](https://prosemirror.net/docs/ref/#model.ParseRule) 中了解有关 `getAttrs` 和所有其他 `ParseRule` 属性的更多信息。
+
+## 命令 [#commands]
+
+```js
+import Paragraph from '@tiptap/extension-paragraph'
+
+const CustomParagraph = Paragraph.extend({
+  addCommands() {
+    return {
+      paragraph:
+        () =>
+        ({ commands }) => {
+          return commands.setNode('paragraph')
+        },
+    }
+  },
+})
+```
+
+<Callout title="在 addCommands 内部使用 commands 参数" type="warning">
+  要在 `addCommands` 内部访问其他命令，请使用传递给它的 `commands` 参数。
+</Callout>
+
+## 键盘快捷键 [#keyboard-shortcuts]
+
+大多数核心扩展都提供了合理的默认键盘快捷键。不过，根据您要构建的功能，您可能希望更改它们。使用 `addKeyboardShortcuts()` 方法可以覆盖预定义的快捷键映射：
+
+```js
+// Change the bullet list keyboard shortcut
+import BulletList from '@tiptap/extension-bullet-list'
+
+const CustomBulletList = BulletList.extend({
+  addKeyboardShortcuts() {
+    return {
+      'Mod-l': () => this.editor.commands.toggleBulletList(),
+    }
+  },
+})
+```
+
+## 输入规则 [#input-rules]
+
+使用输入规则，您可以定义正则表达式以监听用户输入。它们用于 Markdown 快捷方式，例如将文本 `(c)` 转换为 `©`（还有许多其他用途）与 [`Typography`](/docs/v2/editor/extensions/functionality/typography) 扩展一起使用。对于标记，使用 `markInputRule` 辅助函数，对于节点，使用 `nodeInputRule`。
+
+默认情况下，位于两侧的波浪号之间的文本会转换为 ~~删除线文本~~。如果您认为在每边只需一个波浪号就足够了，可以像这样覆盖输入规则：
+
+```js
+// Use the ~single tilde~ markdown shortcut
+import Strike from '@tiptap/extension-strike'
+import { markInputRule } from '@tiptap/core'
+
+// Default:
+// const inputRegex = /(?:^|\s)((?:~~)((?:[^~]+))(?:~~))$/
+
+// New:
+const inputRegex = /(?:^|\s)((?:~)((?:[^~]+))(?:~))$/
+
+const CustomStrike = Strike.extend({
+  addInputRules() {
+    return [
+      markInputRule({
+        find: inputRegex,
+        type: this.type,
+      }),
+    ]
+  },
+})
+```
+
+## 粘贴规则 [#paste-rules]
+
+粘贴规则的工作方式与输入规则（见上文）相似。但不同之处在于，它们应用于粘贴的内容，而不是监听用户输入。
+
+正则表达式有一个微小的区别。输入规则通常以 `$` 符号结束（这意味着“在行尾断言位置”），而粘贴规则通常浏览所有内容，不带该 `$` 符号。
+
+将上面的示例应用到粘贴规则后，结果如下。
+
+```js
+// Check pasted content for the ~single tilde~ markdown syntax
+import Strike from '@tiptap/extension-strike'
+import { markPasteRule } from '@tiptap/core'
+
+// Default:
+// const pasteRegex = /(?:^|\s)((?:~~)((?:[^~]+))(?:~~))/g
+
+// New:
+const pasteRegex = /(?:^|\s)((?:~)((?:[^~]+))(?:~))/g
+
+const CustomStrike = Strike.extend({
+  addPasteRules() {
+    return [
+      markPasteRule({
+        find: pasteRegex,
+        type: this.type,
+      }),
+    ]
+  },
+})
+```
+
+## 事件 [#events]
+
+您甚至可以将[事件监听器](/docs/v2/editor/api/events)移到单独的扩展中。以下示例包含所有事件的监听器：
+
+```js
+import { Extension } from '@tiptap/core'
+
+const CustomExtension = Extension.create({
+  onCreate() {
+    // The editor is ready.
+  },
+  onUpdate() {
+    // The content has changed.
+  },
+  onSelectionUpdate({ editor }) {
+    // The selection has changed.
+  },
+  onTransaction({ transaction }) {
+    // The editor state has changed.
+  },
+  onFocus({ event }) {
+    // The editor is focused.
+  },
+  onBlur({ event }) {
+    // The editor isn’t focused anymore.
+  },
+  onDestroy() {
+    // The editor is being destroyed.
+  },
+})
+```
+
+## 这有什么可用的？ [#whats-available-in-this]
+
+这些扩展不是类，但您在扩展中的 `this` 处仍然可以访问一些重要内容。
+
+```js
+// Name of the extension, for example 'bulletList'
+this.name
+
+// Editor instance
+this.editor
+
+// ProseMirror type
+this.type
+
+// Object with all settings
+this.options
+
+// Everything that’s in the extended extension
+this.parent
+```
+
+## ProseMirror 插件（高级） [#prosemirror-plugins-advanced]
+
+毕竟 Tiptap 基于 ProseMirror 构建，而 ProseMirror 也提供了相当强大的插件 API。要直接访问它，请使用 `addProseMirrorPlugins()`。
+
+### 现有插件 [#existing-plugins]
+
+您可以将现有的 ProseMirror 插件包装在 Tiptap 扩展中，如下面的示例所示。
+
+```js
+import { history } from '@tiptap/pm/history'
+
+const History = Extension.create({
+  addProseMirrorPlugins() {
+    return [
+      history(),
+      // …
+    ]
+  },
+})
+```
+
+### 访问 ProseMirror API [#access-the-prosemirror-api]
+
+要监听点击、双击或粘贴内容等事件，可以将[事件处理程序](https://prosemirror.net/docs/ref/#view.EditorProps)传给[编辑器](/docs/v2/editor/api/events)的 `editorProps`。
+
+也可以将它们添加到 Tiptap 扩展中，如下例所示。
+
+```js
+import { Extension } from '@tiptap/core'
+import { Plugin, PluginKey } from '@tiptap/pm/state'
+
+export const EventHandler = Extension.create({
+  name: 'eventHandler',
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey('eventHandler'),
+        props: {
+          handleClick(view, pos, event) {
+            /* … */
+          },
+          handleDoubleClick(view, pos, event) {
+            /* … */
+          },
+          handlePaste(view, event, slice) {
+            /* … */
+          },
+          // … and many, many more.
+          // Here is the full list: https://prosemirror.net/docs/ref/#view.EditorProps
+        },
+      }),
+    ]
+  },
+})
+```
+
+## 节点视图（高级） [#node-views-advanced]
+
+对于高级用例，比如需要在节点内部执行 JavaScript，例如渲染一个围绕图像的复杂界面，你需要了解节点视图。
+
+它们非常强大，但也很复杂。简单来说，你需要返回一个父 DOM 元素和一个内容应该渲染到的 DOM 元素。查看以下简化示例：
+
+```js
+import Image from '@tiptap/extension-image'
+
+const CustomImage = Image.extend({
+  addNodeView() {
+    return () => {
+      const container = document.createElement('div')
+
+      container.addEventListener('click', (event) => {
+        alert('clicked on the container')
+      })
+
+      const content = document.createElement('div')
+      container.append(content)
+
+      return {
+        dom: container,
+        contentDOM: content,
+      }
+    }
+  },
+})
+```
+
+关于节点视图有很多内容需要学习，因此请前往我们指南中关于节点视图的[专门部分](/docs/v2/editor/extensions/custom-extensions/node-views)获取更多信息。如果你正在寻找一个实际的例子，查看 [`TaskItem`](/docs/v2/editor/extensions/nodes/task-item) 节点的源代码。这个节点使用节点视图来渲染复选框。

@@ -1,0 +1,209 @@
+---
+title: 添加按钮以更改文本对齐
+meta:
+  title: 文本对齐按钮 | Tiptap UI 组件
+  description: 使用这个按钮 UI 组件在 Tiptap 编辑器中更改文本对齐方式。更多内容请查看文档！
+  category: UI 组件
+component:
+  name: 文本对齐按钮
+  description: 通过按钮在文本对齐选项之间切换
+  type: component
+  isFree: true
+  isCloud: false
+  isOpen: true
+  isNew: false
+  icon: AlignLeft
+tags:
+  - type: mit
+---
+
+
+专为 Tiptap 编辑器设计、提供完整无障碍支持的文本对齐按钮。轻松设置文本左对齐、居中、右对齐或两端对齐，支持键盘快捷键和灵活的自定义选项。
+
+<CodeDemo isScrollable src="https://template.tiptap.dev/preview/tiptap-ui/text-align-button" />
+
+## 安装 [#installation]
+
+您可以通过 Tiptap CLI（适用于 Vite 或 Next.js）添加该组件。
+
+```bash
+npx @tiptap/cli@latest add text-align-button
+```
+
+## 组件 [#components]
+
+### `<TextAlignButton />` [#lesstextalignbutton-greater]
+
+预构建的 React 组件，用于将文本设为指定的对齐方式。
+
+#### Usage
+
+```tsx
+import { EditorContent, EditorContext, useEditor } from '@tiptap/react'
+import { StarterKit } from '@tiptap/starter-kit'
+import { TextAlign } from '@tiptap/extension-text-align'
+import { TextAlignButton } from '@/components/tiptap-ui/text-align-button'
+
+export default function MyEditor() {
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [StarterKit, TextAlign.configure({ types: ['heading', 'paragraph'] })],
+    content: `
+        <p>Try selecting a paragraph and clicking one of the text alignment buttons.</p>
+        <p style="text-align: left">Left-aligned text.</p>
+        <p style="text-align: center">Center-aligned text.</p>
+        <p style="text-align: right">Right-aligned text.</p>
+        <p style="text-align: justify">Justified text.</p>
+        `,
+  })
+
+  return (
+    <EditorContext.Provider value={{ editor }}>
+      <TextAlignButton
+        editor={editor}
+        align="left"
+        text="Left"
+        hideWhenUnavailable={true}
+        showShortcut={true}
+        onAligned={() => console.log('Text aligned!')}
+      />
+      <TextAlignButton align="center" />
+      <TextAlignButton align="right" />
+      <TextAlignButton align="justify" />
+
+      <EditorContent editor={editor} role="presentation" />
+    </EditorContext.Provider>
+  )
+}
+```
+
+#### 属性 [#props]
+
+| 名称                  | 类型             | 默认值     | 描述                                                       |
+| --------------------- | ---------------- | ----------- | ----------------------------------------------------------------- |
+| `editor`              | `Editor \| null` | `undefined` | Tiptap 编辑器实例                                        |
+| `align`               | `TextAlign`      | `required`  | 对齐类型（`"left"`、`"center"`、`"right"`、`"justify"`） |
+| `text`                | `string`         | `undefined` | 按钮的可选文本标签                                |
+| `hideWhenUnavailable` | `boolean`        | `false`     | 对齐功能不可用时隐藏按钮                  |
+| `onAligned`           | `() => void`     | `undefined` | 成功更改对齐方式后触发的回调                |
+| `showShortcut`        | `boolean`        | `false`     | 显示键盘快捷键徽章（如有）                    |
+
+## 钩子 [#hooks]
+
+### `useTextAlign()`
+
+用于构建自定义文本对齐按钮的 Hook，可完全控制渲染和行为。
+
+#### Usage [#usage-1]
+
+```tsx
+function MyTextAlignButton() {
+  const { isVisible, isActive, canAlign, handleTextAlign, label, shortcutKeys, Icon } =
+    useTextAlign({
+      editor: myEditor,
+      align: 'center',
+      hideWhenUnavailable: true,
+      onAligned: () => console.log('Text aligned!'),
+    })
+
+  if (!isVisible) return null
+
+  return (
+    <button
+      onClick={handleTextAlign}
+      disabled={!canAlign}
+      aria-label={label}
+      aria-pressed={isActive}
+    >
+      <Icon />
+      {label}
+      {shortcutKeys && <Badge>{parseShortcutKeys({ shortcutKeys })}</Badge>}
+    </button>
+  )
+}
+```
+
+#### 属性 [#props-1]
+
+| 名称                  | 类型             | 默认值     | 描述                                        |
+| --------------------- | ---------------- | ----------- | -------------------------------------------------- |
+| `editor`              | `Editor \| null` | `undefined` | Tiptap 编辑器实例                         |
+| `align`               | `TextAlign`      | `required`  | 要应用的对齐类型                        |
+| `hideWhenUnavailable` | `boolean`        | `false`     | 对齐功能不可用时隐藏按钮     |
+| `onAligned`           | `() => void`     | `undefined` | 成功更改对齐方式后触发的回调 |
+
+#### 返回值 [#return-values]
+
+| 名称              | 类型            | 描述                                   |
+| ----------------- | --------------- | --------------------------------------------- |
+| `isVisible`       | `boolean`       | 是否渲染按钮         |
+| `isActive`        | `boolean`       | 当前是否已启用指定的对齐方式 |
+| `canAlign`        | `boolean`       | 当前是否允许设置文本对齐方式        |
+| `handleTextAlign` | `() => boolean` | 设置文本对齐方式的函数                |
+| `label`           | `string`        | 按钮的无障碍标签文本          |
+| `shortcutKeys`    | `string`        | 指定对齐方式的键盘快捷键  |
+| `Icon`            | `React.FC`      | 文本对齐按钮的图标组件      |
+
+## 工具函数 [#utilities]
+
+### `canSetTextAlign(editor, align)`
+
+检查当前编辑器状态下能否设置指定的文本对齐方式。
+
+```tsx
+import { canSetTextAlign } from '@/components/tiptap-ui/text-align-button'
+
+const canAlign = canSetTextAlign(editor, 'center') // Check if center alignment can be set
+```
+
+### `setTextAlign(editor, align)`
+
+通过编程方式将文本设为指定的对齐方式。
+
+```tsx
+import { setTextAlign } from '@/components/tiptap-ui/text-align-button'
+
+const success = setTextAlign(editor, 'right')
+if (success) {
+  console.log('Text aligned to right successfully!')
+}
+```
+
+### `isTextAlignActive(editor, align)`
+
+检查当前是否已启用指定的文本对齐方式。
+
+```tsx
+import { isTextAlignActive } from '@/components/tiptap-ui/text-align-button'
+
+const active = isTextAlignActive(editor, 'justify')
+```
+
+## 键盘快捷键 [#keyboard-shortcuts]
+
+每种对齐方式都有自己的键盘快捷键：
+
+- **Cmd/Ctrl + Shift + L**：左对齐
+- **Cmd/Ctrl + Shift + E**：居中对齐
+- **Cmd/Ctrl + Shift + R**：右对齐
+- **Cmd/Ctrl + Shift + J**：两端对齐
+
+TextAlign 扩展注册了这些快捷键。
+
+## Requirements
+
+### Dependencies
+
+- `@tiptap/react` - Tiptap React 核心集成
+- `@tiptap/extension-text-align` - 文本对齐扩展
+
+### 引用的组件 [#referenced-components]
+
+- `use-tiptap-editor`（钩子）
+- `button`（原语）
+- `badge`（基础组件）
+- `tiptap-utils`（库）
+- `align-left-icon`（图标）
+- `align-center-icon`（图标）
+- `align-right-icon`（图标）
+- `align-justify-icon`（图标）

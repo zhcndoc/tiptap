@@ -1,0 +1,96 @@
+---
+title: 为列表编号
+description: 对整个编辑器中的所有列表或单个列表使用 1.、1.1.、1.1.1. 或其他样式编号。
+keywords:
+  - multilevel list
+  - nested list
+  - legal numbering
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 为列表编号 | Tiptap Number Formats 文档
+  description: 对整个编辑器中的所有列表或单个列表使用 1.、1.1.、1.1.1. 或其他样式编号。
+  category: 编号格式
+---
+
+<Intro>
+将编辑器中的所有列表编号为 1.、1.1. 和 1.1.1.，或为单个列表设置独立的样式，例如 Article I. 和 Section 1.01。只有添加了[安装页面](/docs/number-formats/install)中的扩展和 CSS 后，编辑器才会显示编号。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/NumberFormatsLists" caption={<>为列表选择另一种样式，然后在某个列表项中按 Tab，让它下移一级。</>} />
+
+## 所有列表 [#every-list]
+
+要用相同方式为所有列表编号，请将 `defaultLevels` 设为一种[列表样式](#list-styles)：
+
+```ts
+import { LIST_LEVELS, ListNumbering } from '@tiptap-pro/extension-number-formats'
+
+ListNumbering.configure({ defaultLevels: LIST_LEVELS.decimal })
+```
+
+列表样式描述列表的各个层级。第 1 级是最外层列表，第 2 级是它内部的列表。
+
+## 单个列表 [#one-list]
+
+若要让用户通过按钮设置光标所在列表的样式，请调用：
+
+```ts
+import { LIST_LEVELS } from '@tiptap-pro/extension-number-formats'
+
+editor.chain().focus().setListLevels(LIST_LEVELS.legal).run()
+```
+
+命令会更改整个列表及其内部的所有列表，文档会存储该样式。如果您曾为内部的某个列表设置[独立编号](/docs/number-formats/guides/own-list-numbers)，该命令会将其移除。
+
+如果光标不在编号列表内，命令不执行任何操作。要在此时禁用按钮，请检查 `editor.can().setListLevels(LIST_LEVELS.legal)`。
+
+## 列表样式 [#list-styles]
+
+`LIST_LEVELS` 包含以下样式，例如 `LIST_LEVELS.outline`。您也可以[构建自己的样式](/docs/number-formats/guides/own-list-numbers)。
+
+| 样式           | 第 1 级    | 第 2 级      | 第 3 级 | 第 4 级  |
+| --------------- | ---------- | ------------ | ------- | -------- |
+| `numbered`      | 1.         | a.           | i.      | 1.       |
+| `letters`       | A.         | a.           | i.      | A.       |
+| `zeroPadded`    | 01.        | a.           | i.      | 01.      |
+| `parenthesized` | 1)         | a)           | i)      | (1)      |
+| `decimal`       | 1.         | 1.1.         | 1.1.1.  | 1.1.1.1. |
+| `outline`       | I.         | A.           | 1.      | a)       |
+| `legal`         | Article I. | Section 1.01 | (a)     | (i)      |
+
+要在下拉菜单中提供这些样式，请构建[列表样式菜单](/docs/number-formats/guides/list-style-menu)。
+
+## 普通数字 [#plain-numbers]
+
+要移除光标所在列表的样式，请传入 `null`：
+
+```ts
+editor.chain().focus().setListLevels(null).run()
+```
+
+列表的各个层级会重新显示 1.、2.、3.，如果已设置 `defaultLevels`，则会显示其中的样式。
+
+## 较长的编号 [#long-numbers]
+
+Section 1.01 这样的编号比安装页面中的缩进更宽，浏览器会将对应列表项的第一行向右移。请在安装页面的 CSS 后添加以下 CSS，为这类列表腾出更多空间：
+
+```css
+.tiptap ol:has(> li[data-tt-list-marker^='Article']),
+.tiptap ol:has(> li[data-tt-list-marker^='Section']) {
+  --list-indent: 6.5rem;
+}
+```
+
+此 CSS 通过编号开头的文本选择列表，因此其他列表的缩进不会变化。如果列表中包含 10.12.3. 这样的编号，请改为增大安装页面 CSS 中的 `--list-indent`。
+
+## 分页中的列表 [#lists-on-pages]
+
+在使用 [Pages](/docs/pages/overview) 的编辑器中，如果列表延续到下一页，其编号也会在下一页继续。像在其他编辑器中一样添加 `ListNumbering` 和 CSS 即可。
+
+滚动到第一页之后，再更改列表样式：
+
+<CodeDemo isPro path="/Extensions/PaginationNumberFormats" />
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-number-formats/docs/guides/number-lists.md. Change it there: the next sync overwrites edits made here. */}

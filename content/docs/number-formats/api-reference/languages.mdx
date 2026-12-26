@@ -1,0 +1,67 @@
+---
+title: 语言字段
+description: 用其他语言拼写数字时，传给 defineNumberLanguage() 的对象的字段。
+keywords:
+  - NumberLanguage
+  - defineNumberLanguage
+  - ordinal
+  - cardinal
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 语言字段 | Tiptap Number Formats 文档
+  description: 用其他语言拼写数字时，传给 defineNumberLanguage() 的对象的字段。
+  category: 编号格式
+---
+
+<Intro>
+语言是一个类型为 `NumberLanguage` 的对象，包含表示 1 至 999,999 的词语和规则。将它与语言标签一起传给 `defineNumberLanguage()`。[添加语言](/docs/number-formats/formats/language)中有完整示例，并说明了适用的语言。
+</Intro>
+
+`'sv'` 这样的标签也适用于相应的地区变体，例如 `sv-FI`。使用同一标签再次调用会替换首次调用的定义，使用 `'en'` 和 `'de'` 则会替换内置语言。
+
+## 文字 [#words]
+
+| 字段              | 类型                                                   | 默认值  | 描述                                                                                     |
+| ------------------ | ------------------------------------------------------ | -------- | ----------------------------------------------------------------------------------------------- |
+| `units`            | `string[]`                                             | 必填 | 1 到 19 的词语，各自存放在对应数字的索引处。不使用索引 0                                  |
+| `tens`             | `string[]`                                             | 必填 | 20、30 直到 90 的词语，存放在索引 2 到 9 处。不使用索引 0 和 1                         |
+| `hundred`          | `string`                                               | 必填 | 表示百的词                                                                            |
+| `thousand`         | `string`                                               | 必填 | 表示千的词                                                                           |
+| `join`             | `string`                                               | 必填 | 词语之间的文本，例如“one hundred two”中的 `' '`。可以为空                    |
+| `tensAndUnits`     | `{ order: 'tensFirst' \| 'unitsFirst', join: string }` | 必填 | 21 等数字中十位与个位的顺序及两者之间的文本，例如“twenty-one”中的 `'-'`                    |
+| `unitsInCompounds` | `Record<number, string>`                               | 无     | 在另一个词前会变形的个位数词，例如“einhundert”使用 `{ 1: 'ein' }`，而 1 单独出现时是“eins” |
+
+## 序数词 [#ordinal-words]
+
+`ordinal` 字段为必填项。它将数字的最后一个词变为序数词，例如将“four”变为“fourth”。Number Formats 按以下顺序检查字段，采用第一个适合该词的字段：
+
+| 字段        | 类型                     | 默认值  | 描述                                                                            |
+| ------------ | ------------------------ | -------- | -------------------------------------------------------------------------------------- |
+| `words`      | `Record<string, string>` | 无     | 有独立形式的词，例如 `{ one: 'first' }`                             |
+| `endings`    | `[string, string][]`     | 无     | 要替换的词尾，例如“twentieth”使用 `['y', 'ieth']`。采用最长的匹配项 |
+| `unitSuffix` | `string`                 | `suffix` | 最后一个词属于 `units` 时使用的词尾，例如德语“vierte”中的 `'te'`     |
+| `suffix`     | `string`                 | 必填 | 所有其他词使用的词尾，例如 `'th'`                                         |
+
+## 用数字表示的序数 [#ordinals-with-digits]
+
+`ordinalNumber` 字段为必填项。它用于输出 1st、2nd 和 11th 等数字：
+
+| 字段                 | 类型                     | 默认值  | 描述                                                                 |
+| --------------------- | ------------------------ | -------- | --------------------------------------------------------------------------- |
+| `suffix`              | `string`                 | 必填 | 数字后的文本，例如 `'th'`                                   |
+| `byLastDigit`         | `Record<number, string>` | 无     | 根据末位数字改用的文本，例如 `{ 1: 'st', 2: 'nd', 3: 'rd' }`      |
+| `exceptLastTwoDigits` | `number[]`               | 无     | 无论末位数字为何都使用 `suffix` 的末两位数组合，例如“11th”对应的 `[11, 12, 13]` |
+
+## 哪些内容会被拒绝 [#what-is-rejected]
+
+以下情况下，`defineNumberLanguage()` 抛出错误：
+
+- 提供的标签不是语言标签，例如 `'swedish'`
+- 缺少必填字段，或 `order` 采用了其他值
+- `units` 中 1 到 19 的词语、`tens` 中 20 到 90 的整十数词，或 `hundred`、`thousand` 对应的词语缺失或为空
+
+`defineNumberLanguage()` 不检查可选字段，因此请在定义语言后对照检查几个数字。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-number-formats/docs/api-reference/languages.md. Change it there: the next sync overwrites edits made here. */}

@@ -1,0 +1,147 @@
+---
+title: 在 React 中使用 Pages
+description: 在 React 组件中显示页面，替换 useEditor，构建随编辑状态更新的工具栏，并在文档间切换。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 在 React 中使用 Pages | Tiptap Pages 文档
+  description: 在 React 组件中显示页面，替换 useEditor，构建随编辑状态更新的工具栏，并在文档间切换。
+  category: 页面
+---
+
+<Intro>
+在 React 应用中分页显示文档，并提供随光标移动而更新的工具栏。请先[安装软件包](/docs/pages/install)，包括 React 专用包。
+</Intro>
+
+## 编辑器组件 [#editor-component]
+
+使用 `usePaginationEditor()` 创建编辑器，并用 `PaginationContent` 显示它：
+
+```tsx
+'use client'
+
+import { pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+import { PaginationContent, usePaginationEditor } from '@tiptap-pro/extension-pagination-react'
+import StarterKit from '@tiptap/starter-kit'
+
+export function ContractEditor() {
+  const { editor } = usePaginationEditor({
+    extensions: [StarterKit, Pagination.configure({ setup: pageSetup('A4') })],
+    content: '<h1>Service agreement</h1><p>This agreement starts on March 1, 2026.</p>',
+  })
+
+  return <PaginationContent editor={editor} className="contract" />
+}
+```
+
+`PaginationContent` 与 `div` 接受相同的属性，例如 `className`。
+
+要让页面在空间变窄时缩小，请让页面[适应容器宽度](/docs/pages/layout/zoom#fit-to-width)。
+
+## 迁移现有组件 [#move-an-existing-component]
+
+如果组件中已有 Tiptap 编辑器，请更改以下部分：
+
+| 更改前                              | 与 Pages 配合使用                                                              |
+| ----------------------------------- | ----------------------------------------------------------------------- |
+| `const editor = useEditor({ … })`   | `const { editor } = usePaginationEditor({ … })`                         |
+| `<EditorContent editor={editor} />` | `<PaginationContent editor={editor} />`                                 |
+| `extensions: [StarterKit]`          | 添加 `Pagination.configure({ setup: pageSetup('A4') })`                  |
+| `immediatelyRender: false`          | 将其移除                                                               |
+| `editorProps`                       | [将其移入插件](/docs/pages/install/existing-editor#label-and-click-handler) |
+
+首次渲染时，`editor` 为 `null`，请在使用前检查该值。如果您使用 React 组件绘制节点，请[让它们支持跨页拆分的节点](/docs/pages/extension-behavior/custom-nodes/react-nodeviews)。
+
+有关保存、加载以及其他代码，请参阅[将 Pages 添加到编辑器](/docs/pages/install/existing-editor)。
+
+## 工具栏 [#toolbar]
+
+使用 `useEditorState()` 读取按钮状态。这样，光标移动时，例如移入粗体文本时，工具栏就会更新：
+
+```tsx
+import type { Editor } from '@tiptap/core'
+import { useEditorState } from '@tiptap/react'
+
+export function Toolbar({ editor }: { editor: Editor }) {
+  const state = useEditorState({
+    editor,
+    selector: ({ editor }) => ({
+      isBold: editor.isActive('bold'),
+      canInsertPageBreak: editor.can().insertPageBreak(),
+    }),
+  })
+
+  return (
+    <div role="toolbar" aria-label="Formatting">
+      <button
+        type="button"
+        aria-pressed={state.isBold}
+        onClick={() => editor.chain().focus().toggleBold().run()}
+      >
+        Bold
+      </button>
+      <button
+        type="button"
+        disabled={!state.canInsertPageBreak}
+        onClick={() => editor.chain().focus().insertPageBreak().run()}
+      >
+        Page break
+      </button>
+    </div>
+  )
+}
+```
+
+在 `ContractEditor` 中，等到编辑器创建完成后再渲染工具栏。如果工具栏收到 `null`，它会抛出错误，导致应用无法正常工作：
+
+```tsx
+return (
+  <>
+    {editor && <Toolbar editor={editor} />}
+    <PaginationContent editor={editor} className="contract" />
+  </>
+)
+```
+
+## 打开另一份文档 [#open-another-document]
+
+将已存储的文档传给组件：
+
+```tsx
+'use client'
+
+import type { JSONContent } from '@tiptap/core'
+import { pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+import { PaginationContent, usePaginationEditor } from '@tiptap-pro/extension-pagination-react'
+import StarterKit from '@tiptap/starter-kit'
+
+interface Contract {
+  id: string
+  content: JSONContent
+}
+
+export function ContractEditor({ contract }: { contract: Contract }) {
+  const { editor } = usePaginationEditor({
+    extensions: [StarterKit, Pagination.configure({ setup: pageSetup('A4') })],
+    content: contract.content,
+    onUpdate: ({ editor }) => {
+      localStorage.setItem(`contract-${contract.id}`, JSON.stringify(editor.getJSON()))
+    },
+  })
+
+  return <PaginationContent editor={editor} />
+}
+```
+
+渲染组件时，将文档 ID 设为 `key`。这样 React 就会为每份文档创建一个新编辑器：
+
+```tsx
+<ContractEditor key={contract.id} contract={contract} />
+```
+
+先加载新合同，再在同一次渲染中更改 ID 和内容。如果先更改 ID，编辑器会显示旧文本，下次编辑时就会将旧文本保存到新 ID 下。
+
+要在扩展等其他值发生变化时新建编辑器，请将该值放入列表并作为第二个参数传入，即 `usePaginationEditor(options, [value])`。新编辑器会重新加载 `content`，因此请在此传入最近保存的文档，以保留用户的编辑。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/install/react.md. Change it there: the next sync overwrites edits made here. */}

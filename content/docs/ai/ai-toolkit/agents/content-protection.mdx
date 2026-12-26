@@ -1,0 +1,108 @@
+---
+title: 内容保护
+meta:
+  title: 内容保护 | Tiptap Server AI 工具包
+  description: 使用内容保护策略，将文档的部分内容设为服务端 AI 代理只读或对其隐藏。
+  category: AI 工具包
+---
+
+
+<EnterpriseCard variant="server-ai-toolkit" renderMode="sidebar" />
+
+指定 AI 代理可以读取和编辑的内容。您可以将文档的某些部分设为 AI 只读，也可以对 AI 隐藏其他部分。
+
+<Callout title="Alpha 版本" type="warning">
+  Server AI Toolkit 的内容保护功能处于 Alpha 阶段。此版本要求您在每次请求的请求体中发送策略。后续版本会将其与 JWT 一起存储。
+</Callout>
+
+<CodeDemo
+  isLarge
+  path=""
+  isScrollable
+  src="https://ai-toolkit-demos.vercel.app/server-content-protection"
+/>
+
+查看 [GitHub 上的源代码](https://github.com/ueberdosis/ai-toolkit-demos)。
+
+<Callout title="AI 代理聊天机器人指南的后续内容" type="info">
+  本指南是 [AI 代理聊天机器人指南](/docs/ai/ai-toolkit/agents/ai-agent-chatbot)的后续内容。请先阅读该指南。
+</Callout>
+
+## 定义策略 [#define-a-policy]
+
+内容保护策略是一个包含规则的 JSON 对象。每条规则选中文档中的节点或标记，并允许或禁止读取和编辑它们。Server AI Toolkit 使用与[内容保护扩展](/docs/composable-docs/content-protection/getting-started/overview)相同的策略格式，因此编辑器和 AI 代理可以共用一份策略。有关各种选择器和规则组合方式，请参阅[策略参考](/docs/composable-docs/content-protection/api-reference/policy)。
+
+以下策略将带有 `protection: 'locked'` 的段落设为 AI 只读，并对 AI 隐藏带有 `protection: 'hidden'` 的段落：
+
+```ts
+const contentProtectionPolicy = {
+  version: 1,
+  rules: [
+    {
+      id: 'locked-clauses',
+      selector: {
+        target: 'node',
+        node: {
+          types: ['paragraph'],
+          attributes: [{ name: 'protection', operator: 'eq', value: 'locked' }],
+        },
+      },
+      permissions: { edit: false },
+      reason: 'Approved legal text cannot be changed.',
+    },
+    {
+      id: 'internal-notes',
+      selector: {
+        target: 'node',
+        node: {
+          types: ['paragraph'],
+          attributes: [{ name: 'protection', operator: 'eq', value: 'hidden' }],
+        },
+      },
+      permissions: { read: false },
+    },
+  ],
+}
+```
+
+策略中的节点类型、标记类型和属性必须存在于编辑器模式中。本例中的 `protection` 是自定义属性。
+
+## 发送策略 [#send-the-policy]
+
+在服务器上设置策略，并通过 `contentProtectionPolicy` 传给两个端点。请勿接受浏览器提供的策略，因为用户可以修改它。
+
+`fetch-tools` 会将策略说明添加到 `systemPrompt`，让 AI 知道哪些内容不能修改：
+
+```ts
+const response = await fetch(`${apiBaseUrl}/v4/ai/toolkit/fetch-tools`, {
+  method: 'POST',
+  headers: await getAuthHeaders(),
+  body: JSON.stringify({
+    editorContext,
+    tools: { tiptapQuery: true },
+    contentProtectionPolicy,
+  }),
+})
+```
+
+`execute-tool` 在每次工具调用时强制执行该策略：
+
+```ts
+const result = await fetch(`${apiBaseUrl}/v4/ai/toolkit/execute-tool`, {
+  method: 'POST',
+  headers: await getAuthHeaders(documentId),
+  body: JSON.stringify({
+    editorContext,
+    document: { type: 'cloud', id: documentId },
+    tool: { name: toolName, input },
+    contentProtectionPolicy,
+  }),
+})
+```
+
+## 策略对 AI 的影响 [#how-the-ai-experiences-the-policy]
+
+- **只读内容：** 如果编辑操作会修改受保护的内容，操作就会失败，错误信息会指明遭拒的更改及规则的 `reason`。在 `tiptapEdit` 中，同一次工具调用的其他操作仍会生效。在 `tiptapQuery` 中，与其他操作失败时一样，先前的操作会生效，后续操作则会跳过。照常将工具输出返回给 AI，以便它调整计划。
+- **隐藏内容：** 读取工具会在隐藏内容的位置返回 `[Hidden content]`，AI 也无法通过搜索找到这些内容。隐藏内容无法编辑或移除。
+
+如果策略无效，或引用了模式中没有的类型或属性，请求就会失败。`stream-tool` 对除 `tiptapEdit` 以外的所有工具都支持该策略。后者会在流式接收编辑时立即应用更改，请改用 `execute-tool` 执行这些编辑。

@@ -1,0 +1,824 @@
+---
+title: 文档管理 API
+meta:
+  title: REST API | Tiptap 协作文档
+  description: 使用协作管理 API 以编程方式管理您的 Tiptap 文档。在文档中了解更多信息。
+  category: 协作
+---
+
+
+协作管理 API 提供了一套 RESTful 接口，用于管理文档。此 API 可用于文档的创建、列出、检索、更新、删除和复制。
+
+您可以通过访问我们的 [Postman 集合](https://www.postman.com/tiptap-platform/workspace/tiptap-workspace/collection/33042171-cc186a66-df41-4df8-9c6e-e91b20deffe5) 来体验 REST API。
+
+## 速率限制 [#rate-limits]
+
+为维护系统的完整性并防止配置错误的客户端，我们的基础设施——包括管理 API 和通过 `TiptapCollabProvider` 的 websocket 连接——受到速率限制。
+
+### 默认速率限制（每个源 IP）： [#default-rate-limits-per-source-ip]
+
+  - **请求数：** 100
+  - **时间窗口：** 5 秒
+  - **突发容量：** 最多 200 个请求
+
+如果您在正常操作下遇到这些限制，请 [给我们发邮件](mailto:humans@tiptap.dev)。
+
+## 访问 API [#access-the-api]
+
+REST API 直接从您的文档服务器以自定义 URL 公开：
+
+```bash
+https://YOUR_APP_ID.collab.tiptap.cloud/
+```
+
+将 `YOUR_APP_ID` 替换为您的文档服务器 ID，该 ID 在 [Cloud 控制台](https://cloud.tiptap.dev/v2/configuration/document-server) 中标示为“文档服务器 ID”。
+
+### 身份验证 [#authentication]
+
+以 `Authorization: Bearer <jwt>` 的形式发送[已签名的令牌](/docs/authentication)。要通过 JSON 创建文档，请授予对文档的 `Documents:Api:Write` 权限，并将 `sub` 设为用户 ID。关联配置文件、发送原始 Yjs 更新和调用其他文档端点均需完整 API 访问权限。有关如何限定讨论串和评论的访问范围，请参阅 [Document Server 权限](/docs/collaboration/getting-started/authenticate#audience-and-actions)。
+
+<Callout title="将此令牌保留在服务端" type="warning">
+  在 `"*"` 上授予不受限制的 `Documents:Api:All` 权限，将允许访问所有 Document Server API 端点，包括托管设置。在服务器上签发此令牌，为其设置较短的有效期，切勿将它暴露给客户端。
+</Callout>
+
+之前的 API 密钥仍然有效，并在 [旧版身份验证](/docs/authentication/legacy) 中有文档说明。
+
+### 文档标识符 [#document-identifiers]
+如果您的文档标识符包含斜杠 (`/`)，请将其编码为 `%2F`，例如，使用 `encodeURIComponent`。
+
+### 关联 ID [#correlation-ids]
+
+每个请求都可以携带可选的 `X-Correlation-Id` 标头。服务器会将它附加到为该请求写入的每一行日志中，并通过 `X-Correlation-Id` 响应标头返回。如果您没有发送，服务器就会自动生成。就特定请求联系支持团队时，请提供关联 ID。
+
+## API 端点概述 [#api-endpoints-overview]
+
+访问协作管理 API 以高效管理您的文档。有关 Tiptap 产品中所有端点的全面视图，请查看我们的 [Postman 集合](https://www.postman.com/tiptap-platform/workspace/tiptap-workspace/collection/33042171-cc186a66-df41-4df8-9c6e-e91b20deffe5)，其中包括详细示例和配置。
+
+| 操作          | 方法     | 端点                                     | 描述                                                                                  |
+| ------------------ | ---------- | -------------------------------------------- |----------------------------------------------------------------------------------------------|
+| 创建文档    | POST       | `/api/documents/:identifier`                 | 使用 `yjs` 或 `json` 更新消息创建文档。                                    |
+| 批量导入文档 | PUT    | `/api/admin/batch-import`                    | 批量导入多个文档。                                                           |
+| 获取文档       | GET        | `/api/documents/:identifier`                 | 以 `json` 或 `yjs` 格式获取文档。                                                    |
+| 获取多份文档 | POST   | `/api/batch/documents/get`                   | 一次调用获取多份文档的内容（默认最多 100 份）。                     |
+| 列出文档     | GET        | `/api/documents`                             | 使用分页选项检索所有文档列表。                                    |
+| 复制文档 | POST + GET | `/api/documents/:identifier` (GET then POST) | 通过先检索文档再使用新标识符创建它来复制文档。            |
+| 加密文档   | POST       | `/api/documents/:identifier/encrypt`         | 使用服务器的加密密钥加密已存储的文档及其各个版本。                 |
+| 列出版本      | GET        | `/api/documents/:identifier/versions`        | 获取文档的所有版本。                                                              |
+| 获取版本        | GET        | `/api/documents/:identifier/versions/:versionId` | 获取特定版本。                                                                  |
+| 创建版本     | POST       | `/api/documents/:identifier/versions`        | 创建带有可选名称和元数据的新版本。                                        |
+| 更新版本     | PATCH      | `/api/documents/:identifier/versions/:versionId` | 更新版本的名称或元数据。                                                     |
+| 回退到版本  | POST       | `/api/documents/:identifier/versions/:versionId/revertTo` | 将文档回退到较早版本。                                        |
+| 更新文档    | PATCH      | `/api/documents/:identifier`                 | 将 Yjs 更新消息应用到现有文档。                                          |
+| 更新文档（PUT 别名） | PUT | `/api/documents/:identifier`                | `PATCH` 端点的别名——以相同的行为应用 Yjs 更新消息。    |
+| 检查文档是否存在 | HEAD    | `/api/documents/:identifier`                 | 检查文档是否存在（无响应正文）。                                          |
+| 删除文档    | DELETE     | `/api/documents/:identifier`                 | 从服务器删除文档。                                                           |
+| 删除版本     | DELETE     | `/api/documents/:identifier/versions/:versionId` | 删除文档的特定版本。                                                 |
+| 删除版本    | DELETE     | `/api/documents/:identifier/versions`        | 删除文档的多个版本或所有版本。                                     |
+| 导出文档    | GET        | `/api/documents/:identifier/export`          | 将文档及其所有版本导出为 `.zip` 存档。                                  |
+| 导入文档    | POST       | `/api/documents/:identifier/import`          | 从导出的 `.zip` 存档中导入文档（及其版本）。                        |
+| 发送无状态消息 | POST   | `/api/documents/:identifier/stateless`       | 向文档的所有已连接客户端广播一条无状态消息。                        |
+| 锁定文档      | POST       | `/api/documents/:identifier/lock`            | 阻止加载某份文档。                                                           |
+| 解锁文档    | POST       | `/api/documents/:identifier/unlock`          | 允许重新加载被锁定的文档。                                                  |
+| 将文档移至 S3 | POST      | `/api/documents/:identifier/moveToS3`        | 将文档从数据库移至 S3 存储（仅限本地部署）。                        |
+| 获取文档状态 | GET       | `/api/documents/:identifier/status`          | 获取计费所用的文档状态，即活跃或非活跃（仅限企业版）。                  |
+| 停用文档 | POST      | `/api/documents/:identifier/deactivate`      | 将文档标记为非活跃（仅限企业版）。                                               |
+
+以下端点作用于整个 Document Server，而非单份文档：
+
+| 操作          | 方法     | 端点                                     | 描述                                                                                  |
+| ------------------ | ---------- | -------------------------------------------- |----------------------------------------------------------------------------------------------|
+| 删除多份文档 | DELETE | `/api/admin/deleteDocuments`              | 删除一组指定的文档或所有文档。                                                |
+| 导出所有文档 | POST     | `/api/admin/export`                          | 将所有文档及其版本导出为 `.zip` 归档文件，也可选择分块导出。           |
+| 导入所有文档 | POST     | `/api/admin/import`                          | 导入通过导出所有文档端点创建的归档文件。                            |
+| 向所有文档发送无状态消息 | POST | `/api/admin/stateless`          | 向连接到任意文档的所有客户端广播无状态消息。                      |
+| 撤销 JWT         | POST       | `/api/admin/revokeJwt`                       | 按用户和文档关闭连接，并拒绝在此之前签发的令牌。                 |
+| 清除密钥缓存    | POST       | `/api/admin/access-control/clear-key-cache`  | 重新获取用于验证令牌的密钥，例如在轮换密钥之后。                   |
+
+也请看看[指标和统计端点](/docs/collaboration/operations/metrics)、[webhook 日志端点](/docs/collaboration/core-concepts/webhooks#inspect-webhook-deliveries)以及[设置端点](/docs/collaboration/operations/configure#managing-settings-via-api)！
+
+## 创建文档 [#create-a-document]
+
+```bash
+POST /api/documents/:identifier
+```
+
+此调用允许您使用 [二进制 Yjs](/docs/collaboration/getting-started/overview#about-yjs) 或 JSON 格式（默认：`yjs`）创建文档。它可用于在用户连接到 Tiptap 协作服务器之前预置文档。
+
+请求体为必填项。要创建空文档，请将 `Y.encodeStateAsUpdate(new Y.Doc())` 作为二进制更新发送。如果套餐支持 JSON 内容注入，也可以使用 `?format=json` 并发送 `{"type":"doc","content":[]}`。如果请求体缺失或为空，服务器可能返回 `400`。
+
+如果文档成功创建，该端点返回 HTTP 状态 `204`，如果文档已存在，则返回 `409`。要覆盖现有文档，您必须首先 [删除它](/docs/collaboration/documents/rest-api#delete-a-document)。
+
+- **Yjs 格式**：要使用 Yjs 二进制更新消息创建文档，首先使用 `Y.encodeStateAsUpdate` 编码 Yjs 文档。
+
+```bash
+curl --location 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--data-binary '@yjsUpdate.binary'
+```
+
+- **JSON 格式**：要使用 JSON 创建文档，请传入查询参数 `format=json`，并以 Tiptap JSON 格式提供文档内容。对于限定作用域的令牌，`fragment` 中的片段名称或 `multi=1` 请求体的键不能以保留前缀 `__tiptapcollab__` 开头。
+
+如果达到套餐的文档数量上限，或者使用 `format=json` 时套餐尚未启用 JSON 内容注入，端点也会返回 `402`。如果无法将载荷应用到文档，则返回 `422`。
+
+#### 查询参数 [#query-parameters]
+
+| 参数 | 类型 | 默认值 | 描述 |
+| --- | --- | --- | --- |
+| `format` | `string` | `yjs` | `json` 用于发送 Tiptap JSON。未指定时，请求体为二进制 Yjs 更新。 |
+| `user` | `string` | — | 要与本次更改关联的用户 ID。 |
+| `skipVersioning` | `1` | — | 如果传入，本次更改不会触发自动版本管理。 |
+| `multi` | `0` \| `1` | `0` | 仅与 `format=json` 一起使用。设为 `1` 时，请求体为以片段名称为键的 JSON 对象，您可以用不同内容填充多个片段。请参阅[用不同内容更新多个片段](/docs/collaboration/documents/content-injection#update-multiple-fragments-with-different-content)。 |
+
+```bash
+curl --location 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME?format=json' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '{
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "This is your content."
+          }
+        ]
+      }
+    ]
+}'
+
+```
+
+## 批量导入文档 [#batch-import-documents]
+
+```bash
+PUT /api/admin/batch-import
+```
+
+通过此调用可以批量导入多份文档及其版本历史。请求体是一个数组，每份文档对应一项。每项都是一个由文档各个版本组成的数组，按从旧到新的顺序排列。最后一个版本成为文档当前的内容。已有的同名文档会被覆盖。
+
+每个版本都有以下属性：
+
+| 属性 | 类型 | 必填 | 描述 |
+| --- | --- | --- | --- |
+| `name` | `string` | 是 | 文档标识符。 |
+| `version` | `number` | 是 | 版本号。 |
+| `created_at` | `string` | 是 | 版本的创建时间，以 ISO 日期字符串表示。 |
+| `tiptap_json` | `object` | 是 | Tiptap JSON 格式的版本内容。 |
+| `version_name` | `string` | 否 | 版本名称。默认为 `Version <version>`。 |
+| `user` | `string` | 否 | 创建版本的用户。 |
+| `meta` | `object` | 否 | 随版本存储的自定义元数据。 |
+
+如果所有文档均已导入，端点返回 HTTP 状态码 `204`。如果请求体不是 JSON 数组或部分文档导入失败，则返回 `422`。格式错误的请求体会得到 `{ "message": "..." }`，文档导入失败时则返回一个由 `{ "message": "..." }` 对象组成的数组。
+
+```bash
+curl --location --request PUT 'https://YOUR_APP_ID.collab.tiptap.cloud/api/admin/batch-import' \
+--header 'Content-Type: application/json' \
+--data '[
+    [
+        {
+            "created_at": "2024-05-01T10:00:00Z",
+            "version": 0,
+            "name": "document-1",
+            "tiptap_json": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Text of document-1: v0"}]}]}
+        },
+        {
+            "created_at": "2024-05-01T11:00:00Z",
+            "version": 1,
+            "name": "document-1",
+            "version_name": "Before the big rewrite",
+            "user": "alice",
+            "meta": { "source": "legacy-editor" },
+            "tiptap_json": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Text of document-1: v1"}]}]}
+        }
+    ],
+    [
+        {
+            "created_at": "2024-06-01T10:00:00Z",
+            "version": 0,
+            "name": "document-2",
+            "tiptap_json": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Text of document-2: v0"}]}]}
+        },
+        {
+            "created_at": "2024-06-01T11:00:00Z",
+            "version": 1,
+            "name": "document-2",
+            "tiptap_json": {"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Text of document-2: v1"}]}]}
+        }
+    ]
+]'
+
+```
+
+## 获取文档 [#get-a-document]
+
+```bash
+GET /api/documents/:identifier?format=:format&fragment=:fragment&version=:version
+```
+
+此调用允许您以 JSON 或 Yjs 格式导出指定文档及其所有片段。如果文档当前在您的服务器上打开，我们将返回内存中的版本；否则，我们将从数据库读取。
+
+- `format` 支持 `yjs`、`base64`、`text` 或 `json`（默认：`json`）。如果您选择 `yjs` 格式，您将获得使用 `Y.encodeStateAsUpdate` 创建的二进制 Yjs 更新消息。
+
+- `fragment` 可以是一个数组（例如，`fragment=a&fragment=b`）或您想要导出的单个片段。默认情况下，我们只导出 `default` 片段。此参数仅在使用 `json` 或 `text` 格式时适用；在使用 `yjs` 时，您将始终获得整个 Yjs 文档。
+
+- `version`（`string`，可选）：要检索的 Y.js 文档版本。默认为最新版本。
+
+使用 `format=json` 时，响应会为每个请求的片段提供一个 `x-<fragment>-checksum` 标头（例如 `x-default-checksum`）。执行[更新](/docs/collaboration/documents/content-injection#conflict-safe-update-with-checksum)时通过 `checksum` 传入该值，以确保期间无人修改文档。
+
+端点返回 HTTP 状态码 `200`。如果文档不存在或无法读取其内容，则返回 `404`；如果无法及时解析已存储的 Yjs 更新，则返回 `500`。
+
+```bash
+curl --location 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME' \
+--header 'Authorization: Bearer YOUR_JWT'
+```
+
+  当使用 `axios` 时，您需要在请求选项中指定 `responseType: arraybuffer`。
+
+```typescript
+import * as Y from 'yjs'
+
+const ydoc = new Y.Doc()
+
+const axiosResult = await axios.get(
+  'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME?format=yjs',
+  {
+    headers: {
+      Authorization: 'Bearer YOUR_JWT',
+    },
+    responseType: 'arraybuffer',
+  },
+)
+
+Y.applyUpdate(ydoc, axiosResult.data)
+```
+
+当使用 `node-fetch` 时，您需要使用 `.arrayBuffer()` 并从中创建一个 Buffer：
+
+```typescript
+import * as Y from 'yjs'
+
+const ydoc = new Y.Doc()
+
+const fetchResult = await fetch(
+  'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME?format=yjs',
+  {
+    headers: {
+      Authorization: 'Bearer YOUR_JWT',
+    },
+  },
+)
+
+Y.applyUpdate(ydoc, Buffer.from(await docUpdateAsBinaryResponse.arrayBuffer()))
+```
+
+## 获取多份文档 [#get-multiple-documents]
+
+```bash
+POST /api/batch/documents/get?format=:format&fragment=:fragment
+```
+
+一次请求即可获取多份文档的内容，无需为每份文档分别发送请求。在 JSON 请求体的 `documents` 数组中列出文档名称。重复的名称只会返回一次。
+
+- `format` 支持 `json`、`text` 或 `base64`（默认为 `json`）。由于无法在 JSON 响应中嵌入二进制更新，因此不支持 `yjs`。如需获取以 base64 字符串表示的 Yjs 更新，请使用 `base64`。
+- `fragment` 的用法与[获取文档](#get-a-document)中的相同，对每份请求的文档都生效。
+
+端点返回 HTTP 状态码 `200` 以及一个以文档名为键的 JSON 对象，键按请求中名称的顺序排列。如果某份文档不存在或无法读取其存储的状态，该文档对应的值会是 `null`，不会使整个请求失败。如果请求体不是有效的 JSON，`documents` 缺失、为空或不是字符串数组，`format` 不受支持，或请求的文档数量超过限制，则返回 `400`。
+
+每次调用最多可以请求 100 份文档，按不同的名称计数。超出限制的请求会被拒绝并返回 `400`，服务器绝不会只返回部分列表。本地部署可通过 `api_batch_documents_max` 设置或 `COLLAB_API_BATCH_DOCUMENTS_MAX` 环境变量调整此限制。
+
+```bash
+curl --location 'https://YOUR_APP_ID.collab.tiptap.cloud/api/batch/documents/get?format=json' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '{ "documents": ["document-1", "document-2"] }'
+```
+
+**响应示例**
+
+```json
+{
+  "document-1": { "type": "doc", "content": [] },
+  "document-2": null
+}
+```
+
+## 列出文档 [#list-documents]
+
+```bash
+GET /api/documents?take=100&skip=0
+```
+
+此调用分页返回存储中的所有文档。默认按创建顺序返回前 100 份。每一项都包含文档的 `name`、`size`、`created_at` 和 `updated_at`。
+
+| 参数 | 类型 | 默认值 | 描述 |
+| --- | --- | --- | --- |
+| `take` | `number` | `100` | 要返回的文档数量。 |
+| `skip` | `number` | `0` | 要跳过的文档数量。 |
+| `q` | `string` | — | 只返回名称包含此字符串的文档（在 PostgreSQL 上不区分大小写）。 |
+| `orderBy` | `string` | — | 按 `name`、`created_at` 或 `updated_at` 排序。省略时按创建顺序返回文档。 |
+| `orderDirection` | `string` | `asc` | `asc` 或 `desc`。 |
+| `paginated` | `true` | — | 返回 `{ "data": [...], "total": 123 }` 而非单独的数组，其中 `total` 是匹配的文档数量。 |
+
+端点返回 HTTP 状态码 `200`。如果 `orderBy` 或 `orderDirection` 不是允许的值之一，则返回 `400`。
+
+```bash
+curl --location 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents?q=invoice&orderBy=updated_at&orderDirection=desc&paginated=true' \
+--header 'Authorization: Bearer YOUR_JWT'
+```
+
+
+## 复制文档 [#duplicate-a-document]
+
+此调用允许您复制或重复文档。首先，使用 `GET` 端点检索文档，然后使用 `POST` 调用创建一个新文档。以下是 TypeScript 的示例：
+
+```typescript
+const docUpdateAsBinaryResponse = await axios.get(
+  'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME?format=yjs',
+  {
+    headers: {
+      Authorization: 'Bearer YOUR_JWT',
+    },
+    responseType: 'arraybuffer',
+  },
+)
+
+await axios.post(
+  'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME-duplicated',
+  docUpdateAsBinaryResponse.data,
+  {
+    headers: {
+      Authorization: 'Bearer YOUR_JWT',
+    },
+  },
+)
+```
+
+请注意，新文档不会包含源文档的版本。要保留版本，请改用[文档导出和导入](#export-and-import-a-document)。
+
+## 加密文档 [#encrypt-a-document]
+
+```bash
+POST /api/documents/:identifier/encrypt
+```
+
+<Callout title="需要 3.106.0 或更高版本" type="warning">
+  请勿在低于 3.106.0 的 Document Server 版本上调用此端点。对于存储在 S3 且尚未加载的文档，这些版本会将其内容替换为空文档。
+</Callout>
+
+此调用使用服务器的 `ENCRYPTION_KEY` 加密文档尚未加密的存储内容和所有版本。在已有文档的服务器上启用加密后使用它。如果文档当前已加载，此调用只会加密其版本，文档内容将在下次保存时加密。此请求没有请求体。
+
+如果文档已加密，端点返回 HTTP 状态码 `200` 和空响应体。如果文档不存在或没有存储内容，则返回 `404`。
+
+```bash
+curl --location --request POST 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME/encrypt' \
+--header 'Authorization: Bearer YOUR_JWT'
+```
+
+## 版本管理 [#version-management]
+
+版本记录文档在某个时间点的状态。每个版本都有 `version` 版本号和 `createdAt` 日期，还可包含 `name` 和 `meta`（任意元数据对象）。
+
+每个版本的 `meta` 对象会自动包含一个 `__tiptap` 键，其中包含服务器生成的有关谁贡献了更改以及版本是如何创建的元数据。详情请参见 [自动版本元数据](/docs/collaboration/documents/snapshot#automatic-version-metadata)。
+
+如需查看所有版本端点的完整交互式参考，请参见 [Postman 集合](https://www.postman.com/tiptap-platform/workspace/tiptap-workspace/folder/33042171-a6e8aa7e-c077-46ee-a2a3-241f8efd5d25?action=share&creator=33042171&active-environment=33042171-378cfb31-9c16-40f0-95b8-b9f0d3c7d2ab)。
+
+### 列出版本 [#list-versions]
+
+```bash
+GET /api/documents/:identifier/versions?skip=:skip&take=:take&orderDirection=:orderDirection
+```
+
+此调用以数组形式返回文档的各个版本。每项包含 `version` 版本号、`createdAt` 以及已设置的 `name` 和 `meta`。不包含版本内容。
+
+- `orderDirection`：按版本号排序，`asc`（默认）或 `desc`。
+- `take`：返回的最大版本数。省略时返回所有版本。
+- `skip`：要跳过的版本数。
+
+端点返回 HTTP 状态码 `200`。如果 `skip`、`take` 或 `orderDirection` 无效，则返回 `400`。文档不存在时返回 `404`。
+
+```bash
+curl --location 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME/versions?orderDirection=desc&take=10' \
+--header 'Authorization: Bearer YOUR_JWT'
+```
+
+**响应示例**
+
+```json
+[
+  {
+    "version": 2,
+    "name": "Final draft",
+    "meta": { "__tiptap": { "...": "..." } },
+    "createdAt": "2026-03-02T10:00:00.000Z"
+  },
+  {
+    "version": 1,
+    "createdAt": "2026-03-01T10:00:00.000Z"
+  }
+]
+```
+
+### 获取一个版本 [#get-a-version]
+
+```bash
+GET /api/documents/:identifier/versions/:versionId
+```
+
+此调用按列表中的相同格式返回单个版本。`:versionId` 是版本号。
+
+端点返回 HTTP 状态码 `200`。如果 `:versionId` 不是数字，则返回 `400`。文档或版本不存在时返回 `404`。
+
+如需获取某一版本的内容，请在调用[获取文档](#get-a-document)时传入 `version` 查询参数。
+
+```bash
+curl --location 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME/versions/VERSION_ID' \
+--header 'Authorization: Bearer YOUR_JWT'
+```
+
+### 创建版本 [#create-a-version]
+
+```bash
+POST /api/documents/:identifier/versions?user=:user
+```
+
+此调用根据文档的当前状态创建新版本，即使文档自上一版本以来未发生变化也会创建。JSON 请求体可选，可以包含 `name` 和 `meta` 对象。传入 `user` 查询参数可将该版本关联到某个用户 ID。
+
+版本创建成功时，端点返回 HTTP 状态码 `204`。文档不存在时返回 `404`。如果请求体不是有效的 JSON，或无法存储版本（例如，同一文档收到并发请求），则返回 `422`。这两种情况返回相同的状态码。如果请求体是有效的 JSON（或为空），`422` 就表示无法存储版本，可以重试请求。如果请求体无效，请修正后再发送。
+
+```bash
+curl --location 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME/versions' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '{
+    "name": "Before the review",
+    "meta": { "reviewId": "123" }
+}'
+```
+
+### 回退到版本 [#revert-to-version]
+
+```bash
+POST /api/documents/:identifier/versions/:versionId/revertTo
+```
+
+此调用允许您将文档回退到特定的先前版本，通过应用与文档先前状态对应的更新。
+
+- `user`（可选）：要与本次更改关联的用户 ID。
+- `fields`（可选）：要还原的 Yjs 字段（片段）。重复传入此参数可还原多个字段。默认为 `default`。
+
+文档还原成功时，端点返回 HTTP 状态码 `200` 和空响应体。`:versionId` 缺失或不是数字时返回 `400`，找不到版本时返回 `404`，还原失败时返回 `500`。
+
+```bash
+curl --location --request POST 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME/versions/VERSION_ID/revertTo?user=user-1' \
+--header 'Content-Type: application/json' \
+--header 'Authorization: Bearer YOUR_JWT'
+```
+
+### 更新版本 [#update-a-version]
+
+```bash
+PATCH /api/documents/:identifier/versions/:versionId
+```
+
+此调用允许您更新版本名称或元数据。您可以在创建版本后用它重命名版本或附加更多上下文。无法更改版本内容。
+
+发送包含 `name`、`meta` 或同时包含两者的 JSON 请求体。只有使用 `@tiptap-pro/provider` 3.5.0 或更高版本的客户端才能看到更改。
+
+版本更新成功时，端点返回 HTTP 状态码 `200` 和空响应体。`:versionId` 不是数字时返回 `400`，文档或版本不存在时返回 `404`，请求体不是有效的 JSON 或既不包含 `name` 也不包含 `meta` 时返回 `422`，更新失败时返回 `500`。
+
+```bash
+curl --location --request PATCH 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME/versions/VERSION_ID' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '{
+    "name": "Approved by legal",
+    "meta": { "approvedBy": "user-1" }
+}'
+```
+
+### 删除一个版本 [#delete-a-version]
+
+```bash
+DELETE /api/documents/:identifier/versions/:versionId
+```
+
+此调用会删除文档的单个版本。`:versionId` 是列表/获取版本端点返回的版本编号。
+
+版本删除成功时，端点返回 HTTP 状态码 `204`，找不到文档或版本时返回 `404`，删除失败时返回 `500`。
+
+```bash
+curl --location --request DELETE 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME/versions/VERSION_ID' \
+--header 'Authorization: YOUR_SECRET_FROM_SETTINGS_AREA'
+```
+
+### 删除多个版本 [#delete-multiple-versions]
+
+```bash
+DELETE /api/documents/:identifier/versions
+```
+
+此调用一次删除文档的多个版本。在 JSON 请求体的 `versions` 数组中列出版本号。要删除该文档的所有版本，请发送空请求体。
+
+版本删除成功时，端点返回 HTTP 状态码 `204`。请求体不是有效的 JSON 或 `versions` 不是非空数字数组时返回 `400`，文档不存在时返回 `404`。不存在的版本号会被忽略。
+
+```bash
+# Delete versions 1, 2 and 3
+curl --location --request DELETE 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME/versions' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '{ "versions": [1, 2, 3] }'
+
+# Delete all versions
+curl --location --request DELETE 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME/versions' \
+--header 'Authorization: Bearer YOUR_JWT'
+```
+
+
+## 更新文档 [#update-a-document]
+
+```bash
+PATCH /api/documents/:identifier
+```
+
+此调用接受一个 Yjs 更新消息并将其应用于服务器上现有文档。
+
+同一端点也可通过 `PUT /api/documents/:identifier` 访问，其行为与 `PATCH` 完全相同（请求体和查询参数相同）。
+
+如果文档更新成功，该端点返回 HTTP 状态 `204`；如果文档不存在，则返回 `404`；如果负载无效或无法应用更新，则返回 `422`。
+
+Yjs 更新接受以下查询参数：
+
+- `user`：要与本次更改关联的用户 ID。
+- `skipVersioning=1`：不为此次更改触发自动版本管理。
+- `upsert=1`：文档不存在时创建文档，不返回 `404`。
+
+JSON 更新支持更多参数，也会返回更多状态码，例如校验和不匹配时返回 `409`。请参阅[内容注入](/docs/collaboration/documents/content-injection#query-parameters)。
+
+```bash
+curl --location --request PATCH 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--data '@yjsUpdate.binary'
+```
+
+API 端点还支持 JSON 文档更新、用于跟踪更改的文档历史记录以及特定节点的更新。
+
+有关使用 JSON 而不是 Yjs 操作文档的更详细信息，请参阅我们的 [内容注入](/docs/collaboration/documents/content-injection) 页面。
+
+## 删除文档 [#delete-a-document]
+
+```bash
+DELETE /api/documents/:identifier
+```
+
+此调用在关闭与文档的任何连接后从服务器中删除文档。
+
+文档删除成功时返回 HTTP 状态码 `204`，找不到文档时返回 `404`，删除失败时返回 `500`。
+
+```bash
+curl --location --request DELETE 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME' \
+--header 'Authorization: Bearer YOUR_JWT'
+```
+
+<Callout title="删除后文档仍然存在" type="idea">
+  如果端点返回 `204` 但文档仍然存在，请确保没有用户正在从提供者重新创建文档。在删除文档之前，我们会关闭所有连接，但您的错误处理可能会重新创建提供者，从而再次创建文档。
+</Callout>
+
+## 检查文档是否存在 [#check-if-a-document-exists]
+
+```bash
+HEAD /api/documents/:identifier
+```
+
+此调用会检查具有给定标识符的文档是否存在，而不会传输其内容。响应没有正文。
+
+如果文档存在，则返回 HTTP 状态 `200`；如果不存在，则返回 `404`。存在性与文档的启用/停用状态无关。
+
+```bash
+curl --location --head 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME' \
+--header 'Authorization: YOUR_SECRET_FROM_SETTINGS_AREA'
+```
+
+## 导出和导入文档 [#export-and-import-a-document]
+
+使用这些端点可以在服务器之间移动文档（连同其所有版本），或者创建可移植备份。与[复制文档](#duplicate-a-document)不同，导出存档会保留文档的版本历史。
+
+### 导出文档 [#export-a-document]
+
+```bash
+GET /api/documents/:identifier/export
+```
+
+此调用会将当前文档及其所有版本导出为一个 `.zip` 存档（`Content-Type: application/zip`）。之后可以使用导入端点再次导入该存档。
+
+它会返回 HTTP 状态 `200`，响应体为该存档；如果文档不存在，则返回 `404`。
+
+```bash
+curl --location 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME/export' \
+--header 'Authorization: YOUR_SECRET_FROM_SETTINGS_AREA' \
+--output export.zip
+```
+
+### 导入文档 [#import-a-document]
+
+```bash
+POST /api/documents/:identifier/import
+```
+
+此调用会从先前通过导出端点创建的存档中导入一个文档（及其版本）。请将存档作为原始请求体发送——服务器会读取原始字节，不需要特定的 `Content-Type` 头。目标 `:identifier` 不能已存在。
+
+未通过校验的请求会在导入开始前被拒绝，并返回常规 HTTP 状态码：已存在具有目标标识符的文档时返回 `409`，归档文件超过允许的最大请求体大小时返回 `413`，归档文件格式错误时返回 `400`。格式错误包括缺少 `current.yjs`、元数据无效或包含多份文档（对于多份文档，请使用[导入所有文档](#export-and-import-all-documents)）。
+
+一旦导入开始，端点会返回 HTTP 状态 `200`（`Content-Type: application/x-ndjson`），并在工作过程中流式传输以换行分隔的 JSON（NDJSON）进度事件。流的结尾会以一个 `done` 事件结束，其 `status` 字段报告最终结果：成功时为 `201`，或者如果在导入运行期间创建了冲突文档，则为 `409`。如果导入中途失败，流会以带有状态 `422` 的 `error` 事件结束。
+
+```bash
+curl --location 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME/import' \
+--header 'Authorization: YOUR_SECRET_FROM_SETTINGS_AREA' \
+--header 'Content-Type: application/zip' \
+--data-binary '@export.zip'
+```
+
+## 发送无状态消息 [#send-a-stateless-message]
+
+```bash
+POST /api/documents/:identifier/stateless
+```
+
+此调用会向当前连接到该文档的所有客户端广播一个自定义负载。客户端会将其作为[无状态消息](/docs/collaboration/provider/events)接收，你可以通过 provider 的 `onStateless` 回调或监听 `stateless` 事件来处理它。
+
+请求体会原样作为无状态载荷发送。消息广播后，端点返回 HTTP 状态码 `204`。如果文档不存在，也会返回 `204`，此时不会发送任何内容。缺少文档名称时返回 `422`，无法加载文档时返回 `500`。
+
+```bash
+curl --location 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME/stateless' \
+--header 'Authorization: YOUR_SECRET_FROM_SETTINGS_AREA' \
+--header 'Content-Type: application/json' \
+--data '{ "type": "ping", "payload": "hello" }'
+```
+
+## 锁定和解锁文档 [#lock-and-unlock-a-document]
+
+```bash
+POST /api/documents/:identifier/lock
+POST /api/documents/:identifier/unlock
+```
+
+锁定的文档无法加载。客户端尝试连接时会失败，直到文档解锁为止。如果某份文档影响了服务器的稳定性，您可以锁定它，在排查期间阻止加载该文档。
+
+如果加载时无法应用文档已存储的状态，服务器也会自动锁定该文档。使用解锁端点可让此类文档恢复可用。
+
+两个端点在成功时都返回 HTTP 状态码 `204`，文档不存在时返回 `404`。
+
+```bash
+curl --location --request POST 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME/unlock' \
+--header 'Authorization: Bearer YOUR_JWT'
+```
+
+## 将文档移至 S3 [#move-a-document-to-s3]
+
+```bash
+POST /api/documents/:identifier/moveToS3
+```
+
+此调用将文档从数据库移至 S3 存储。它只适用于使用 S3 存储文档的本地部署（`AWS_USE_S3=1`）。
+
+文档移入 S3 后，端点返回 HTTP 状态码 `200` 和空响应体。文档不存在时返回 `404`，移动失败时返回 `500`。
+
+```bash
+curl --location --request POST 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME/moveToS3' \
+--header 'Authorization: Bearer YOUR_JWT'
+```
+
+## 获取和更改文档状态 [#get-and-change-the-document-status]
+
+<Callout title="仅限企业版" type="info">
+  这些端点仅适用于 Enterprise 套餐。
+</Callout>
+
+```bash
+GET /api/documents/:identifier/status
+POST /api/documents/:identifier/deactivate
+```
+
+状态端点以 `{ "active": true }` 或 `{ "active": false }` 返回当前文档用于计费的活跃或非活跃状态。停用端点会将文档标记为非活跃。
+
+状态端点返回 HTTP 状态码 `200`，停用端点返回 `204`。如果文档不存在，两者都返回 `404`。
+
+```bash
+curl --location 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents/DOCUMENT_NAME/status' \
+--header 'Authorization: Bearer YOUR_JWT'
+```
+
+## 服务器级操作 [#server-wide-operations]
+
+这些端点作用于 Document Server 上的所有文档。
+
+### 删除多份文档 [#delete-multiple-documents]
+
+```bash
+DELETE /api/admin/deleteDocuments
+```
+
+此调用删除 JSON 请求体的 `documents` 数组中列出的文档。每份文档的删除方式与[删除文档](#delete-a-document)相同。
+
+所有文档删除成功时，端点返回 HTTP 状态码 `204`，请求体不是有效的 JSON 时返回 `400`，删除其中一份文档失败时返回 `500`。文档是依次删除的，因此在失败文档之前的文档已被删除。
+
+```bash
+curl --location --request DELETE 'https://YOUR_APP_ID.collab.tiptap.cloud/api/admin/deleteDocuments' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '{ "documents": ["document-1", "document-2"] }'
+```
+
+<Callout title="空列表会删除所有文档" type="warning">
+  如果请求体为空或 `documents` 是空数组，此调用会删除**所有**文档。请在发送请求前确认列表不为空，尤其是用代码构造列表时。
+</Callout>
+
+只有在本地部署中直接在数据库里将 `allow_delete_all_documents` 设置为 `1`，才允许删除所有文档。否则端点会返回 `403`。一旦该设置为 `1`，就没有任何防止空列表误删的保护措施了。
+
+### 导出和导入所有文档 [#export-and-import-all-documents]
+
+```bash
+POST /api/admin/export?take=:take&skip=:skip
+POST /api/admin/import
+```
+
+使用这些端点可将所有文档及其版本迁移到另一个 Document Server，或创建完整备份。它们的工作方式与[导出和导入单份文档](#export-and-import-a-document)类似，但归档文件中包含多份文档。单份文档的归档文件无法通过 `/api/admin/import` 导入，请使用单文档导入端点。
+
+导出端点返回 HTTP 状态码 `200` 及 `.zip` 归档文件（`Content-Type: application/zip`）。如果 `skip` 或 `take` 无效，则返回 `400`。
+
+文档超过数千份时，请分块导出。传入 `take` 指定每个归档文件最多导出的文档数。如果后面还有文档，响应中会包含 `X-Export-Next-Skip` 标头。将 `skip` 设为该值以请求下一块，重复此操作，直到响应中不再包含 `X-Export-Next-Skip` 标头。`skip` 和 `take` 与[列出文档](#list-documents)一样按创建顺序计算文档数，因此分块导出期间请勿删除文档。单个归档文件必须小于 4 GiB。
+
+```bash
+curl --location --request POST 'https://YOUR_APP_ID.collab.tiptap.cloud/api/admin/export?take=1000' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--dump-header headers.txt \
+--output export-0.zip
+```
+
+导入归档文件时，请将其作为原始请求体发送。归档文件中的文档会替换现有的同名文档。导入不会触发任何钩子，因此不会发送 webhook。
+
+校验失败的请求会在导入前被拒绝。归档文件无效、为空或仅包含单份文档时返回 `400`，超过最大请求体大小时返回 `413`。导入开始后，端点返回 HTTP 状态码 `200`（`Content-Type: application/x-ndjson`），并流式发送以换行符分隔的 JSON 事件。每 15 秒发送一个 `progress` 事件。流以下列事件之一结束，因此请检查最后一个事件，而非 HTTP 状态码：
+
+- `{ "event": "done", "status": 201 }`：所有文档均已导入。
+- `{ "event": "done", "status": 207, "failures": [...] }`：部分文档导入失败。`failures` 会列出每份失败文档的 `name` 和 `error`。
+- `{ "event": "error", "status": 422, "message": "..." }`：导入失败。
+
+```bash
+curl --location 'https://YOUR_APP_ID.collab.tiptap.cloud/api/admin/import' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/zip' \
+--data-binary '@export-0.zip'
+```
+
+### 向所有文档发送无状态消息 [#send-a-stateless-message-to-all-documents]
+
+```bash
+POST /api/admin/stateless
+```
+
+此调用向集群中所有服务器上当前连接到任意文档的客户端发送自定义载荷。与[发送无状态消息](#send-a-stateless-message)一样，客户端会以无状态消息的形式接收它。不会加载无人打开的文档。
+
+请求体会原样作为载荷发送。消息发送后，端点返回 HTTP 状态码 `204`，如果请求体为空则返回 `422`。
+
+```bash
+curl --location 'https://YOUR_APP_ID.collab.tiptap.cloud/api/admin/stateless' \
+--header 'Authorization: Bearer YOUR_JWT' \
+--header 'Content-Type: application/json' \
+--data '{ "type": "maintenance", "message": "The editor restarts in 5 minutes" }'
+```
+
+### 撤销 JWT [#revoke-jwts]
+
+```bash
+POST /api/admin/revokeJwt?sub=:sub&document=:document&revokeBefore=:revokeBefore
+```
+
+此调用关闭匹配的连接，并拒绝在调用时间之前签发（`iat`）的令牌，使被撤销权限的用户无法用现有令牌重新连接。调用之后签发的令牌仍然有效。
+
+- `sub`：仅撤销此用户（`sub` 声明）的令牌。重复传入该参数可撤销多名用户的令牌。省略 `sub` 时，撤销所有用户的令牌。
+- `document`：仅撤销对此文档的访问权限。重复传入该参数可指定多份文档。省略 `document` 时，撤销对所有文档的访问权限。
+- `revokeBefore`：以秒为单位的 Unix 时间戳。撤销该时间点之前签发的令牌，取代默认的调用时间。使用更晚签发的令牌的连接保持打开。时间戳不能指向未来。
+
+端点返回 HTTP 状态码 `204`。如果 `revokeBefore` 不是有效的时间戳或指向未来，则返回 `400`。
+
+```bash
+# Close all connections of user-1 to document-1 and reject their current tokens for it
+curl --location --request POST 'https://YOUR_APP_ID.collab.tiptap.cloud/api/admin/revokeJwt?sub=user-1&document=document-1' \
+--header 'Authorization: Bearer YOUR_JWT'
+```
+
+### 清除密钥缓存 [#clear-the-key-cache]
+
+```bash
+POST /api/admin/access-control/clear-key-cache
+```
+
+Document Server 会将用于验证[已签名令牌](/docs/authentication)的密钥缓存几分钟。此调用清空缓存，让服务器在下次请求时重新获取密钥。如果希望立即接受新令牌，可在添加或轮换签名密钥后使用它。
+
+端点返回 HTTP 状态码 `200` 和 `{ "ok": true }`。
+
+```bash
+curl --location --request POST 'https://YOUR_APP_ID.collab.tiptap.cloud/api/admin/access-control/clear-key-cache' \
+--header 'Authorization: Bearer YOUR_JWT'
+```

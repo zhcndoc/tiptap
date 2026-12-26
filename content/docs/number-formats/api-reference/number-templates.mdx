@@ -1,0 +1,81 @@
+---
+title: 编号模板
+description: ({1}) 或 Section {1}.{2} 等编号模板中的占位符、各占位符的输出及填充模板的函数。
+keywords:
+  - placeholder
+  - pattern
+  - "%1"
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 编号模板 | Tiptap Number Formats 文档
+  description: ({1}) 或 Section {1}.{2} 等编号模板中的占位符、各占位符的输出及填充模板的函数。
+  category: 编号格式
+---
+
+<Intro>
+编号模板是包含占位符的编号文本，例如用 `({1})` 表示 (1)，或用 `Section {1}.{2}` 表示 Section 4.3。您可以将模板写入[列表样式](/docs/number-formats/guides/own-list-numbers)的 `template` 中，也可以[在自己的代码中](#fill-a-template-in-code)填充模板。
+</Intro>
+
+## 占位符 [#placeholders]
+
+占位符中的数字表示列表层级，`{1}` 是最外层。下表中，第 1 级的编号为 4，第 2 级的编号为 3：
+
+| 占位符      | 第 2 级编号的表示方式                         | 示例           | 输出   |
+| ---------------- | -------------------------------------------- | ----------------- | -------- |
+| `{2}`            | 第 2 级的格式                        | `{1}.{2}`         | 4.3      |
+| `{2:1}`          | 数字                                       | `{1:1}.{2:1}`     | 4.3      |
+| `{2:01}`         | 带前导零的数字                  | `{1}.{2:01}`      | 4.03     |
+| `{2:a}`          | 小写字母                             | `({2:a})`         | (c)      |
+| `{2:A}`          | 大写字母                               | `{1}{2:A}`        | 4C       |
+| `{2:i}`          | 小写罗马数字                      | `{2:i}.`          | iii.     |
+| `{2:I}`          | 大写罗马数字                        | `Part {2:I}`      | Part III |
+| `{2:*}`          | 脚注符号                              | `{2:*}`           | ‡        |
+| `{2:lowerGreek}` | 通过名称指定任意格式，包括自定义格式 | `{2:lowerGreek})` | γ)       |
+
+如果第 1 级使用其他格式，但更深的层级需要用数字显示其编号，请使用 `{1:1}`。这样，列表会在“Article IV”下方显示“Section 4.03”。
+
+如果模板中没有占位符，例如 `❖`，每个列表项都会显示相同的文本。
+
+## 占位符没有对应编号时 [#when-a-placeholder-has-no-number]
+
+以下情况下，占位符不会输出编号：
+
+- **更深的层级。** 在第 1 级中，`{2}` 不输出任何内容。
+- **不存在的格式。** 文本会按原样显示您写入的占位符，例如 `{2:clause}`。请检查拼写或[定义该格式](/docs/number-formats/formats/define)。
+
+## 在代码中填充模板 [#fill-a-template-in-code]
+
+要自行填充模板，请先编译一次，然后传入每个层级的编号：
+
+```ts
+import { compileNumberTemplate, fillNumberTemplate } from '@tiptap-pro/extension-number-formats'
+
+const template = compileNumberTemplate('Section {1}.{2:01}')
+
+fillNumberTemplate(template, [4, 3]) // 'Section 4.03'
+```
+
+要为 `{1}` 和 `{2}` 指定格式，请通过 `formats` 为每个层级传入一种格式。如果没有文档，请将 `undefined` 作为 `context` 传入：
+
+```ts
+const clause = compileNumberTemplate('{1}.{2})')
+
+fillNumberTemplate(clause, [3, 2], undefined, ['upperAlpha', 'lowerRoman']) // 'C.ii)'
+```
+
+两个函数的参数如下：
+
+| 函数                | 参数                                  | 返回值                                         |
+| ----------------------- | ------------------------------------------ | ----------------------------------------------- |
+| `compileNumberTemplate` | `template`                                 | 模板的各个部分，`NumberTemplatePart[]` |
+| `fillNumberTemplate`    | `parts`, `numbers`, `context?`, `formats?` | 文本                                        |
+
+- **`numbers`** 每个层级包含一个编号，第 1 级在前。函数将 `0` 写为零，并为负数添加负号。
+- **`context`** 包含文档的格式和语言，由[函数和常量](/docs/number-formats/api-reference/functions)中的 `numberFormatContextOf` 提供。
+- **`formats`** 为 `{2}` 等占位符提供每个层级的格式。省略此参数时，这些占位符输出普通数字。
+
+`NumberTemplatePart` 可以是 `{ text }`，也可以是占位符 `{ level, format, source }`。对于 `{2}`，其 `format` 为 `null`，`source` 则是您按原样写入的占位符。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-number-formats/docs/api-reference/number-templates.md. Change it there: the next sync overwrites edits made here. */}

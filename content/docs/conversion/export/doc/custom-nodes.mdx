@@ -1,0 +1,145 @@
+---
+title: 导出自定义节点为 .doc
+tags:
+  - type: start
+  - type: beta
+  - type: version
+    label: v0.6.2
+meta:
+    title: 将自定义节点导出为 DOC | Tiptap 转换
+    description: 学习如何使用 Export DOC 扩展将自定义节点导出为 DOC（传统 Word）文件。
+    category: 转换
+---
+
+
+<EnterpriseCard variant="doc" renderMode="sidebar" disableWaitlist />
+
+## 要求 [#requirements]
+
+<Accordions>
+    <Accordion title="1. 启用试用或订阅">
+        在您的账户中开始一个[免费试用](https://cloud.tiptap.dev/v2?trial=true)或[订阅入门计划](https://cloud.tiptap.dev/v2/billing)。
+    </Accordion>
+    <Accordion title="2. 从私有注册表安装">
+        若要安装此前端扩展，请按照[设置指南](/docs/guides/pro-extensions)进行认证，登录 Tiptap 的私有 npm 注册表。
+    </Accordion>
+</Accordions>
+
+`@tiptap-pro/extension-export-doc` 扩展支持自定义节点转换，允许您定义 Tiptap 结构中的自定义节点在 DOC 导出中的渲染方式。
+
+<Callout title="需要 Export DOCX 扩展" type="warning">
+  DOC 导出的自定义节点转换需要安装并配置 `@tiptap-pro/extension-export-docx` 扩展。DOC 导出在底层使用 DOCX 生成后再转换为 DOC。如果没有此扩展，`customNodes` 选项将不起作用。
+</Callout>
+
+## 将自定义节点导出到 .doc [#export-custom-nodes-to-doc]
+
+配置 `ExportDoc` 时，通过 `customNodes` 选项传入自定义节点定义：
+
+```ts
+import { ExportDoc } from '@tiptap-pro/extension-export-doc'
+import { ExportDocx } from '@tiptap-pro/extension-export-docx'
+
+const editor = new Editor({
+  extensions: [
+    ExportDocx,
+    ExportDoc.configure({
+      token: 'YOUR_TOKEN',
+      customNodes: [
+        {
+          type: 'hintbox',
+          render: node => {
+            // Define how your custom node renders in the document
+          },
+        },
+      ],
+      onCompleteExport(result) {
+        // Handle the exported DOC
+      },
+    }),
+  ],
+})
+```
+
+<include>../_shared/_custom-node-conversion-guide.mdx</include>
+
+### 定义自定义节点渲染函数 [#define-the-custom-node-render-function]
+
+接下来，我们将定义如何在导出的文档中渲染 `Hintbox` 自定义节点：
+
+```ts
+import { ExportDoc } from '@tiptap-pro/extension-export-doc'
+import {
+  convertTextNode,
+  Docx,
+  ExportDocx,
+  lineHeightToDocx,
+  pixelsToHalfPoints,
+  pointsToTwips,
+} from '@tiptap-pro/extension-export-docx'
+
+const editor = new Editor({
+  extensions: [
+    // Other extensions ...
+    ExportDocx,
+    ExportDoc.configure({
+      token: 'YOUR_TOKEN',
+      onCompleteExport: result => {
+        const url = URL.createObjectURL(result)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = 'export.doc'
+        a.click()
+        URL.revokeObjectURL(url)
+      },
+      customNodes: [
+        {
+          type: 'hintbox',
+          render: node => {
+            return new Docx.Paragraph({
+              children: node.content.map(content => convertTextNode(content)),
+              style: 'Hintbox',
+            })
+            },
+        },
+      ],
+      styleOverrides: {
+        paragraphStyles: [
+          {
+            id: 'Hintbox',
+            name: 'Hintbox',
+            basedOn: 'Normal',
+            next: 'Normal',
+            quickFormat: false,
+            run: {
+              font: 'Aptos Light',
+              size: pixelsToHalfPoints(16),
+            },
+            paragraph: {
+              spacing: {
+                before: pointsToTwips(12),
+                after: pointsToTwips(12),
+                line: lineHeightToDocx(1),
+              },
+              border: {
+                top: { style: Docx.BorderStyle.SINGLE, size: 1, color: 'b8d8ff', space: 5 },
+                bottom: { style: Docx.BorderStyle.SINGLE, size: 1, color: 'b8d8ff', space: 5 },
+                right: { style: Docx.BorderStyle.SINGLE, size: 1, color: 'b8d8ff', space: 5 },
+                left: { style: Docx.BorderStyle.SINGLE, size: 1, color: 'b8d8ff', space: 5 },
+              },
+              shading: {
+                type: Docx.ShadingType.SOLID,
+                color: 'e6f3ff',
+              },
+            },
+          },
+        ],
+      },
+    }),
+    // Other extensions ...
+  ],
+})
+```
+
+You can construct any supported DOCX elements in the `render` function using the `Docx` library classes (`Paragraph`, `TextRun`, `Table`, etc.) that are provided via the `Docx` import from the `@tiptap-pro/extension-export-docx` package.
+
+`render` 函数获取与 DOCX 导出中相同的第二个参数，因此自定义节点可以将其图像适合页面或表格单元格。请参阅[使图像适合页面或表格单元格](/docs/conversion/export/docx/custom-nodes#fit-images-to-the-page-or-table-cell)。

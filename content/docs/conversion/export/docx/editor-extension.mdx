@@ -1,0 +1,435 @@
+---
+title: 从你的编辑器导出 .docx
+keywords: [ms word, microsoft word]
+tags:
+  - type: start
+  - type: beta
+  - type: version
+    label: v0.26.1
+meta:
+  title: 导出 DOCX | Tiptap 转换
+  description: 了解如何使用我们文档中的 Export 扩展，将 Tiptap 编辑器内容导出为 DOCX（Word）文件。
+  category: 转换
+extension:
+  name: DOCX export
+  description: '将编辑器内容导出为 Word 文档（DOCX）。'
+  type: extension
+  icon: Download
+  group: conversion
+  package: '@tiptap-pro/extension-export-docx'
+---
+
+
+<EnterpriseCard variant="docx" renderMode="sidebar" disableWaitlist />
+
+## 要求 [#requirements]
+
+<Accordions>
+  <Accordion title="1. 启用试用或订阅">
+    在你的账户中开始 [免费试用](https://cloud.tiptap.dev/v2?trial=true) 或 [订阅 Start 套餐](https://cloud.tiptap.dev/v2/billing)。
+  </Accordion>
+  <Accordion title="2. 从私有注册表安装">
+    要安装这些前端扩展，请按照 [设置指南](/docs/guides/pro-extensions) 通过身份验证访问 Tiptap 的私有 npm 注册表。
+  </Accordion>
+</Accordions>
+
+<CodeDemo isPro path="/Extensions/ExportDocx" />
+
+使用 Tiptap 的 `@tiptap-pro/extension-export-docx` 将编辑器内容导出为 `.docx` 文件。由于 `exportDocx` 函数具有同构特性，这个扩展可在任何 JavaScript 环境中工作，包括服务器端应用程序。
+
+你也可以通过 [REST API](/docs/conversion/export/docx/rest-api) 进行导出。这两种方式使用同一个转换库。主要区别如下：
+
+|                       | 编辑器扩展                                                                                                                                                                                                                                                                                     | REST API                                                                                      |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| 运行位置               | 您的应用（客户端或服务端）                                                                                                                                                                                                                                                                     | Tiptap Cloud                                                                                  |
+| 自定义节点渲染 | 通过 [`customNodes`](/docs/conversion/export/docx/custom-nodes) 支持                                                                                                                                                                                                                                  | 通过 [`customNodeDsl`](/docs/conversion/export/docx/custom-nodes-dsl) 支持\*                   |
+| 元素覆盖设置     | [`paragraphOverrides`、`textRunOverrides`、`tableOverrides`、`tableRowOverrides`、`tableCellOverrides`、`imageOverrides`](/docs/conversion/export/docx/styles#element-overrides)，以及用于限定在页眉和页脚范围内的覆盖设置 [`headerFooterOverrides`](/docs/conversion/export/docx/styles#headerfooteroverrides) | 相同的字段，以静态对象形式提供，`tableRowOverrides` 除外\*                                   |
+| 样式覆盖设置       | 支持                                                                                                                                                                                                                                                                                            | 支持                                                                                     |
+| 页眉和页脚   | docx.js 对象或从 Pages 自动提取                                                                                                                                                                                                                                                         | 纯文本、序列化为字符串的 JSON 或 JSON 对象                                                |
+| 脚注             | 自动从 [Pages 脚注](/docs/pages/previous/core-concepts/footnotes)提取，或通过 `footnotes` 选项提供                                                                                                                                                                                        | 通过 [`footnotes` 字段](/docs/conversion/export/docx/rest-api#footnotes-and-endnotes)提供 |
+| 尾注              | 自动从 [Pages 尾注](/docs/pages/previous/core-concepts/endnotes)提取，或通过 `endnotes` 选项提供                                                                                                                                                                                           | 通过 [`endnotes` 字段](/docs/conversion/export/docx/rest-api#footnotes-and-endnotes)提供  |
+
+\* REST API 不接受 `customNodes` 渲染函数或 `tableRowOverrides`。携带它们的请求会在验证过程中删除这些字段，并以默认值继续导出。如果需要，请使用编辑器扩展。
+
+选择 REST API 以从服务器导出，无需编辑器。当您需要 `customNodes` 渲染函数、基于函数的覆盖、`tableRowOverrides` 或对输出的完全控制时，请使用编辑器扩展。
+
+默认情况下，该扩展会将 Tiptap 节点映射为 DOCX 元素。如果你的内容包含自定义节点，请配置其 [导出行为](/docs/conversion/export/docx/custom-nodes)，以确保它们被正确转换。
+
+## 安装 DOCX 导出扩展 [#install-the-docx-export-extension]
+
+Conversion 扩展发布在 Tiptap 的私有 npm 注册表中。请按照 [私有注册表指南](/docs/guides/pro-extensions) 集成这些扩展。
+
+完成后，你可以安装并导入 **Export DOCX** 扩展包
+
+```bash
+npm i @tiptap-pro/extension-export-docx
+```
+
+使用导出扩展不需要任何 Tiptap Conversion 凭据，因为转换会立即在扩展中完成。
+
+```js
+import { ExportDocx } from '@tiptap-pro/extension-export-docx'
+```
+
+## 配置扩展 [#configuring-the-extension]
+
+`ExportDocx` 扩展可以通过一个 `ExportDocxOptions`（`object`）作为参数传入 `configure` 方法进行配置，包含以下属性：
+
+```ts
+// 导入 ExportDocx 扩展
+import { ExportDocx } from '@tiptap-pro/extension-export-docx'
+
+const editor = new Editor({
+  extensions: [
+    // 其他扩展 ...
+    ExportDocx.configure({
+      onCompleteExport: (result: string | Buffer<ArrayBufferLike> | Blob | Stream) => void, // required
+      exportType: 'blob', // optional. Default: 'blob'
+      customNodes: [], // optional. Default: []
+      styleOverrides: {}, // optional. Default: {}
+      paragraphOverrides: {}, // optional. Default: {}
+      textRunOverrides: {}, // optional. Default: {}
+      tableOverrides: {}, // optional. Default: {}
+      tableRowOverrides: {}, // optional. Default: {}
+      repeatTableHeaderRows: false, // optional. Default: false
+      tableCellOverrides: {}, // optional. Default: {}
+      imageOverrides: {}, // optional. Default: {}
+      onWarning: undefined, // optional. Default: undefined
+      onImageError: 'skip', // optional. Default: 'skip'
+      numberingFormats: undefined, // optional. Default: undefined
+      headerFooterOverrides: undefined, // optional. Default: undefined
+      fonts: undefined, // optional. Default: undefined
+      embedFonts: false, // optional. Default: false
+      token: undefined, // optional. Default: undefined
+      endpoint: undefined, // optional. Default: undefined
+      region: 'eu', // optional. 'eu' or 'us'. Default: 'eu'
+    }),
+    // 其他扩展 ...
+  ],
+  // 其他编辑器设置 ...
+})
+```
+
+| 参数             | 描述                                                                                                                                                                                                                                                                                                                                                                                                       | 默认值                             |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| onCompleteExport      | 一个**必填**的回调函数，接收导出的数据。然后您可以根据需要处理数据（例如提示下载文件）                                                                                                                                                                                                                                                                           | `N/A`                               |
+| options               | 用于配置部分导出行为的对象：<br/><br/>**exportType**：方法返回的数据类型：<br/>- **buffer**：返回 Node.js `Buffer`（仅限服务端）<br/>- **stream**：返回 Node.js `Stream`（仅限服务端）<br/>- **string**：返回 `String`<br/>- **blob**：返回 `Blob`                                                                                          | `blob`                              |
+| customNodes           | 自定义节点定义数组。如果内容包含自定义节点，请在这里传入定义以确保正确转换                                                                                                                                                                                                                                                                      | `[]`                                |
+| styleOverrides        | 包含应用到导出文档的自定义样式的对象。[参阅导出样式](/docs/conversion/export/docx/styles)                                                                                                                                                                                                                                                                                               | `{}`                                |
+| paragraphOverrides    | 所有段落的基础默认值（同样适用于页眉和页脚内容）。接受应用到每个段落的静态对象，或接收当前段落节点的 `(node) => overrides` 函数。[参阅元素覆盖设置](/docs/conversion/export/docx/styles#element-overrides)                                                                                                                             | `{}`                                |
+| textRunOverrides      | 所有文本片段的基础默认值（同样适用于页眉和页脚内容）。接受应用到每个文本片段的静态对象，或接收当前文本节点的 `(node) => overrides` 函数。[参阅元素覆盖设置](/docs/conversion/export/docx/styles#element-overrides)                                                                                                                                    | `{}`                                |
+| tableOverrides        | 表格级属性覆盖设置（同样适用于页眉和页脚中的表格）。接受应用到每个表格的静态对象，或接收当前表格节点的 `(node) => overrides` 函数。[参阅元素覆盖设置](/docs/conversion/export/docx/styles#element-overrides)                                                                                                                                        | `{}`                                |
+| tableRowOverrides     | 所有表格行的基础默认值（如 `cantSplit`、`tableHeader`、`height`，同样适用于页眉和页脚中的表格）。接受应用到每一行的静态对象，或接收当前表格行节点的 `(node) => overrides` 函数。[参阅元素覆盖设置](/docs/conversion/export/docx/styles#element-overrides)                                                                                         | `{}`                                |
+| repeatTableHeaderRows | 在每一页的表格顶部重复由表头单元格组成的行，类似于 Word 的“重复标题行”。`tableRowOverrides` 中的 `tableHeader` 仍然优先。[参阅表格](/docs/conversion/content-types/structures-and-media/tables#export)                                                                                                                                                                       | `false`                             |
+| tableCellOverrides    | 所有表格单元格的基础默认值（同样适用于页眉和页脚中的单元格）。接受应用到每个单元格的静态对象，或接收当前单元格节点的 `(node) => overrides` 函数。[参阅元素覆盖设置](/docs/conversion/export/docx/styles#element-overrides)                                                                                                                                  | `{}`                                |
+| imageOverrides        | 图片属性覆盖设置（同样适用于页眉和页脚中的图片）。接受应用到每张图片的静态对象，或接收当前图片节点的 `(node) => overrides` 函数，以便根据其属性推导覆盖值。[参阅元素覆盖设置](/docs/conversion/export/docx/styles#element-overrides)                                                                                  | `{}`                                |
+| onWarning             | 每跳过一张图片就会调用一次，参数为 `code`、`message` 和 `src`。未提供时，跳过的图片会记录到 `console.warn`。[参阅无法导出的图片](#images-that-cannot-be-exported)                                                                                                                                                                                                                 | `undefined`                         |
+| onImageError          | 导出器遇到无法使用的图片时如何处理。`skip` 会略过并报告该图片，`throw` 会使整个导出失败。[参阅无法导出的图片](#images-that-cannot-be-exported)                                                                                                                                                                                                                      | `'skip'`                            |
+| numberingFormats      | 多级有序列表编号格式定义的注册表。每一项的 `id` 对应最外层 `<ol>` 的 `numberingFormat` 属性。ID 未知或缺失时，回退到普通的 `1. 2. 3.` 编号。请配合 `@tiptap-pro/extension-convert-kit` 中的 `OrderedListNumbering` 和 `generateNumberingFormatCss` 使用。[参阅有序列表编号](/docs/conversion/export/docx/ordered-list-numbering) | `undefined`                         |
+| headerFooterOverrides | 仅作用于页眉和页脚内容的逐字段覆盖设置。在页眉和页脚中，它们会完全取代相应的正文全局覆盖设置。仅适用于自动从 [Pages 扩展](/docs/pages/previous/getting-started/overview)提取的页眉和页脚。[参阅 `headerFooterOverrides`](/docs/conversion/export/docx/styles#headerfooteroverrides)                                                                          | `undefined`                         |
+| footnotes             | 以注释 ID 为键的脚注内容（`Record<string, JSONContent>`）。正文中每个 `footnoteReference` 节点，只要其 `noteId` 有对应条目，就会导出为真正的 Word 脚注。启用 [Pages 脚注](/docs/pages/previous/core-concepts/footnotes)时会自动提取，仅在需要覆盖时传入此选项。                                                                                                                  | Auto-extracted from Pages           |
+| endnotes              | 以注释 ID 为键的尾注内容（`Record<string, JSONContent>`）。正文中每个 `endnoteReference` 节点，只要其 `noteId` 有对应条目，就会导出为真正的 Word 尾注。启用 [Pages 尾注](/docs/pages/previous/core-concepts/endnotes)时会自动提取，仅在需要覆盖时传入此选项。                                                                                                                       | Auto-extracted from Pages           |
+| fonts                 | 要嵌入的自定义 TTF/OTF 字体，使文件即使在未安装相应字体的计算机上也能按预期渲染。[参阅字体](/docs/conversion/export/docx/fonts)                                                                                                                                                                                                                                                | `undefined`                         |
+| embedFonts            | 自动检测文档使用的字体，通过页面的 `@font-face` 规则定位字体（找不到时回退到 Google Fonts），通过 Convert 服务将 WOFF2 转换为 TTF，再嵌入文档。仅限浏览器。[参阅字体](/docs/conversion/export/docx/fonts)                                                                                                                                                        | `false`                             |
+| token                 | Tiptap Convert JWT，仅在 `embedFonts` 需要转换 WOFF2 字体时发送。[参阅字体](/docs/conversion/export/docx/fonts)                                                                                                                                                                                                                                                                                         | `undefined`                         |
+| endpoint              | 用于 WOFF2 → TTF 转换的 Tiptap Convert REST 端点基地址。设置后会覆盖 `region`。[参阅字体](/docs/conversion/export/docx/fonts)                                                                                                                                                                                                                                                                    | `undefined`                         |
+| region                | 未设置 `endpoint` 时用于 WOFF2 → TTF 转换的 Tiptap Cloud 区域，取值为 `'eu'` 或 `'us'`。[参阅字体](/docs/conversion/export/docx/fonts)                                                                                                                                                                                                                                                                      | `'eu'`                              |
+
+<include>../../_shared/_regional-endpoints.mdx</include>
+
+<Callout title="页码占位符名称在 Pages 中配置，不在这里配置" type="info">
+  `ExportDocx` 上没有 `placeholders` 选项。若要重命名内置的 `{page}` / `{total}` 标记或禁用替换，请在 [Pages 扩展](/docs/pages/previous/core-concepts/page-header-footer#renaming-or-disabling-placeholders) 中配置。导出 会遵循相同的标记名称，因此编辑器预览和导出的 `.docx` 会保持一致。
+</Callout>
+
+## 导出 DOCX 文件 [#export-a-docx-file]
+
+安装扩展后，您可以将编辑器中的内容转换为 `.docx`。
+
+在深入了解示例之前，我们先看一下编辑器命令中可用的 `exportDocx` 方法签名：
+
+```ts
+/**
+ * 将当前文档导出为 .docx 文件
+ *
+ * 注意：`buffer` 和 `stream` 导出类型仅在服务器环境中可用，
+ * 因为它们分别使用 Node Buffer 和 Stream API
+ *
+ * @param onCompleteExport - 处理导出文件的回调函数
+ * @param options - 导出选项
+ * @param customNodes - 自定义节点定义，用于确保正确转换
+ * @param styleOverrides - 应用于导出文档的自定义样式
+ * @example editor.commands.exportDocx((result) => {}, { exportType: 'buffer' }, [])
+ *
+ */
+exportDocx: (options?: ExportDocxOptions) =>
+  Promise<string | Buffer<ArrayBufferLike> | Blob | Stream>
+```
+
+`exportDocx` 方法接受一个可选的 `ExportDocxOptions`（`object`）作为参数，包含以下属性，您可以用它们来_覆盖_您通过 `ExportDocx.configure` 方法配置的内容：
+
+| 参数             | 描述                                                                                                                                                                                                                                                                                                                                                                                                       | 默认值                             |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| onCompleteExport      | 接收导出数据的**必填**回调函数（如果尚未在配置扩展时定义）。然后您可以按需处理数据（例如提示下载文件）                                                                                                                                                                                                               | `N/A`                               |
+| options               | 用于配置部分导出行为的对象：<br/><br/>**exportType**：方法返回的数据类型：<br/>- **buffer**：返回 Node.js `Buffer`（仅限服务端）<br/>- **stream**：返回 Node.js `Stream`（仅限服务端）<br/>- **string**：返回 `String`<br/>- **blob**：返回 `Blob`                                                                                          | `blob`                              |
+| customNodes           | 自定义节点定义数组。如果内容包含自定义节点，请在这里传入定义以确保正确转换                                                                                                                                                                                                                                                                      | `[]`                                |
+| styleOverrides        | 包含应用到导出文档的自定义样式的对象。[参阅导出样式](/docs/conversion/export/docx/styles)                                                                                                                                                                                                                                                                                               | `{}`                                |
+| paragraphOverrides    | 所有段落的基础默认值（同样适用于页眉和页脚内容）。接受应用到每个段落的静态对象，或接收当前段落节点的 `(node) => overrides` 函数。[参阅元素覆盖设置](/docs/conversion/export/docx/styles#element-overrides)                                                                                                                             | `{}`                                |
+| textRunOverrides      | 所有文本片段的基础默认值（同样适用于页眉和页脚内容）。接受应用到每个文本片段的静态对象，或接收当前文本节点的 `(node) => overrides` 函数。[参阅元素覆盖设置](/docs/conversion/export/docx/styles#element-overrides)                                                                                                                                    | `{}`                                |
+| tableOverrides        | 表格级属性覆盖设置（同样适用于页眉和页脚中的表格）。接受应用到每个表格的静态对象，或接收当前表格节点的 `(node) => overrides` 函数。[参阅元素覆盖设置](/docs/conversion/export/docx/styles#element-overrides)                                                                                                                                        | `{}`                                |
+| tableRowOverrides     | 所有表格行的基础默认值（如 `cantSplit`、`tableHeader`、`height`，同样适用于页眉和页脚中的表格）。接受应用到每一行的静态对象，或接收当前表格行节点的 `(node) => overrides` 函数。[参阅元素覆盖设置](/docs/conversion/export/docx/styles#element-overrides)                                                                                         | `{}`                                |
+| repeatTableHeaderRows | 在每一页的表格顶部重复由表头单元格组成的行，类似于 Word 的“重复标题行”。`tableRowOverrides` 中的 `tableHeader` 仍然优先。[参阅表格](/docs/conversion/content-types/structures-and-media/tables#export)                                                                                                                                                                       | `false`                             |
+| tableCellOverrides    | 所有表格单元格的基础默认值（同样适用于页眉和页脚中的单元格）。接受应用到每个单元格的静态对象，或接收当前单元格节点的 `(node) => overrides` 函数。[参阅元素覆盖设置](/docs/conversion/export/docx/styles#element-overrides)                                                                                                                                  | `{}`                                |
+| imageOverrides        | 图片属性覆盖设置（同样适用于页眉和页脚中的图片）。接受应用到每张图片的静态对象，或接收当前图片节点的 `(node) => overrides` 函数，以便根据其属性推导覆盖值。[参阅元素覆盖设置](/docs/conversion/export/docx/styles#element-overrides)                                                                                  | `{}`                                |
+| onWarning             | 每跳过一张图片就会调用一次，参数为 `code`、`message` 和 `src`。未提供时，跳过的图片会记录到 `console.warn`。[参阅无法导出的图片](#images-that-cannot-be-exported)                                                                                                                                                                                                                 | `undefined`                         |
+| onImageError          | 导出器遇到无法使用的图片时如何处理。`skip` 会略过并报告该图片，`throw` 会使整个导出失败。[参阅无法导出的图片](#images-that-cannot-be-exported)                                                                                                                                                                                                                      | `'skip'`                            |
+| numberingFormats      | 多级有序列表编号格式定义的注册表。每一项的 `id` 对应最外层 `<ol>` 的 `numberingFormat` 属性。ID 未知或缺失时，回退到普通的 `1. 2. 3.` 编号。请配合 `@tiptap-pro/extension-convert-kit` 中的 `OrderedListNumbering` 和 `generateNumberingFormatCss` 使用。[参阅有序列表编号](/docs/conversion/export/docx/ordered-list-numbering) | `undefined`                         |
+| headerFooterOverrides | 仅作用于页眉和页脚内容的逐字段覆盖设置。在页眉和页脚中，它们会完全取代相应的正文全局覆盖设置。仅适用于自动从 [Pages 扩展](/docs/pages/previous/getting-started/overview)提取的页眉和页脚。[参阅 `headerFooterOverrides`](/docs/conversion/export/docx/styles#headerfooteroverrides)                                                                          | `undefined`                         |
+| footnotes             | 以注释 ID 为键的脚注内容（`Record<string, JSONContent>`）。正文中每个 `footnoteReference` 节点，只要其 `noteId` 有对应条目，就会导出为真正的 Word 脚注。启用 [Pages 脚注](/docs/pages/previous/core-concepts/footnotes)时会自动提取，仅在需要覆盖时传入此选项。                                                                                                                  | Auto-extracted from Pages           |
+| endnotes              | 以注释 ID 为键的尾注内容（`Record<string, JSONContent>`）。正文中每个 `endnoteReference` 节点，只要其 `noteId` 有对应条目，就会导出为真正的 Word 尾注。启用 [Pages 尾注](/docs/pages/previous/core-concepts/endnotes)时会自动提取，仅在需要覆盖时传入此选项。                                                                                                                       | Auto-extracted from Pages           |
+| fonts                 | 要嵌入的自定义 TTF/OTF 字体，使文件即使在未安装相应字体的计算机上也能按预期渲染。[参阅字体](/docs/conversion/export/docx/fonts)                                                                                                                                                                                                                                                | `undefined`                         |
+| embedFonts            | 自动检测文档使用的字体，通过页面的 `@font-face` 规则定位字体（找不到时回退到 Google Fonts），通过 Convert 服务将 WOFF2 转换为 TTF，再嵌入文档。仅限浏览器。[参阅字体](/docs/conversion/export/docx/fonts)                                                                                                                                                        | `false`                             |
+| token                 | Tiptap Convert JWT，仅在 `embedFonts` 需要转换 WOFF2 字体时发送。[参阅字体](/docs/conversion/export/docx/fonts)                                                                                                                                                                                                                                                                                         | `undefined`                         |
+| endpoint              | 用于 WOFF2 → TTF 转换的 Tiptap Convert REST 端点基地址。设置后会覆盖 `region`。[参阅字体](/docs/conversion/export/docx/fonts)                                                                                                                                                                                                                                                                    | `undefined`                         |
+| region                | 未设置 `endpoint` 时用于 WOFF2 → TTF 转换的 Tiptap Cloud 区域，取值为 `'eu'` 或 `'us'`。[参阅字体](/docs/conversion/export/docx/fonts)                                                                                                                                                                                                                                                                      | `'eu'`                              |
+
+```js
+// 导入 ExportDocx 扩展
+import { ExportDocx } from '@tiptap-pro/extension-export-docx'
+
+// 设置你的编辑器
+const editor = new Editor({
+  extensions: [
+    // 其他扩展 ...
+    ExportDocx.configure({
+      onCompleteExport: (result: string | Buffer<ArrayBufferLike> | Blob | Stream) => {}, // required
+      exportType: 'blob', // optional. Default: 'blob'
+      customNodes: [], // optional. Default: []
+      styleOverrides: {}, // optional. Default: {}
+      paragraphOverrides: {}, // optional. Default: {}
+      textRunOverrides: {}, // optional. Default: {}
+      tableOverrides: {}, // optional. Default: {}
+      tableRowOverrides: {}, // optional. Default: {}
+      repeatTableHeaderRows: false, // optional. Default: false
+      tableCellOverrides: {}, // optional. Default: {}
+      imageOverrides: {}, // optional. Default: {}
+      onWarning: undefined, // optional. Default: undefined
+      onImageError: 'skip', // optional. Default: 'skip'
+      headerFooterOverrides: undefined, // optional. Default: undefined
+      fonts: undefined, // optional. Default: undefined
+      embedFonts: false, // optional. Default: false
+      token: undefined, // optional. Default: undefined
+      endpoint: undefined, // optional. Default: undefined
+      region: 'eu', // optional. 'eu' or 'us'. Default: 'eu'
+    }),
+    // 其他扩展 ...
+  ],
+  // 其他编辑器设置 ...
+})
+
+// 声明一些函数，它们将调用你编辑器中的 exportDocx 方法
+
+function handleExportDocx() {
+  // 调用你编辑器的 exportDocx 方法
+  editor
+    .chain()
+    // 不带任何覆盖地调用方法
+    // 它将采用 configure 方法中设置的配置
+    .exportDocx()
+    .run()
+}
+
+function handleExportDocxBuffer() {
+  // 调用你编辑器的 exportDocx 方法
+  editor
+    .chain()
+    // 带有一些覆盖地调用方法
+    .exportDocx({
+      // 覆盖 onCompleteExport 回调，以处理被覆盖后的导出类型
+      onCompleteExport: (result: Buffer) => {
+        // 以 buffer 格式处理导出的文件
+      },
+      // 覆盖导出类型
+      exportType: 'Buffer',
+    })
+    .run()
+}
+
+// 在应用中的任意位置调用这些函数
+handleExportDocx()
+handleExportDocxBuffer()
+```
+
+### 工作原理 [#how-it-works]
+
+上面的示例完全在浏览器中运行，通过 ExportDocx 扩展生成一个 DOCX Blob，因为我们没有覆盖它，而 `exportType` 的默认值就是这个。然后我们以编程方式下载该文件。您可以调整这段逻辑，例如，将 blob 发送到服务器而不是下载。
+
+| 参数        | 描述                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| onCompleteExport | 转换完成时，我们会收到转换的 `result`，它是回调函数唯一的参数。在此例中，结果是 `Blob`，因为我们已在 `options` 参数的 `exportType` 中声明所需的类型。之后您可以按自己喜欢的方式处理它，例如像上面的示例一样提示下载文件。 |
+| exportType       | 我们使用默认的 `blob`，因此转换会返回 `Blob`。                                                                                                                                                                                                                                                                                                                              |
+| customNodes      | 由于未提供任何自定义节点，因此无需提供自定义节点映射。                                                                                                                                                                                                                                                                                                           |
+| styleOverrides   | 我们不会提供样式覆盖设置，因此导出的文档会应用参考 Microsoft Word 常用默认设置定义的默认 `DOCX` 样式。                                                                                                                                                                                            |
+
+## 服务端导出 [#server-side-export]
+
+对于需要复杂文档生成或希望减小客户端 bundle 体积的应用，你可以在服务器上导出 `.docx` 文件。
+
+为此，你需要从 `@tiptap-pro/extension-export-docx` 包中导入 `exportDocx` 函数，向其传入 Tiptap JSON 内容，并将转换结果返回给客户端。
+
+先来看一下 `exportDocx` 函数签名：
+
+```ts
+/**
+ * Export the current document as a .docx file
+ *
+ * Notes: 'buffer' and 'stream' export types are only available in the server environment
+ * as they use the Node Buffer and Stream APIs respectively
+ *
+ * @param options.document - The JSON representation of the document
+ * @param options.exportType - The type of export to perform
+ * @param options.customNodes - Custom node definitions
+ * @param options.styleOverrides - Style overrides for the exported document
+ * @param options.paragraphOverrides - Base defaults for all paragraphs
+ * @param options.textRunOverrides - Base defaults for all text runs
+ * @param options.tableOverrides - Table-level property overrides
+ * @param options.tableRowOverrides - Base defaults for all table rows
+ * @param options.tableCellOverrides - Base defaults for all table cells
+ * @param options.imageOverrides - Image property overrides
+ * @param options.onWarning - Called for each image the export skipped
+ * @param options.onImageError - 'skip' (default) or 'throw'
+ * @example exportDocx({ document: editor.getJSON(), exportType: 'blob', customNodes: [], styleOverrides: {} })
+ */
+async function exportDocx({
+  document,
+  exportType,
+  customNodes,
+  styleOverrides,
+  paragraphOverrides,
+  textRunOverrides,
+  tableOverrides,
+  tableRowOverrides,
+  tableCellOverrides,
+  imageOverrides,
+  onWarning,
+  onImageError,
+}: ExportDocxOptions) {}
+```
+
+`exportDocx` 函数会返回一个已准备好并转换为任意格式的 `docx` 文档，这取决于所选择的导出类型。
+
+这里有一个在服务端使用 `Express` 和 `@tiptap-pro/extension-export-docx` 的简单示例：
+
+```ts
+import { exportDocx } from '@tiptap-pro/extension-export-docx'
+import express from 'express'
+
+const app = express()
+
+app.post('/export-docx', async (req, res) => {
+  try {
+    // 从请求或数据库中获取 Tiptap JSON 内容
+    const { content } = req.body
+
+    // 将 Tiptap JSON 转换为 DOCX
+    const docxBuffer = await exportDocx({ document: content })
+
+    // 以可下载文件的形式发送
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    )
+    res.setHeader('Content-Disposition', 'attachment; filename="document.docx"')
+    res.send(docxBuffer)
+  } catch (error) {
+    res.status(500).json({ error: error.message })
+  }
+})
+```
+
+## 无法导出的图片 [#images-that-cannot-be-exported]
+
+导出会根据图片的 `src` 获取每一张图片。有些图片无法使用：URL 返回 404、主机没有响应，或格式不是 DOCX 可以嵌入的格式。Word 会为粘贴的图表和公式写入 EMF，因此从 Word 文档导出的内容经常包含这种格式。
+
+默认情况下，导出会省略无法使用的图片并继续处理，因此单张损坏的图片不会导致整个文件失败。如果图片是其所在段落中的唯一内容，该段落也会被删除，不会留下空行。
+
+传入 `onWarning` 可查看哪些图片被跳过：
+
+```js
+ExportDocx.configure({
+  onCompleteExport: result => saveAs(result, 'export.docx'),
+  onWarning: warning => {
+    console.log(warning.code, warning.src)
+  },
+})
+```
+
+每条警告包含：
+
+| 字段         | 描述                                                                       |
+| ------------- | --------------------------------------------------------------------------------- |
+| `code`        | `image-missing-src`、`image-request-failed`、`image-fetch-failed` 或 `image-unsupported-type` |
+| `message`     | 易于阅读的摘要，可安全地记录到日志中                                                     |
+| `src`         | 图片 URL（节点包含 URL 时）                                              |
+| `status`      | 主机返回失败响应时的 HTTP 状态码                                 |
+| `contentType` | 格式不受支持时检测到的类型                                       |
+
+未设置 `onWarning` 时，被跳过的图片会通过 `console.warn` 报告。`onWarning` 内抛出的异常会被吞掉，因此处理程序中的错误不会破坏导出。
+
+如果希望改为让导出失败，请设置 `onImageError: 'throw'`。抛出的错误是 `ImageMissingSrcError`、`ImageRequestError`、`ImageFetchError` 或 `UnsupportedImageTypeError` 之一。这些错误均由该包导出，且都继承自 `ImageConversionError`：
+
+```js
+import { ImageConversionError } from '@tiptap-pro/extension-export-docx'
+
+try {
+  await exportDocx({ document, onImageError: 'throw' })
+} catch (error) {
+  if (error instanceof ImageConversionError) {
+    console.log(`Could not use ${error.src}: ${error.code}`)
+  }
+}
+```
+
+<Callout title="不会解析相对图片 URL" type="idea">
+  导出会严格按照存储的 `src` 执行。诸如 `/img/chart.png` 的相对 URL 没有可用于解析的 origin，因此会报告 `image-request-failed` 并被跳过。请存储导出器可以访问的绝对 URL。
+</Callout>
+
+## 节点属性推断 [#node-attribute-inference]
+
+DOCX 导出会自动尊重编辑器设置的节点级属性，而不是始终从头计算值。这意味着，调整大小后的图像、已调整的表格列以及其他编辑器级自定义内容都会保留在导出的文档中。
+
+| 功能                                   | 描述                                                                                                                                                                                               |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **图片 `width` / `height`**                | 如果在编辑器中调整过图片大小，则使用用户设置的尺寸。优先级：`imageOverrides.transformation` > `node.attrs.width/height` > 固有尺寸                              |
+| **图片 `alt` 文本**                      | 映射到 docx 的 `altText` 属性，用于无障碍元数据                                                                                                                                          |
+| **表格单元格 `colwidth`**                 | 编辑器中调整列宽后，每个单元格的像素值数组会在导出时生成精确列宽。对于流式表格，各列保留原有比例                                                        |
+| **表格单元格 `rowspan`**                  | 跨多行的单元格会正确导出                                                                                                                                                       |
+| **表格 `width`**                         | 显式设置 `width` 的表格按固定宽度导出，未设置宽度的表格则以满宽（流式）导出，从而随页面重新排布                                                                  |
+| **表格边框**                         | 导出表格自身的边框（外边缘及内部水平和垂直网格线），无边框表格仍然没有边框                                                                     |
+| **表格单元格 `background`**               | 导出为单元格底纹                                                                                                                                                                                 |
+| **表格单元格边框**                    | 导出单元格各边的边框（`width` / `style` / `color`），与表格边框不同的单元格边框保留为覆盖设置                                                                     |
+| **表格单元格 `verticalAlign`**            | 将 `top` / `middle` / `bottom` 导出为单元格的垂直对齐方式                                                                                                                                      |
+| **表格行 `height` / `heightRule`**     | 导出行高，`exact` 按指定高度裁剪，`atLeast` 将该高度视为最小值                                                                                                                     |
+| **表格单元格边距**                    | 表格节点上的 `cellMarginTop` / `cellMarginRight` / `cellMarginBottom` / `cellMarginLeft` 会导出为表格的单元格边距。未设置这些值时，采用 Word 的默认值                          |
+| **段落 `textAlign: 'justify'`**      | 正确映射到 `AlignmentType.JUSTIFIED`（以前会回退到左对齐）                                                                                                                 |
+| **文本片段 `backgroundColor`**            | `textStyle` 标记的 `backgroundColor` 导出为纯色字符底纹                                                                                                                                    |
+| **段落或标题 `lineHeight`**        | 比例行高（如 `1.5` 这样的无单位倍数或 `150%` 这样的百分比）会写为随字号缩放的相对行高。固定的 `px` / `pt` 行高会写为精确行高                                                 |
+| **段落或标题间距**             | `spacingBefore` 和 `spacingAfter` 分别写为段前和段后间距                                                                                                                        |
+| **段落或标题缩进**         | `indent`、`indentRight` 和 `firstLineIndent` 分别写为左缩进、右缩进和首行缩进，`firstLineIndent` 为负数时则变为悬挂缩进                                              |
+| **段落或标题 `contextualSpacing`** | 在导出时取消同样式相邻段落间的间距                                                                                                                            |
+| **段落或标题 `keepNext` / `keepLines`** | 写为 Word 的“与下段同页”和“段中不分页”分页提示                                                                                                                            |
+
+## 预期内容 [#what-to-expect]
+
+- **无需身份验证。** 导出完全在浏览器中运行（或在使用同一软件包的 Node.js 服务器上运行）。无需令牌，也不会调用 API。
+- **同时支持浏览器和服务器端环境**，使用的是同一个软件包。上面的服务器端示例展示了 Node.js 路径；浏览器路径为默认路径。
+- **同步返回结果。** `onCompleteExport` 回调会直接接收导出的文件，其类型根据 `exportType` 的不同，可以是 `Blob`、`Buffer`、`Stream` 或 `string`。
+
+## 不要期待 [#what-not-to-expect]
+
+- **往返完全一致。** 导入 DOCX、编辑后再导出，并不会做到字节级完全一致。目前有少量属性（制表位，以及固定的 `px`/`pt` 行高）会在导入时提取，但导出时不会写回。完整列表请参见 [功能支持矩阵](/docs/conversion/getting-started/feature-support-matrix)。
+- **与 Word 像素级完全匹配。** 我们的目标是在受支持的功能集上实现视觉上忠实的往返；与 Word 渲染引擎的绝对一致不在范围内。
+- **来自编辑器的页面布局。** DOCX 导出会保留你在导出选项中配置的页眉、页脚和页面格式设置。它不会根据屏幕上的分页推断页面边界，因此当你需要感知分页的导出时，请将其与 [Pages 扩展](/docs/pages/previous/getting-started/overview) 配合使用。
+
+## 支持与限制 [#support-and-limitations]
+
+关于文档功能在流水线各阶段的支持情况，请查看[支持的功能](/docs/conversion/getting-started/feature-support-matrix)矩阵，了解详细说明。

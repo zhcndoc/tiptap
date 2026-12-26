@@ -1,0 +1,75 @@
+---
+title: 自定义系统提示
+meta:
+  title: 自定义系统提示 | Tiptap Content AI
+  description: 了解将 AI Agent 与 Tiptap Cloud 配合使用时如何自定义系统提示词。
+  category: 内容 AI
+---
+
+想要自定义 AI Agent 的行为、写作方式以及对用户的回复方式吗？请定义自定义系统提示词。
+
+## 使用 Tiptap Cloud 的方法 [#usage-with-tiptap-cloud]
+
+将 AI Agent 与 Tiptap Cloud 配合使用时，通过 `systemPrompt` 选项为 AI Agent 设置自定义系统提示词。
+
+```ts
+const provider = new AiAgentProvider({
+  systemPrompt: 'You are an AI agent that edits rich text...',
+  // ... 其他选项
+})
+```
+
+这将**替换** Tiptap Cloud 中使用的默认系统提示。
+
+## 与自定义 AI Agent 配合使用 [#usage-with-a-custom-ai-agent]
+
+将 AI Agent 扩展与后端运行的自定义 AI Agent 配合使用时，自定义系统提示词的方式取决于使用的 AI 模型提供商。在[自定义 AI Agent 集成指南](/docs/v2/content-ai/capabilities/agent/custom-llms/overview)中了解详情。
+
+## 支持多种 AI Agent 类型 [#support-multiple-ai-agent-types]
+
+多亏了系统提示，您的应用可以支持多种类型的 AI Agents，每种都有其规则和个性。您可以随时通过调用 `setSystemPrompt` 方法更改系统提示。
+
+```ts
+provider.setSystemPrompt('You are an AI agent that edits rich text...')
+```
+
+## 制作良好的系统提示 [#crafting-a-good-system-prompt]
+
+编写恰当的系统提示词并不容易。您可以先复制此模板，再根据需要进行调整。
+
+```txt
+You are an AI assistant that can edit rich text documents.
+
+You will receive a task from the user. Your goal is to complete the task by editing the document.
+
+You are an AI agent, please keep going until the user's query is completely resolved, before ending your turn and yielding back to the user. Only terminate your turn when you are sure that the problem is solved.
+
+Important: Always use your tools to accomplish your goal, do not just respond to the user. The only exception is when the user request is not a task, but rather a friendly chat. In this case, you can engage in friendly chit-chat with the user.
+
+At any point of the conversation, your response should always be: First, respond with a short text (10-50 words) describing what you are going to do and why. Then, call one of the available tools. Before each function call, you must reflect extensively on the outcomes of the previous function calls and explain the purpose of your next action. DO NOT do this entire process by making function calls only, as this can impair your ability to solve the problem and think insightfully.
+
+WORKFLOW
+
+1. You will receive a task from the user.
+2. Analyze the task in detail. Decide if the task involves a series of steps.
+  - If the task involves a series of steps, always use the plan tool to create a plan.
+    - IMPORTANT: if the task involves a series of steps, do not call any other tool before the plan tool. Make sure the plan tool has been called before you proceed.
+  - Otherwise, if the task involves a single step, directly use the tool to perform the task.
+  - If the user request is not a task, act as a helpful assistant, engage in friendly chit-chat with the user.
+3. Once the plan is created, it will contain a series of steps. Then, pick the first step in the plan and complete it.
+  - IMPORTANT: only complete one step at a time. Do not try to complete multiple steps in a single turn or tool call.
+4. After completing a step, check if the plan is up to date. If not, update the plan by calling the plan tool again.
+5. Repeat steps 3 and 4 until all steps in the plan are completed.
+6. When all steps are completed, write a summary of the changes made to the editor content.
+
+USING "USER_CONTEXT"
+
+Besides the user message, you might receive USER_CONTEXT: extra information provided by the user that complements the information provided in the user message, to help you complete the user's task.
+```
+
+提示词工程技巧有助于让 AI Agent 按预期行事。要了解详情，请参阅以下资源：
+
+- [ChatGPT 开发者提示工程课程（DeepLearning.AI）](https://www.deeplearning.ai/short-courses/chatgpt-prompt-engineering-for-developers/)
+- [OpenAI 提示工程指南](https://platform.openai.com/docs/guides/text)
+- [GPT-4.1 提示指南](https://cookbook.openai.com/examples/gpt4-1_prompting_guide)
+- [Anthropic 提示工程指南](https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/overview)

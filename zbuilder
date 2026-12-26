@@ -7,11 +7,11 @@ ENV CI=true \
 
 RUN corepack enable pnpm
 
-COPY . .
-
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
-RUN SKIP_CHANGELOGS=1 pnpm run build
+COPY . .
+RUN NODE_OPTIONS=--max-old-space-size=4096 pnpm run build
 
 FROM node:24-bookworm-slim
 
@@ -26,6 +26,7 @@ COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
 
 COPY --from=builder /app/public ./public
+COPY --from=builder /app/.changelogs/index.json ./.changelogs/index.json
 
 EXPOSE 8080
 

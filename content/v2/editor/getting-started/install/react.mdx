@@ -1,0 +1,161 @@
+---
+title: React
+meta:
+  title: React | Tiptap 编辑器文档
+  description: 学习如何将 Tiptap 编辑器与 React 应用集成，并开发自定义编辑器体验。
+  category: 编辑器
+---
+
+
+本指南描述了如何将 Tiptap 与您的 React 项目集成。我们使用 Vite，但其他设置的工作流程应该类似。
+
+<CodeDemo path="/Examples/Default" />
+
+### 创建一个 React 项目（可选） [#create-a-react-project-optional]
+
+以一个名为 `my-tiptap-project` 的新 React 项目开始。 [Vite](https://vitejs.dev/guide/) 将设置我们所需的一切。
+
+```bash
+# 使用 npm 创建项目
+npm create vite@latest my-tiptap-project -- --template react-ts
+
+# 或者，使用 pnpm 创建项目
+pnpm create vite@latest my-tiptap-project --template react-ts
+
+# 或者，使用 yarn 创建项目
+yarn create vite my-tiptap-project --template react-ts
+
+# 进入目录
+cd my-tiptap-project
+```
+
+### 安装依赖 [#install-dependencies]
+
+接下来，安装 `@tiptap/react` 包，`@tiptap/pm`（ProseMirror 库）和 `@tiptap/starter-kit`，它包括启动时常用的扩展。
+
+```bash
+npm install @tiptap/react @tiptap/pm @tiptap/starter-kit
+```
+
+如果您按照步骤 1 和 2 操作，现在可以通过 `npm run dev` 启动项目，并在浏览器中打开 [http://localhost:3000](http://localhost:3000)。
+
+## 集成 Tiptap [#integrate-tiptap]
+
+要真正开始使用 Tiptap，我们需要创建一个新组件。将它命名为 `Tiptap`，并在 `src/Tiptap.tsx` 中添加以下示例代码。
+
+```jsx
+// src/Tiptap.tsx
+import { EditorProvider, FloatingMenu, BubbleMenu } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+
+// define your extension array
+const extensions = [StarterKit]
+
+const content = '<p>Hello World!</p>'
+
+const Tiptap = () => {
+  return (
+    <EditorProvider extensions={extensions} content={content}>
+      <FloatingMenu editor={null}>This is the floating menu</FloatingMenu>
+      <BubbleMenu editor={null}>This is the bubble menu</BubbleMenu>
+    </EditorProvider>
+  )
+}
+
+export default Tiptap
+```
+
+**重要提示**：如果不想使用 Editor 上下文，您随时可以使用 `useEditor` Hook。
+
+```jsx
+// src/Tiptap.tsx
+import { useEditor, EditorContent, FloatingMenu, BubbleMenu } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+
+// define your extension array
+const extensions = [StarterKit]
+
+const content = '<p>Hello World!</p>'
+
+const Tiptap = () => {
+  const editor = useEditor({
+    extensions,
+    content,
+  })
+
+  return (
+    <>
+      <EditorContent editor={editor} />
+      <FloatingMenu editor={editor}>This is the floating menu</FloatingMenu>
+      <BubbleMenu editor={editor}>This is the bubble menu</BubbleMenu>
+    </>
+  )
+}
+
+export default Tiptap
+```
+
+### 将其添加到您的应用中 [#add-it-to-your-app]
+
+最终，替换 `src/App.tsx` 的内容为新的 `Tiptap` 组件。
+
+```jsx
+import Tiptap from './Tiptap'
+
+const App = () => {
+  return (
+    <div className="card">
+      <Tiptap />
+    </div>
+  )
+}
+
+export default App
+```
+
+### 在子组件中使用编辑器上下文 [#consume-the-editor-context-in-child-components]
+
+如果通过 `EditorProvider` 设置 Tiptap 编辑器，现在可以在任意子组件中通过 `useCurrentEditor` 钩子访问编辑器实例。
+
+```tsx
+import { useCurrentEditor } from '@tiptap/react'
+
+const EditorJSONPreview = () => {
+  const { editor } = useCurrentEditor()
+
+  return <pre>{JSON.stringify(editor.getJSON(), null, 2)}</pre>
+}
+```
+
+**重要**：如果您使用 `useEditor` 钩子来设置您的编辑器，则此方法无效。
+
+您现在应该在浏览器中看到一个非常基础的 Tiptap 示例。
+
+### 添加前置或后置插槽 [#add-before-or-after-slots]
+
+由于 EditorContent 组件由 `EditorProvider` 组件渲染，我们现在无法直接指定在编辑器内容之前或之后的什么位置渲染内容。为此，可以使用 `EditorProvider` 组件上的 `slotBefore` 和 `slotAfter` 属性。
+
+```tsx
+<EditorProvider
+  extensions={extensions}
+  content={content}
+  slotBefore={<MyEditorToolbar />}
+  slotAfter={<MyEditorFooter />}
+/>
+```
+
+### 容器属性 [#container-props]
+
+`EditorProvider` 组件接受 `editorContainerProps` 属性，用于将属性传给编辑器提供程序的容器元素。
+
+```tsx
+<EditorProvider
+  extensions={extensions}
+  content={content}
+  editorContainerProps={{ className: 'editor-container' }}
+/>
+```
+
+## 优化您的性能 [#optimize-your-performance]
+
+我们建议您访问[React 性能指南](/docs/v2/guides/performance)，以高效集成 Tiptap 编辑器。这将帮助您避免应用规模扩大时可能出现的问题。

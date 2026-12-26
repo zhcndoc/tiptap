@@ -1,0 +1,182 @@
+---
+title: '表格中的图表'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '表格中的图表 | Tiptap 图表文档'
+  description: '用每行表示一个步骤的表格绘制流程图，并保持流程图与表格同步。'
+  category: 图表
+---
+
+可以将文档中的表格绘制成 Mermaid 流程图，每行对应一个步骤。用户编辑表格时，示意图也会随之更新。
+
+<HeaderDemo viewer view="preview" isLarge path="/Extensions/DiagramsFromTable" isPro />
+
+## 快速入门 [#quick-start]
+
+按照[表格快速入门](/docs/diagrams/data/tables#quick-start)，在具备 `TableKit`、Mermaid 示意图渲染器且在 `Diagrams.configure()` 中设置了 `chart: { linkTables: true }` 的编辑器中，以此表为例：
+
+| Step        | Next             | Team      | Label             | Shape    |
+| ----------- | ---------------- | --------- | ----------------- | -------- |
+| Order in    | Check stock      | Sales     |                   | start    |
+| Check stock | Pack, Back order | Warehouse | in stock, missing | decision |
+| Pack        | Invoice          | Warehouse |                   |          |
+
+选区位于表格中时，以下代码会在表格下方绘制流程图：
+
+```ts
+editor.commands.insertDiagramFromTable({
+  columns: { step: 'Step', next: 'Next', lane: 'Team', label: 'Label', shape: 'Shape' },
+  title: 'Order process',
+})
+```
+
+一次撤销即可同时撤回表格编辑和示意图更新。如果没有设置 `chart.linkTables`，或通过 `chart: false` 排除了图表，这些命令都会返回 `false`。
+
+## 如何读取表格 [#how-the-table-is-read]
+
+`columns` 通过表头文本（忽略大小写）或从 0 开始的位置将各角色映射到列。省略时，扩展会根据 Step、Task、Next、Then、Team、Owner、Label、Condition、Shape 等表头推断：
+
+| 角色    | 必填 | 单元格内容                                 | 转换结果                      |
+| ------- | -------- | ------------------------------------------ | ---------------------------- |
+| `step`  | 是      | 步骤名称                            | 一个节点                       |
+| `next`  | 是      | 后续步骤，以逗号分隔 | 指向这些步骤的箭头        |
+| `lane`  | 否       | 泳道名称                                | 带边框的分组，即 `subgraph` |
+| `label` | 否       | 箭头标签，以逗号分隔          | 箭头上的文本           |
+| `shape` | 否       | 形状名称，参阅[形状](/docs/diagrams/flow-diagrams/from-table#shapes)        | 节点的形状             |
+
+如果没有表头指定 `step` 和 `next`，则使用尚未分配给其他角色的前几列。仅出现在 `next` 单元格中的步骤也会被绘制。具有相同步骤名的多行合并为一个节点，步骤单元格为空的行则会被跳过。
+
+如果数量相符，`label` 单元格会为每个后续步骤提供一个标签，否则每根箭头都使用整个单元格的内容。
+
+### 形状 [#shapes]
+
+| 形状         | 单元格文本                             |
+| ------------- | ------------------------------------- |
+| 矩形           | `box`, `rect`, `task`                 |
+| 圆角矩形   | `rounded`, `round`                    |
+| 体育场形       | `start`, `end`, `stadium`, `terminal` |
+| 菱形       | `decision`, `diamond`, `gateway`      |
+| 圆形        | `circle`, `event`                     |
+| 平行四边形 | `data`                                |
+| 圆柱体      | `database`                            |
+| 子程序    | `subroutine`                          |
+
+其他文本均生成矩形，不区分大小写。
+
+## 当表格更改时 [#when-the-table-changes]
+
+以下编辑除了重绘示意图，还会产生其他效果：
+
+- 在对应行中**重命名步骤**也会在所有 `next` 单元格中重命名该步骤，匹配时忽略大小写。同时添加或删除行或移动列的编辑不会被视为重命名操作。
+- **清空步骤单元格**或将其改为另一个步骤的名称不算重命名。
+- **更改泳道单元格**只移动该步骤，效果与 [`renameDiagramLane`](/docs/diagrams/flow-diagrams/from-table#renamediagramlane) 不同。
+- **移除某列**时，如果关联关系通过表头文本指定了该列，示意图会保持原样，直到该列恢复。按位置指定的列会读取当前位于该位置的列，只有表格中该位置没有列时，示意图才会保持原样。
+- **删除表格**后，示意图会保留最后的源码和关联关系，直到新源码或 `detachDiagramFromTable` 结束关联。
+- 使用 `updateFlowDiagram` **更改源码**会结束关联。
+- **双击形状**不会编辑任何内容，因为文本属于表格。
+
+## 存储在文档中 [#stored-in-the-document]
+
+| 位置                        | 内容                                                    |
+| ---------------------------- | ------------------------------------------------------- |
+| 示意图的 `options.link` | `{ tableId, columns, header?, range? }`                 |
+| 表格                    | 由 `chart.linkTables` 添加的 `chartTableId` 属性 |
+
+对 `listDiagrams()` 返回的条目调用 `@tiptap-pro/extension-diagrams` 中的 `flowDiagramLink(diagram)` 可以读取关联信息，也可以读取 [`listDiagrams()`](/docs/diagrams/flow-diagrams/overview#listing-diagrams) 中的 `link`。[`updateLinkedTable`](/docs/diagrams/data/tables#updatelinkedtable) 可以更改读取表格的方式。
+
+## 命令 [#commands]
+
+以下命令在无法执行时都返回 `false`，不做任何更改。
+
+### insertDiagramFromTable
+
+根据选区所在的表格或 `table` 处的表格插入流程图。插入位置在表格正下方而非光标处，插入后不选中流程图。以下调用读取一张没有表头行的表格。`to: -2` 从末尾开始计数，范围包含两端，因此排除最后一行：
+
+```ts
+editor.commands.insertDiagramFromTable({
+  header: 'none',
+  range: { rows: { to: -2 } },
+  columns: { step: 0, next: 1 },
+})
+```
+
+| 选项    | 类型                  | 默认值                    | 描述                                                                      |
+| --------- | --------------------- | -------------------------- | -------------------------------------------------------------------------------- |
+| `columns` | `TableDiagramColumns` | 根据表头推断    | `{ step, next, lane?, label?, shape? }`，表头文本或位置               |
+| `header`  | `TableHeader`         | `'auto'`                   | `'none'` 将每行读作一个步骤。`'auto'` 和 `'first-row'` 会读取表头行 |
+| `range`   | `{ rows }`            | 每一行                  | 部分行，与 [`insertLinkedChart`](/docs/diagrams/data/tables#insertlinkedchart) 相同     |
+| `table`   | `number`              | 选区所在的表格 | 表格的位置                                                             |
+| `title`   | `string \| null`      | `null`                     | 示意图标题                                                              |
+| `below`   | `boolean`             | `true`                     | `false` 表示在表格上方插入                                                  |
+
+选区位于表格之外或表格中没有指定列时，返回 `false`。未传入 `columns` 时，如果表头中非空单元格少于两个，或设置了 `header: 'none'`，也会返回 `false`。
+
+### linkDiagramToTable
+
+根据表格将已有的示意图重新绘制为 Mermaid 流程图，替换其源码，并使其与 `tablePos` 处的表格保持同步。位置可以使用 `editor.storage.diagrams.listTables()` 返回的 `pos`：
+
+```ts
+editor.commands.linkDiagramToTable({ table: tablePos, columns: { step: 'Step', next: 'Next' } })
+```
+
+`table` 和 `columns` 为必填项。`header` 和 `range` 的用法与 `insertDiagramFromTable` 相同。`pos` 为示意图的位置，默认使用选中的示意图。
+
+如果 `pos` 处或选区内没有示意图、`table` 对应的位置没有可关联的表格，或表格中没有指定列，则返回 `false`。
+
+### detachDiagramFromTable
+
+停止让示意图与表格同步。源码会保留并可供编辑。
+
+```ts
+editor.commands.detachDiagramFromTable({ removeTable: true })
+```
+
+| 选项        | 类型      | 默认值              | 描述                                                        |
+| ------------- | --------- | -------------------- | ------------------------------------------------------------------ |
+| `pos`         | `number`  | 选中的示意图 | 示意图的位置                                             |
+| `removeTable` | `boolean` | `false`              | 同时移除表格，除非有其他图表或示意图与之保持同步 |
+
+示意图未与任何表格同步时返回 `false`。
+
+### renameDiagramLane
+
+在表格的所有行中重命名泳道，包括 `range` 之外的行。示意图也会同步更新，两者可在一个步骤中撤销。
+
+```ts
+editor.commands.renameDiagramLane({ lane: 'Warehouse', name: 'Warehouse North' })
+```
+
+| 选项 | 类型     | 默认值              | 描述                                 |
+| ------ | -------- | -------------------- | ------------------------------------------- |
+| `lane` | `string` | 必填             | 泳道名称，去除首尾空白，区分大小写 |
+| `name` | `string` | 必填             | 新名称，去除首尾空白                       |
+| `pos`  | `number` | 选中的示意图 | 示意图的位置                      |
+
+如果示意图没有关联表格、缺少 `lane` 列、没有单元格指定该泳道，或 `name` 为空，则返回 `false`。
+
+## 不带编辑器 [#without-an-editor]
+
+`@tiptap-pro/extension-diagrams/core` 中的函数在服务端执行这些命令的工作。`rows` 是由各行的单元格文本组成的数组，除非 `header` 为 `'none'`，否则第一行为表头。`read` 接受 `header` 和 `range`，传入 `{}` 则使用默认值：
+
+```ts
+import { tableToMermaid } from '@tiptap-pro/extension-diagrams/core'
+
+const rows = [
+  ['Step', 'Next'],
+  ['Order in', 'Pack'],
+  ['Pack', ''],
+]
+const source = tableToMermaid(rows, { step: 'Step', next: 'Next' })
+// 'flowchart LR\n  order_in["Order in"]\n  pack["Pack"]\n  order_in --> pack'
+```
+
+| 函数                                          | 返回值                                                                                                                                                                                                       |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tableToMermaid(rows, columns, read?)`            | 流程图源码，如果缺少指定列或表头行，则为 `null`                                                                                                                              |
+| `guessTableDiagramColumns(header)`                | 推断出的 `columns`，非空单元格少于两个时为 `null`                                                                                                                                           |
+| `tableDiagramLanes(rows, columns, read?)`         | 按出现顺序排列的泳道                                                                                                                                                                              |
+| `tableLaneCells(rows, columns, read, lane)`       | 每个指定了 `lane` 的单元格的 `{ row, column }`，其中 `row` 从表头行开始按 0 计数                                                                                                                            |
+| `tableStepRenames(before, after, columns, read?)` | 没有步骤被重命名时为 `null`，否则为 `{ renames, firstRow, nextColumn }`。`renames` 是从去除首尾空白并转为小写的各旧名称到新名称的 `Map`。存在表头时，`firstRow` 为 1，否则为 0 |
+| `stepRenameEdits(text, renames)`                  | 单个 `next` 单元格的 `{ from, to, text }` 替换项                                                                                                                                                     |

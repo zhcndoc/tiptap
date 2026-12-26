@@ -1,0 +1,113 @@
+---
+title: 按章节组织注释
+description: 在每章中从 1 开始为注释编号，在章末列出注释，并更改或移除两章之间的分隔符。
+keywords:
+  - restart
+  - numbering break
+  - section
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 按章节组织注释 | Tiptap Footnotes 文档
+  description: 在每章中从 1 开始为注释编号，在章末列出注释，并更改或移除两章之间的分隔符。
+  category: 脚注
+---
+
+<Intro>
+在每章中从 1 开始为注释编号，并在章末列出注释。章节从编号分隔符开始，您可以将它放在章节标题上。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/FootnotesChapters" caption={<>在此演示中，将“Restart numbering”设为“Footnotes only”。这样尾注在第二章中就会继续编号。</>} />
+
+使用 Pages 时，`insertNoteNumberingBreak()` 不做任何更改并返回 `false`，因为 Pages 按节计数。请改为新建[分节](/docs/pages/layout/sections)并[在每节重新编号](/docs/pages/extension-behavior/footnotes#numbers)。
+
+## 开始新章节 [#start-a-chapter]
+
+用户将光标放在章节标题的开头。然后通过按钮执行以下调用：
+
+```ts
+editor.chain().focus().insertNoteNumberingBreak().run()
+```
+
+编辑器将分隔符显示为一条虚线。它在虚线前列出分隔符之前的注释，并从 1 开始为分隔符之后的注释编号。第一章无需分隔符。
+
+光标位于标题或段落中间时，命令会将其从该处拆分。命令不能在注释内或列表项中间插入分隔符。要在这些位置禁用按钮，请检查 `editor.can().insertNoteNumberingBreak()`。
+
+## 仅重新开始编号或列表 [#restart-only-the-numbers-or-the-lists]
+
+默认情况下，分隔符会让两种注释都重新开始编号和列表。如果希望其中一项延续下去，请传入选项：
+
+| 目标                                                                     | 传入                          |
+| ---------------------------------------------------------------------- | ----------------------------- |
+| 按章列出注释，但在整份文档中连续编号             | `{ restartNumbering: false }` |
+| 每章从 1 开始编号，但只保留一个列表，其中的编号会重复 | `{ restartLists: false }`     |
+
+这两个选项都可以为每种注释分别指定值。例如，在每个分隔符处传入以下选项，可仅让脚注重新开始，并将所有尾注保留在一个贯穿全文连续编号的列表中：
+
+```ts
+const footnotesOnly = { footnote: true, endnote: false }
+
+editor
+  .chain()
+  .focus()
+  .insertNoteNumberingBreak({ restartNumbering: footnotesOnly, restartLists: footnotesOnly })
+  .run()
+```
+
+## 在分隔符后更换格式 [#another-format-after-the-break]
+
+要使用 a、b、c 为附录中的脚注编号，请在插入分隔符时传入一种[格式](/docs/footnotes/notes/numbering#letters-roman-numerals-or-symbols)：
+
+```ts
+editor
+  .chain()
+  .focus()
+  .insertNoteNumberingBreak({ footnoteNumbering: { format: 'lowerAlpha', start: 1 } })
+  .run()
+```
+
+对于尾注，请使用 `endnoteNumbering`。编辑器也会对后续章节使用此格式，直到另一个分隔符设置了新格式。
+
+## 更改或移除分隔符 [#change-or-remove-a-break]
+
+用户点击虚线，然后按 Backspace 移除分隔符。编辑器保留文本，并将两个章节的列表合并为一个。
+
+用户点击分隔线时，编辑器还会将光标放在章节开头，方便您的按钮找到分隔符。此命令可更改分隔符。未传入的选项保持原样：
+
+```ts
+editor.chain().focus().updateNoteNumberingBreak({ restartLists: false }).run()
+```
+
+此命令移除分隔符：
+
+```ts
+editor.chain().focus().removeNoteNumberingBreak().run()
+```
+
+用户剪切标题并将其粘贴到其他位置时，粘贴出的标题不带分隔符，因此需要重新添加。
+
+## 一次处理所有章节 [#all-chapters-at-once]
+
+要提供“按章编号”之类的按钮，请在每个章节标题上放置分隔符。本例以二级标题划分章节：
+
+```ts
+import type { Editor } from '@tiptap/core'
+
+function numberPerChapter(editor: Editor) {
+  const chain = editor.chain().focus()
+
+  editor.state.doc.forEach((node, pos) => {
+    // A heading at the very start needs no break
+    if (pos > 0 && node.type.name === 'heading' && node.attrs.level === 2) {
+      chain.insertNoteNumberingBreak({ at: pos })
+    }
+  })
+
+  chain.run()
+}
+```
+
+如此处所示，在一次链式调用中插入所有分隔符。如果标题已带有分隔符，命令会将其保留原样。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-footnotes/docs/notes/chapters.md. Change it there: the next sync overwrites edits made here. */}

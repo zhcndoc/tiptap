@@ -1,0 +1,53 @@
+---
+title: '渲染引用标注'
+description: '自定义引用标签、样式和点击处理方式。'
+meta:
+  title: '渲染引用标注 | Tiptap Smart Citations 文档'
+  description: '自定义引用标签、样式和点击处理方式。'
+  category: Smart Citations
+---
+
+
+Smart Citations 会在每条引用最后一个范围之后显示一处标注。标注先按结束位置排序，再按引用 ID 排序。
+
+## 试用引用标签 [#try-reference-labels]
+
+演示中，每个来源首次引用时显示完整标签，后续引用时使用回指，前一条引用使用同一来源时则显示 `Id.`。删除第二段，观察下一处标注如何变为 `Id.`。
+
+<CodeDemo isPro viewer view="preview" path="/Extensions/SmartCitationsRendering" />
+
+## 自定义引用标注 [#customize-references]
+
+在 [Smart Citations 配置](/docs/citations/getting-started/install)中设置 `renderCitation`。使用 `firstSourceIndex` 指向此前第一次引用相同来源的位置。例如依次引用 Smith、Jones 和 Smith 时，最后一处标注会显示 `Smith, supra note 1`。
+
+```ts
+SmartCitations.configure({
+  sources,
+  user: { id: 'ada' },
+  renderCitation: ({ defaultLabel, firstSourceIndex }) =>
+    firstSourceIndex === undefined
+      ? defaultLabel
+      : `${defaultLabel}, supra note ${firstSourceIndex + 1}`,
+  onCitationClick: ({ citations }) => {
+    console.log(citations.map(citation => citation.id))
+  },
+})
+```
+
+`CitationRenderContext` 提供 `citation`、`source`、`previousCitation`、从零开始的 `index` 以及 `defaultLabel`。来源和前一条引用可能为 `undefined`。
+
+对于同一来源，`firstSourceCitation` 和 `previousSourceCitation` 分别给出此前最早与最近的一条引用。`firstSourceIndex` 和 `previousSourceIndex` 给出这两条引用在文档中从零开始的标注索引。`previousSourceCount` 统计此前对该来源的所有引用。如果此前没有引用过相同来源，引用和索引均为 `undefined`，计数为 `0`。
+
+可以返回纯文本或 `HTMLElement`，也可以返回 `null` 隐藏标注。隐藏的标注仍计入索引和同一来源的引用历史。返回 `{ element, destroy }` 可在扩展替换或移除元素、或销毁编辑器时执行清理。
+
+`CitationClickContext` 提供鼠标 `event` 和只读的 `citations` 数组。点击标注会返回一条引用。点击重叠的文本可能返回多条引用。自定义标注可以通过 `preventDefault()` 或 `stopPropagation()` 阻止回调。请使用按钮或链接以支持键盘访问。
+
+| 选择器 | 作用对象 |
+| --- | --- |
+| `[data-citation-id]` | 带有引用 ID 的持久化标记。 |
+| `[data-node-citations]` | 被引用节点上持久化的引用元数据。 |
+| `[data-node-citation-ids]` | 应用了装饰的节点上以空格分隔的引用 ID。 |
+| `.citation-text` | 应用了装饰的被引用文本或节点。 |
+| `.citation-invalid` | 至少有一条无效引用的文本或节点。 |
+| `.citation-reference` 或 `[data-citation-reference]` | 引用标注的包裹元素。 |
+| `[data-citation-status]` | 文本装饰、被引用节点或引用标注包裹元素上的派生状态。 |

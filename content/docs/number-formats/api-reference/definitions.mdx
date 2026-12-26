@@ -1,0 +1,105 @@
+---
+title: 格式定义
+description: 编号格式定义的字段和计数系统，defineNumberFormat() 会拒绝哪些内容，以及如何检查或读取定义。
+keywords:
+  - NumberFormatDefinition
+  - custom format
+  - prefix
+  - suffix
+  - pad
+  - fallback
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 格式定义 | Tiptap Number Formats 文档
+  description: 编号格式定义的字段和计数系统，defineNumberFormat() 会拒绝哪些内容，以及如何检查或读取定义。
+  category: 编号格式
+---
+
+<Intro>
+定义是描述编号格式的对象。将它传给 `defineNumberFormat()` 可[在代码中定义格式](/docs/number-formats/formats/define)，传给 `setNumberFormat()` 则可[将其存储在文档中](/docs/number-formats/formats/store)。
+</Intro>
+
+```ts
+import { defineNumberFormat } from '@tiptap-pro/extension-number-formats'
+
+defineNumberFormat('clause', {
+  system: 'numeric',
+  symbols: [...'0123456789'],
+  prefix: '§ ',
+})
+```
+
+## 计数系统 [#systems]
+
+`system` 决定格式如何使用 `symbols` 构造数字：
+
+| 计数系统         | 计数方式                                      | `symbols` 示例                                       | 输出                  |
+| -------------- | -------------------------------------------------- | ------------------------------------------------------- | ----------------------- |
+| `'numeric'`    | 使用数字，第一个数字表示零                 | `[...'0123456789']`                                     | 1, 2, … 9, 10, 11       |
+| `'alphabetic'` | 使用单个字母，然后使用两个字母                     | `[...'abcdefghijklmnopqrstuvwxyz']`                     | a, b, … z, aa, ab       |
+| `'additive'`   | 按从大到小的顺序累加数值                  | `[[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]` | I, II, III, IV, V       |
+| `'fixed'`      | 每个数字对应一个符号，用完后使用 `fallback`         | `['①', '②', '③']`                                       | ①, ②, ③, 4, 5           |
+| `'symbolic'`   | 依次使用所有符号，然后依次将每个符号重复两次、三次  | `['*', '†']`                                            | \*, †, \*\*, ††, \*\*\* |
+| `'cyclic'`     | 依次使用所有符号，然后从第一个符号重新开始 | `['●', '○']`                                            | ●, ○, ●, ○, ●           |
+| `'spelled'`    | 使用文字，不使用 `symbols`                        | 无                                                    | one, two, three         |
+
+## 所有计数系统的通用字段 [#fields-of-all-systems]
+
+| 字段      | 类型                                 | 默认值     | 描述                                                                                              |
+| ---------- | ------------------------------------ | ----------- | -------------------------------------------------------------------------------------------------------- |
+| `system`   | [计数系统](#systems)之一       | 必填    | 格式如何构造数字                                                                         |
+| `prefix`   | `string`                             | 无        | 编号前的文本                                                                                   |
+| `suffix`   | `string`                             | 无        | 编号后的文本                                                                                    |
+| `pad`      | `{ length: number, symbol: string }` | 无        | 将编号补齐到指定的符号数，例如 004。前缀和后缀不计入此长度 |
+| `range`    | `{ min?: number, max?: number }`     | 无上限    | 此格式能表示的数字。其他数字使用 `fallback` 指定的格式                      |
+| `fallback` | `string`                             | `'decimal'` | 当前格式无法表示某个数字时使用的格式                                                             |
+
+## 特定计数系统的字段 [#fields-of-one-system]
+
+| 字段      | 计数系统                           | 类型                                         | 默认值              | 描述                                                                                                           |
+| ---------- | -------------------------------- | -------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `symbols`  | 除 `additive` 和 `spelled` 外的所有系统 | `string[]`                                   | 必填             | 按顺序排列的数字、字母或符号                                                                          |
+| `symbols`  | `additive`                       | `[number, string][]`                         | 必填             | 每个数值及其对应符号，按从大到小排列                                                          |
+| `first`    | `fixed`                          | `number`                                     | `1`                  | 第一个符号对应的数字                                                                                        |
+| `style`    | `spelled`                        | `'cardinal' \| 'ordinal' \| 'ordinalNumber'` | 必填             | 输出“four”“fourth”或“4th”                                                                                     |
+| `capitals` | `spelled`                        | `'first' \| 'all'`                           | 小写            | 输出“First”或“FIRST”                                                                                             |
+| `language` | `spelled`                        | `string`                                     | 文档所用的语言 | `'de'` 等语言标签。该格式将使用它代替文档的[语言](/docs/number-formats/write-counts/words) |
+
+## 哪些内容会被拒绝 [#what-is-rejected]
+
+遇到以下情况时，`defineNumberFormat()` 抛出错误，命令 `setNumberFormat()` 返回 `false`：
+
+- **名称：** 使用内置格式的名称、未以 A 到 Z 的字母开头、包含 A 到 Z 的字母、数字和短横线以外的字符，或超过 64 个字符。
+- **符号：** 符号为空，`numeric` 和 `alphabetic` 的符号数少于两个，或其他系统没有任何符号。对于 `additive`，还包括值不是整数或各符号的值未依次严格递减。
+- **其他字段：** `pad` 中的 `length` 超出 1 到 100 的范围，或 `symbol` 超过一个字符，或 `first` 不是整数。
+- **回退格式：** 不是有效的名称，或指向该格式自身。
+- **文字：** 未知的 `style` 或 `capitals`，或者 `language` 不是语言标签。
+
+## 检查定义 [#check-a-definition]
+
+要在存储格式前向用户显示具体问题，请调用 `numberFormatProblem()`。它会返回一条英文消息，定义可用时则返回 `null`：
+
+```ts
+import { numberFormatProblem } from '@tiptap-pro/extension-number-formats'
+
+numberFormatProblem('clause', { system: 'numeric', symbols: ['1'] })
+// 'Number format "clause": a numeric format needs at least 2 symbols'
+```
+
+## 读取定义 [#read-a-definition]
+
+要获取格式定义，请将其名称传给 `numberFormatDefinition()`。对于未知格式，它会返回 `undefined`。对于存储在文档中的格式，还要传入上下文：
+
+```ts
+import { numberFormatContextOf, numberFormatDefinition } from '@tiptap-pro/extension-number-formats'
+
+const clause = numberFormatDefinition('clause', numberFormatContextOf(editor.state.doc))
+```
+
+## 类型 [#types]
+
+`NumberFormatDefinition` 是所有定义的通用类型。每种计数系统还有各自的类型：`NumericDefinition`、`AlphabeticDefinition`、`AdditiveDefinition`、`FixedDefinition`、`SymbolicDefinition`、`CyclicDefinition` 和 `SpelledDefinition`。`style` 的类型为 `SpelledStyle`。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-number-formats/docs/api-reference/definitions.md. Change it there: the next sync overwrites edits made here. */}

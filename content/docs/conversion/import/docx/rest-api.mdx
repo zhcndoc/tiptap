@@ -1,0 +1,571 @@
+---
+title: 通过 REST API 导入 DOCX
+tags:
+  - type: start
+  - type: beta
+  - type: version
+    label: v2.39.1
+meta:
+  title: 导入 DOCX REST API | Tiptap Conversion
+  description: 了解如何通过 Conversion REST API 将 .docx 文件导入为 Tiptap JSON 格式。
+  category: Conversion
+---
+
+
+<EnterpriseCard variant="docx" renderMode="sidebar" disableWaitlist />
+
+## 要求 [#requirements]
+
+<Accordions>
+  <Accordion title="1. 启用试用或订阅">
+    在你的账户中开始 [免费试用](https://cloud.tiptap.dev/v2?trial=true) 或 [订阅 Start 计划](https://cloud.tiptap.dev/v2/billing)。
+  </Accordion>
+  <Accordion title="2. 配置 Convert 应用">
+    使用带有 `aud: "Convert"` 的签名令牌对 REST 调用进行身份验证。请参阅 [身份验证](/docs/authentication)。
+  </Accordion>
+</Accordions>
+
+DOCX 导入 API 会将 `.docx` 文件转换为 Tiptap 的 JSON 格式。它使用与 [编辑器扩展](/docs/conversion/import/docx/editor-extension) 相同的转换服务，并生成完全相同的内容输出。
+
+当您需要服务器端处理、访问脚注或尾注数据（这是扩展不会暴露的），或需要不经过 schema 过滤的原始 JSON 时，REST API 是更好的选择。如果您希望将内容直接加载到 Tiptap 编辑器中，并自动应用页眉和页脚，请改用 [编辑器扩展](/docs/conversion/import/docx/editor-extension)。
+
+<Callout title="查看 Postman 集合" type="idea">
+  您还可以前往我们的 [Postman 集合](https://www.postman.com/tiptap-platform/workspace/tiptap-workspace/collection/33042171-bcc93ecb-8bad-4484-8cb0-d995ee23ae60) 体验 Document Conversion API。
+</Callout>
+
+<include>../../_shared/_regional-endpoints.mdx</include>
+
+## 导入 DOCX [#import-docx]
+
+`POST /v2/convert/import/docx`
+
+`/v2/convert/import/docx` 端点将 `docx` 文件转换为 Tiptap 的 JSON 格式。用户可向该端点 `POST` 文档，并通过多种参数定制转换过程中对不同文档元素的处理方式。
+
+### 示例（cURL） [#example-curl]
+
+```bash
+curl -X POST "https://api.tiptap.dev/v2/convert/import/docx" \
+    -H "Authorization: Bearer YOUR_TOKEN" \
+    -F "file=@/path/to/your/file.docx" \
+    -F 'imageUploadConfig={"url":"https://your-image-upload-endpoint.com","headers":{"Authorization":"Bearer your-upload-token"}}' \
+    -F "prosemirrorNodes={\"nodeKey\":\"nodeValue\"}" \
+    -F "prosemirrorMarks={\"markKey\":\"markValue\"}"
+```
+
+<Callout title="需要订阅" type="warning">
+  此端点需要有效的 Tiptap 订阅。更多详情请查看我们的 [定价页面](https://tiptap.dev/pricing)。
+</Callout>
+
+### 必需的请求头 [#required-headers]
+
+| 名称            | 描述                                                                 |
+| --------------- | --------------------------------------------------------------------------- |
+| `Authorization` | 用于验证请求的 JWT 令牌。示例：`Bearer your-jwt-token` |
+
+### 请求体 [#body]
+
+| 名称                | 类型                   | 描述                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `file`              | `File`                 | 要转换的文件                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `imageUploadConfig` | `JSON string`          | 配置图片上传的 JSON 对象。包含必填的 `url` 和可选的 `headers`、`method` 及 `queryParams`。完整模式请参阅[编辑器扩展文档](/docs/conversion/import/docx/editor-extension#image-upload-configuration)。                                                                                                                                                                                                                                                                                                                                                         |
+| `prosemirrorNodes`  | `Object string`        | 转换使用的自定义节点映射，[查看更多信息](/docs/conversion/import/docx/custom-node-mapping)。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `prosemirrorMarks`  | `Object string`        | 转换使用的自定义标记映射，[查看更多信息](/docs/conversion/import/docx/custom-mark-mapping)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `extractCssStyles`  | `"true" \| "false"`    | **实验性功能。** 设为 `"true"` 时，响应会包含 `cssStyles` 字段，其中的 DOCX 样式目录已转换为兼容 CSS 的键值对。默认为 `"false"`。有关输出结构和注意事项，请参阅 [CSS 样式提取](#css-style-extraction-experimental)。                                                                                                                                                                                                                                                                                                                                 |
+| `placeholders`      | `JSON string`          | 可选择将页眉和页脚中的 Word `PAGE` / `NUMPAGES` 域代码转换为标准的 `{page}` / `{numpages}` 文本标记。发送 `{}`（空对象）可按协议默认值启用，发送 `{ "page"?: string, "total"?: string }` 可使用重命名映射启用（例如，`{"total":"pages"}` 会让 `NUMPAGES` 返回为 `{pages}`），发送 `false` 可明确禁用。省略时（默认）会将 Word 缓存的显示值保留为纯文本。这与编辑器中的 `Pages.configure({ placeholders })` 选项相对应，编辑器扩展会自动将该选项转发到这里。请参阅[页码域](#page-number-fields)。 |
+| `documentName`      | `String`               | 目标 Tiptap Collaboration 文档名称。请求提供此名称且令牌对该文档拥有 `Documents:Write` 权限时，服务会将导入的讨论串与 Document Server 中的记录进行核对，使其在导入时即可实时使用。请参阅[评论](#comments-in-the-response)。此项可选，令牌没有相应权限或环境中没有 Document Server 时会被忽略。                                                                                                                                                                                                                                        |
+| `taskLists`         | `"import" \| "ignore"` | 是否将 Word 复选框列表转换为 `taskList` / `taskItem` 节点。默认为 `"ignore"`，即将它们导入为无序列表或编号列表。如果编辑器已注册任务节点，请发送 `"import"`。请参阅[任务列表](/docs/conversion/content-types/text-and-formatting/task-lists)。                                                                                                                                                                                                                                                                                                                             |
+| `trackedChanges`    | `String`               | 如何处理 Word 中的插入和删除：`preserve` 将其保留为建议，`accept` 应用更改，`reject` 丢弃更改。默认为 `accept`。请参阅[修订跟踪](/docs/conversion/import/docx/tracked-changes)。                                                                                                                                                                                                                                                                                                                                                                                    |
+
+### 响应中的警告和错误 [#warnings-and-errors-in-the-response]
+
+每个响应都会在 `data` 旁边携带一个 `logs` 对象，其中包含 `warn` 和 `error` 数组。警告意味着某些内容没有进入文档，因此值得向上传文件的用户展示。
+
+```js
+{
+  "data": {
+    "content": {
+        // Tiptap JSON
+    }
+  },
+  "logs": {
+    "warn": [
+      {
+        "message": "已跳过图片：未提供 imageUploadConfig，因此无法导入图片。",
+        "fileName": "image1.gif"
+      }
+    ],
+    "error": [
+      {
+        "message": "图片上传失败：一般错误",
+        "fileName": "image1.gif",
+        "url": "https://your-image-upload-endpoint.com",
+        "error": "无法连接。计算机是否能够访问该 url？",
+        "context": "uploadImage general error"
+      }
+    ]
+  }
+}
+```
+
+## 响应中的页眉与页脚 [#headers-and-footers-in-the-response]
+
+导入 API 会从 `.docx` 文件中提取页眉和页脚。当文档包含页眉或页脚内容时，响应的 `data` 对象会包含额外字段。
+
+### 响应字段 [#response-fields]
+
+| 字段             | 类型             | 描述                                                             |
+| ----------------- | ---------------- | ----------------------------------------------------------------------- |
+| `content`         | `Object`         | Tiptap JSON 格式的文档正文                                   |
+| `header`          | `Object \| null` | Tiptap JSON 格式的默认页眉内容                                   |
+| `footer`          | `Object \| null` | Tiptap JSON 格式的默认页脚内容                                   |
+| `headerFirstPage` | `Object \| null` | 首页页眉（当 Word 中启用了“首页不同”时）      |
+| `footerFirstPage` | `Object \| null` | 首页页脚（在 Word 中启用“首页不同”时）      |
+| `headerOdd`       | `Object \| null` | 奇数页页眉（在 Word 中启用“奇偶页不同”时）  |
+| `footerOdd`       | `Object \| null` | 奇数页页脚（在 Word 中启用“奇偶页不同”时）  |
+| `headerEven`      | `Object \| null` | 偶数页页眉（在 Word 中启用“奇偶页不同”时） |
+| `footerEven`      | `Object \| null` | 偶数页页脚（在 Word 中启用“奇偶页不同”时） |
+
+### 响应示例 [#example-response]
+
+```json
+{
+  "data": {
+    "content": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [{ "type": "text", "text": "Document body content..." }]
+        }
+      ]
+    },
+    "header": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [{ "type": "text", "text": "Default Header" }]
+        }
+      ]
+    },
+    "footer": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            { "type": "text", "text": "Page " },
+            { "type": "text", "text": "{page}" },
+            { "type": "text", "text": " of " },
+            { "type": "text", "text": "{numpages}" }
+          ]
+        }
+      ]
+    },
+    "headerFirstPage": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Title Page Header",
+              "marks": [{ "type": "bold" }]
+            }
+          ]
+        }
+      ]
+    },
+    "footerFirstPage": null,
+    "headerOdd": null,
+    "footerOdd": null,
+    "headerEven": null,
+    "footerEven": null
+  }
+}
+```
+
+值为 `null` 的字段表示文档没有为对应的页眉或页脚位置定义内容。
+
+### 页码字段 [#page-number-fields]
+
+默认情况下，页眉和页脚中的 Word `PAGE` 和 `NUMPAGES` 域代码会导入为 Word 在上次打开文档时存储的缓存显示值（例如字面文本 `1`）。在请求中传入 `placeholders={}` 可改为将这些域转换为标准文本标记：`PAGE` 对应 `{page}`，`NUMPAGES` 对应 `{numpages}`。识别出域指令时会丢弃缓存的数值。
+
+该服务以三种布局识别这些字段：
+
+- Word 的常用布局，字段的每个部分都有自己的运行方式。
+- 将整个字段打包到一次运行中。 Tiptap 自己的 DOCX 导出会写入此布局，因此从 Tiptap 导出并再次导入的文件将其页码作为标记取回。
+- 包含在块级内容控件中的页码，这就是 Word 的插入→页码库添加它的方式。
+
+该服务不会将 `PAGE` 或 `NUMPAGES` 字段转换为简单的 `w:fldSimple` 字段，并删除其缓存值。这适用于每个 `placeholders` 值，包括 `false`，它将其他布局的缓存数字保留为纯文本。
+
+```bash
+curl -X POST "https://api.tiptap.dev/v2/convert/import/docx" \
+    -H "Authorization: Bearer YOUR_TOKEN" \
+    -F "file=@/path/to/your/file.docx" \
+    -F "placeholders={}"
+```
+
+下游消费者（例如 [Pages 扩展](/docs/pages/previous/getting-started/overview)）会根据其配置中可识别的标记名称替换 `{page}` 和 `{numpages}`。要让传输格式匹配自定义标记注册表，请将 `placeholders` 作为包含 `page` 和/或 `total` 键的 JSON 对象传入：
+
+```bash
+curl -X POST "https://api.tiptap.dev/v2/convert/import/docx" \
+    -H "Authorization: Bearer YOUR_TOKEN" \
+    -F "file=@/path/to/your/file.docx" \
+    -F 'placeholders={"page":"page","total":"total"}'
+```
+
+上面的示例将 `NUMPAGES` 映射为 `{total}`（Pages 对总页数字段使用的默认名称），因此编辑器预览可原生替换，无需任何配置。传输字段直接反映 `Pages.configure({ placeholders })`，并且在安装 Pages 扩展时，[编辑器扩展](/docs/conversion/import/docx/editor-extension) 会自动将其转发到这里。
+
+## 响应中的脚注与尾注 [#footnotes-and-endnotes-in-the-response]
+
+导入 API 会从 `.docx` 文件中提取脚注和尾注。如果文档中包含脚注或尾注内容，响应的 `data` 对象中会包含额外字段。
+
+### 响应字段 [#response-fields-1]
+
+| 字段       | 类型     | 描述                                                                                                    |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| `footnotes` | `Object` | 以脚注 ID 为键的对象，每个值都是一个 Tiptap JSON 文档（`{ type: "doc", content: [...] }`） |
+| `endnotes`  | `Object` | 以尾注 ID 为键的对象，每个值都是一个 Tiptap JSON 文档（`{ type: "doc", content: [...] }`）  |
+
+不包含脚注或尾注的文档会返回空对象 (`{}`)，因此不会影响现有集成。
+
+文档正文中的行内引用用 `footnoteReference` 和 `endnoteReference` 节点表示。每个节点都带有 `noteId` 属性，关联到 `footnotes` 或 `endnotes` 中的相应条目。
+
+### 响应示例 [#example-response-1]
+
+```json
+{
+  "data": {
+    "content": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            { "type": "text", "text": "这句话有一个脚注" },
+            { "type": "footnoteReference", "attrs": { "noteId": "1" } },
+            { "type": "text", "text": " 和一个尾注" },
+            { "type": "endnoteReference", "attrs": { "noteId": "1" } },
+            { "type": "text", "text": "。" }
+          ]
+        }
+      ]
+    },
+    "footnotes": {
+      "1": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [{ "type": "text", "text": "这是脚注内容。" }]
+          }
+        ]
+      }
+    },
+    "endnotes": {
+      "1": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [{ "type": "text", "text": "这是尾注内容。" }]
+          }
+        ]
+      }
+    },
+    "header": null,
+    "footer": null,
+    "headerFirstPage": null,
+    "footerFirstPage": null,
+    "headerOdd": null,
+    "footerOdd": null,
+    "headerEven": null,
+    "footerEven": null
+  }
+}
+```
+
+## 响应中的页面布局和列表编号 [#page-layout-and-list-numbering-in-the-response]
+
+另外两个字段描述的是整个文档，而不是文档内容。
+
+| 字段              | 类型     | 描述                                                                                                                                                     |
+| ------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pageLayout`       | `Object` | 从文档分节属性中读取的页面大小、方向和页边距。值的单位为缇（twip）。请参阅[应用页面布局](#applying-the-page-layout)。 |
+| `numberingFormats` | `Array`  | 文档的有序和无序列表使用的编号定义。每个列表节点都带有 `numberingFormat` 属性，用于指定它在这里对应的条目。           |
+
+当文档没有可报告的内容时，这两个字段都会被省略。
+
+将 `numberingFormats` 注册到编辑器中，以便列表保留其编号；同时将其传递给导出器，以便往返转换时保留编号。[列表编号和项目符号](/docs/conversion/export/docx/ordered-list-numbering)页面介绍了完整流程。
+
+### 应用页面布局 [#applying-the-page-layout]
+
+`pageLayout` 报告的是 Word 中的设置，而不是[Pages 扩展](/docs/pages/previous/getting-started/overview)所采用的设置，因此在使用前需要进行转换：
+
+```json
+{
+  "width": 12240,
+  "height": 15840,
+  "orientation": "portrait",
+  "margins": {
+    "top": 1440,
+    "right": 1440,
+    "bottom": 1440,
+    "left": 1440,
+    "header": 720,
+    "footer": 720
+  }
+}
+```
+
+每个度量值的单位都是 twips，而 Pages 的 `setPageFormat` 需要像素和 `id`。请使用 ConvertKit 的 OOXML 注册表中的 `twipsToPixels`，而不是自行编写转换逻辑，这样数值才能与转换服务使用的数值保持一致：
+
+```ts
+import { twipsToPixels } from '@tiptap-pro/extension-convert-kit/ooxml-registry'
+
+// 对于没有节属性的文档，该字段不存在。
+if (pageLayout) {
+  editor.commands.setPageFormat({
+    id: 'docx-import',
+    width: twipsToPixels(pageLayout.width),
+    height: twipsToPixels(pageLayout.height),
+    margins: {
+      top: twipsToPixels(pageLayout.margins.top),
+      right: twipsToPixels(pageLayout.margins.right),
+      bottom: twipsToPixels(pageLayout.margins.bottom),
+      left: twipsToPixels(pageLayout.margins.left),
+    },
+  })
+}
+```
+
+`header` 和 `footer` 边距没有对应的 `setPageFormat` 设置，因此将它们省略。
+
+<Callout type="info" title="使用共享的单位辅助函数">
+  OOXML 注册表导出了管道两端使用的转换函数，包括 `twipsToPixels`、`pixelsToTwips`、`halfPointsToPixels`、`emuToPixels` 和 `twipsToPoints`，以及 `TWIPS_PER_PIXEL` 等常量。使用这些函数可以让你的数值与导入器和导出器中的数值完全一致。自行编写计算逻辑通常会导致文档往返转换后出现轻微偏差。
+</Callout>
+
+当注册了 Pages 扩展时，[编辑器扩展](/docs/conversion/import/docx/editor-extension)会为你完成此转换，因此只有在 REST 路径中才需要手动进行转换。
+
+## 响应中的评论 [#comments-in-the-response]
+
+导入 API 会从 `.docx` 文件中提取评论线程。当文档包含评论时，响应 `data` 对象会包含一个 `commentThreads` 数组。文档正文中的 `inlineThread` 标记（以及 `blockThread` 节点）带有 `data-thread-id`，其值与每个线程的 `id` 匹配，因此你可以将每个线程关联回它所注释的文本。
+
+### 响应字段 [#response-fields-2]
+
+| 字段                        | 类型      | 描述                                                                                          |
+| ---------------------------- | --------- | ---------------------------------------------------------------------------------------------------- |
+| `commentThreads`             | `Array`   | 每个讨论串一项。文档没有评论时为空（或省略）。                  |
+| `commentThreads[].id`        | `String`  | 讨论串 ID。与 `content` 中该讨论串的 `inlineThread` / `blockThread` 上的 `data-thread-id` 相匹配。 |
+| `commentThreads[].durableId` | `String`  | Word 中保持稳定的持久 ID（如果存在）。                                                                |
+| `commentThreads[].resolved`  | `Boolean` | 讨论串是否已解决。                                                                      |
+| `commentThreads[].messages`  | `Array`   | 讨论串中的消息，先是根消息，随后是按日期升序排列的回复。                                   |
+| `messages[].wId`             | `String`  | 评论的原始 DOCX `w:id`。                                                                      |
+| `messages[].id`              | `String`  | 由 Document Server 分配的评论 ID。仅在核对后出现（见下文）。                    |
+| `messages[].durableId`       | `String`  | 规范化的持久 ID（如果存在）。                                                                 |
+| `messages[].body`            | `Object`  | Tiptap JSON 格式的消息正文。                                                                     |
+| `messages[].data`            | `Object`  | 作者和日期元数据：`author`、`initials?`、`providerId?`、`userId?`、`dateIso?`、`dateUtc?`。   |
+
+没有评论的文档会返回空的 `commentThreads` 数组，因此现有集成不会受到影响。`/import/docx` 和通用的 `/import` 都会返回相同的数据。
+
+### 与 Document Server 的协调 [#reconciliation-against-the-document-server]
+
+默认情况下，返回的线程和消息 id 都源自 DOCX，且线程 `id` 会与 `content` 中的 `data-thread-id` 标记对应，因此客户端可以自行持久化这些线程。
+
+如果在请求中传入 `documentName`，并且该请求的令牌授予了该文档的 `Documents:Write` 权限，服务就会将导入的评论与 Document Server 进行协调：它会在该处创建或更新线程，然后把返回的 `commentThreads` 以及正文标记都重写为服务器生成的 id。结果是在导入时就得到实时评论，并且 `messages[].id` 会被填充。当 `documentName` 缺失、令牌没有 `Documents:Write` 权限，或运行环境未暴露 Document Server 时，会跳过协调，并原样返回基于 DOCX 的 id。
+
+### 示例响应 [#example-response-2]
+
+```json
+{
+  "data": {
+    "content": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Reviewed text",
+              "marks": [{ "type": "inlineThread", "attrs": { "data-thread-id": "abc123" } }]
+            }
+          ]
+        }
+      ]
+    },
+    "commentThreads": [
+      {
+        "id": "abc123",
+        "resolved": false,
+        "messages": [
+          {
+            "wId": "0",
+            "body": {
+              "type": "doc",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [{ "type": "text", "text": "Please cite a source." }]
+                }
+              ]
+            },
+            "data": {
+              "author": "Ada Lovelace",
+              "initials": "AL",
+              "dateIso": "2026-01-01T10:30:00Z",
+              "dateUtc": "2026-01-01T10:30:00Z"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+## CSS 样式提取（实验性） [#css-style-extraction-experimental]
+
+<Callout title="实验性功能" type="warning">
+  `extractCssStyles` 为可选开启且处于实验阶段。响应的结构可能会在不另行通知的情况下发生变化。如果您依赖它，请锁定精确的客户端版本，并阅读 [CSS 注入文档](/docs/conversion/import/docx/css-injection) 以了解支持的选择器、CSS 属性和已知限制的完整列表。
+</Callout>
+
+在请求中传入 `extractCssStyles=true`，即可使响应包含一个 `cssStyles` 字段。该字段包含将 DOCX 默认样式目录转换为兼容 CSS 的键/值对，并以 CSS 选择器为键。
+
+### 请求 [#request]
+
+```bash
+curl -X POST "https://api.tiptap.dev/v2/convert/import/docx" \
+    -H "Authorization: Bearer YOUR_TOKEN" \
+    -F "file=@/path/to/your/file.docx" \
+    -F "extractCssStyles=true"
+```
+
+### 响应字段 [#response-field]
+
+| 字段       | 类型     | 描述                                                                                                                                                                                                                                             |
+| ----------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cssStyles` | `Object` | 以 CSS 选择器为键的对象，每个值都是一个 CSS 属性对象。文档没有可提取的默认样式时为空（`{}`）。未设置 `extractCssStyles` 或将其设为 `"false"` 时，响应会完全省略此字段。 |
+
+### 支持的选择器 [#supported-selectors]
+
+提取器会将 DOCX 命名样式映射到以下固定的 CSS 选择器集合。与映射不匹配的样式不会被转换。
+
+`p`, `h1`, `h2`, `h3`, `h4`, `h5`, `h6`, `blockquote`, `ul li`, `ol li`, `strong`, `em`, `u`, `s`, `a`, `code`
+
+### 支持的 CSS 属性 [#supported-css-properties]
+
+以上每个选择器都可以携带以下属性的任意子集，具体取决于 DOCX 中定义的样式。
+
+`color`, `fontSize`, `fontFamily`, `fontWeight`, `fontStyle`, `textDecoration`, `backgroundColor`, `textAlign`, `marginTop`, `marginBottom`, `lineHeight`
+
+### 示例响应 [#example-response-3]
+
+```json
+{
+  "data": {
+    "content": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [{ "type": "text", "text": "Document body..." }]
+        }
+      ]
+    },
+    "cssStyles": {
+      "p": {
+        "fontSize": "16px",
+        "fontFamily": "Calibri",
+        "lineHeight": 1.15,
+        "marginBottom": "8pt"
+      },
+      "h1": {
+        "fontSize": "28px",
+        "fontWeight": "bold",
+        "color": "#1F3864",
+        "marginTop": "24pt",
+        "marginBottom": "6pt"
+      },
+      "a": {
+        "color": "#0563C1",
+        "textDecoration": "underline"
+      },
+      "blockquote": {
+        "fontStyle": "italic",
+        "color": "#595959"
+      }
+    }
+  }
+}
+```
+
+关于输出的说明：
+
+- **值为字符串或数字。** 基于像素的属性（`fontSize`）会输出为 `"Npx"` 字符串；基于磅的间距（`marginTop`、`marginBottom`）会输出为 `"Npt"`；无单位的乘数（`auto` 行规则下的 `lineHeight`）会输出为普通数字。
+- **样式继承已解析。** 子 DOCX 样式会包含其从父样式继承的所有内容（通过 `basedOn`）；输出会被扁平化，因此您无需沿链向上遍历。
+- **支持本地化文档。** 非英语版 Word 中的命名样式会在输出前映射回其规范选择器。
+- **缺失字段表示“未定义”。** 只有在至少提取到一个属性时，某个选择器才会出现。如果 DOCX 没有样式目录（或所有命名样式都不在这 16 个选择器映射中），`cssStyles` 将为 `{}`。
+
+### 自定义节点与标记映射 [#custom-node-and-mark-mapping]
+
+您可以通过请求体中的 `prosemirrorNodes` 和 `prosemirrorMarks` 覆盖导入时的默认 `node/mark` 类型。如果您的编辑器使用自定义的 `nodes/marks`，希望导入的 `JSON` 采用它们，则需要提供这些映射。
+
+在每个条目中，键是默认类型名称，值是您希望在导入的 JSON 中使用的名称。例如，如果您的架构将段落称为 `textBlock`，请在请求体中发送 `"{\"paragraph\":\"textBlock\"}"`，这样每个导入的段落都会成为 `textBlock`。
+
+您也可以类似地调整标题、列表以及粗体或斜体等标记。名称区分大小写，因此请严格使用下方列出的名称。
+
+#### 默认节点 [#default-nodes]
+
+| 名称                | 描述                                                              |
+| ------------------- | ------------------------------------------------------------------------ |
+| `paragraph`         | 用于段落转换的 ProseMirror 类型          |
+| `heading`           | 用于标题转换的 ProseMirror 类型            |
+| `blockquote`        | 用于引用块转换的 ProseMirror 类型         |
+| `bulletList`        | 用于无序列表转换的 ProseMirror 类型         |
+| `orderedList`       | 用于有序列表转换的 ProseMirror 类型        |
+| `listItem`          | 用于列表项转换的 ProseMirror 类型           |
+| `hardBreak`         | 定义转换硬换行时使用的 ProseMirror 类型          |
+| `horizontalRule`    | 用于水平分割线转换的 ProseMirror 类型     |
+| `table`             | 用于表格转换的 ProseMirror 类型              |
+| `tableCell`         | 用于表格单元格转换的 ProseMirror 类型          |
+| `tableHeader`       | 用于表格头部转换的 ProseMirror 类型        |
+| `tableRow`          | 用于表格行转换的 ProseMirror 类型           |
+| `image`             | 定义转换图片时使用的 ProseMirror 类型              |
+| `footnoteReference` | 定义转换脚注引用时使用的 ProseMirror 类型 |
+| `endnoteReference`  | 定义转换尾注引用时使用的 ProseMirror 类型  |
+| `tableOfContents`   | 定义目录使用的 ProseMirror 类型           |
+| `pageBreak`         | 定义分页符使用的 ProseMirror 类型                   |
+| `columns`           | 定义多栏分节使用的 ProseMirror 类型        |
+| `column`            | 定义单栏使用的 ProseMirror 类型               |
+| `blockThread`       | 定义块级讨论串使用的 ProseMirror 类型  |
+| `bookmark`          | 定义书签目标使用的 ProseMirror 类型              |
+
+#### 默认标记 [#default-marks]
+
+| 名称            | 描述                                                         |
+| --------------- | ------------------------------------------------------------------- |
+| `bold`          | 用于加粗转换的 ProseMirror 标记          |
+| `italic`        | 用于斜体转换的 ProseMirror 标记        |
+| `underline`     | 用于下划线转换的 ProseMirror 标记     |
+| `strikethrough` | 用于删除线转换的 ProseMirror 标记 |
+| `link`          | 用于链接转换的 ProseMirror 标记          |
+| `superscript`   | 定义转换上标时使用的 ProseMirror 标记   |
+| `subscript`     | 定义转换下标时使用的 ProseMirror 标记     |
+| `inlineThread`  | 定义行内讨论串使用的 ProseMirror 标记   |
+
+<Callout type="info" title="代码块和行内代码目前无法重命名">
+  代码块类型和行内代码标记始终会分别导入为 `codeBlock` 和 `code`。目前通过 `prosemirrorNodes` 或 `prosemirrorMarks` 重命名它们不会生效。如果你的 schema 使用不同的名称，请在导入后进行映射。
+</Callout>
+
+#### 将 Word 样式映射到标记 [#mapping-a-word-style-to-a-mark]
+
+`prosemirrorMarks` 接受第二种类型的条目。当键是 Word 字符样式的名称，而不是上述标记之一时，任何使用该样式的文本运行都会获得您指定的标记。例如，`"{\"Strong\":\"bold\"}"` 表示每个使用 `Strong` 样式的文本运行都会获得 `bold` 标记。
+
+您可以通过这种方式将自定义 Word 样式引入您的架构。有关完整的操作流程，请参阅[自定义标记映射](/docs/conversion/import/docx/custom-mark-mapping)。
+
+## 支持与限制 [#support-and-limitations]
+
+有关管道每个阶段支持哪些文档特性的详细说明，请参见 [支持的特性](/docs/conversion/getting-started/feature-support-matrix) 矩阵。

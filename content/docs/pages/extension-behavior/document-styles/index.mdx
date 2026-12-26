@@ -1,0 +1,110 @@
+---
+title: Pages 中的文档样式
+description: 使用样式让标题与下一段同页或另起一页，并在样式变化时更新页面。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: Pages 中的文档样式 | Tiptap Pages 文档
+  description: 使用样式让标题与下一段同页或另起一页，并在样式变化时更新页面。
+  category: 页面
+---
+
+<Intro>
+像在 Word 中一样，通过样式决定 Pages 在页尾如何处理文本。例如，某种样式可以让标题和后面的段落保持同页，或让章节标题在新的一页开始。
+</Intro>
+
+<Callout title="即将推出" type="info">
+Document styles 扩展尚未发布，因此暂时无法安装。本页展示了它将如何与 Pages 配合工作。
+</Callout>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationDocumentStyles" caption={<>在此演示中，为 Body Text 样式选择更大的字号，观察文本如何移到其他页面。</>} />
+
+## 让标题与下一段同页 [#keep-headings-with-the-next-paragraph]
+
+添加 Document styles 扩展，让 `Pagination` 通过 `blockBreaksOf` 读取样式：
+
+```ts
+import {
+  DocumentStyles,
+  styleBlockBreaks,
+  wordStyleLibrary,
+} from '@tiptap-pro/extension-document-styles'
+import { pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+import StarterKit from '@tiptap/starter-kit'
+
+const extensions = [
+  StarterKit,
+  DocumentStyles,
+  Pagination.configure({
+    setup: pageSetup('A4'),
+    blockBreaksOf: styleBlockBreaks({ libraries: [wordStyleLibrary()] }),
+  }),
+]
+```
+
+这样，如果 1 至 3 级标题下方连下一段的开头都放不下，Pages 就会将标题移到下一页。Word 的标题样式设有此规则，扩展默认采用这些样式。
+
+对于自定义样式，请在其定义中设置 `pagination: { keepWithNext: true }`。要避免段落跨页拆分，请设置 `keepLinesTogether: true`。
+
+## 让某种样式另起一页 [#start-a-style-on-a-new-page]
+
+要让每章都从新的一页开始，请定义带有 `pageBreakBefore` 的样式，并将它设为一级标题的默认样式：
+
+```ts
+editor.commands.setStyleDefinition({
+  id: 'chapter-title',
+  name: 'Chapter title',
+  kind: 'paragraph',
+  basedOn: 'heading-1',
+  defaultFor: [{ type: 'heading', attrs: { level: 1 } }],
+  pagination: { pageBreakBefore: true },
+})
+```
+
+命令会将样式随文档保存。它会替换文档中具有相同 `id` 的样式，因此请每次都传入该样式的全部值。
+
+## 发生更改后更新页面 [#update-the-pages-after-a-change]
+
+使用 `setStyleDefinition()` 等命令更改样式时，Pages 会自行更新页面。
+
+多份文档可共用的样式库中的样式需要多调用一次函数。将样式库传给两个扩展：
+
+```ts
+import {
+  DocumentStyles,
+  styleBlockBreaks,
+  styleLibrary,
+  wordStyleLibrary,
+} from '@tiptap-pro/extension-document-styles'
+
+const leaseText = {
+  id: 'lease-text',
+  name: 'Lease text',
+  kind: 'paragraph',
+  defaultFor: ['paragraph'],
+  props: { fontSize: 16 },
+} as const
+
+const houseStyles = styleLibrary([leaseText])
+
+const extensions = [
+  StarterKit,
+  DocumentStyles.configure({ libraries: [houseStyles] }),
+  Pagination.configure({
+    setup: pageSetup('A4'),
+    blockBreaksOf: styleBlockBreaks({ libraries: [houseStyles, wordStyleLibrary()] }),
+  }),
+]
+```
+
+使用 `setStyles()` 修改样式库后，请调用 `refresh()`。前者接受样式库中的所有样式，不能只传入更改的样式。若不刷新，Pages 会沿用之前的高度，可能会截断页面末尾的文本：
+
+```ts
+houseStyles.setStyles([{ ...leaseText, props: { fontSize: 18 } }])
+editor.storage.pagination.engine?.refresh()
+```
+
+通过自定义 CSS 更改字体或字号时，也请调用 `refresh()`。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/extension-behavior/document-styles/README.md. Change it there: the next sync overwrites edits made here. */}

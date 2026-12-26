@@ -1,0 +1,42 @@
+---
+title: 使用 AI Suggestion 扩展与 Tiptap Content AI Cloud
+meta:
+  title: Content AI Cloud | Tiptap AI Suggestion
+  description: 通过 Tiptap Content AI Cloud API 生成建议，快速开始使用 AI Suggestion 扩展。
+  category: 内容 AI
+---
+
+使用 AI Suggestion 扩展最快速的入门方式是通过 Tiptap Content AI Cloud API 生成建议。这开箱即用，您只需向扩展提供认证凭证即可。
+
+本安装指南依赖于使用 [Tiptap Content AI 后端服务](https://cloud.tiptap.dev/v2/cloud/ai)。如果您想使用自己的自定义 LLM 进行配置，则需要改为遵循[此指南](/docs/v2/content-ai/capabilities/suggestion/custom-llms)。
+
+## 启动您的 Content AI 应用 [#start-your-content-ai-app]
+1. **激活方案：** 开始 [免费试用或选择订阅](https://cloud.tiptap.dev/v2/billing)。
+2. **配置您的 AI 应用。** 将您的 OpenAI API 密钥添加到您的 [Content AI 应用](https://cloud.tiptap.dev/v2/cloud/ai)。
+3. **设置身份验证**：使用我们提供的密钥生成 JWT（HS256 算法），让扩展向我们的服务进行身份验证。[获取您的 JWT 密钥。](https://cloud.tiptap.dev/v2/cloud/ai)
+
+## 将您的认证凭据添加到扩展中 [#add-your-authentication-credentials-to-the-extension]
+
+导入扩展，并用您的 Tiptap Content AI 应用 ID 和令牌配置它。
+
+```tsx
+import { Editor } from '@tiptap/core'
+import StarterKit from '@tiptap/starter-kit'
+import AiSuggestion from '@tiptap-pro/extension-ai-suggestion'
+
+// Initialize the editor
+const editor = new Editor({
+  extensions: [
+    StarterKit,
+    AiSuggestion.configure({
+      // Your Tiptap Content AI app id
+      appId: 'APP_ID_HERE',
+      // This needs to be your generated JWT and MUST NOT be the OpenAI API key!
+      token: 'TOKEN_HERE',
+      // Other configuration options...
+    }),
+  ],
+})
+```
+
+现在，当编辑器加载时，建议内容将从 Tiptap Content AI API 获取。

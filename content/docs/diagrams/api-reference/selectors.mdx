@@ -1,0 +1,299 @@
+---
+title: '类、数据属性和自定义属性'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '类、数据属性和自定义属性 | Tiptap 图表文档'
+  description: 'Diagrams 扩展在 DOM 中添加的所有类、数据属性和自定义属性。'
+  category: 图表
+---
+
+以下是图表和示意图所带的类和数据属性，以及相应 CSS 读取的自定义属性，供您编写样式表时使用。请以 `.tiptap` 作为选择器的起点。
+
+## 类 [#classes]
+
+编辑器中的图表由以下元素构成：
+
+| 类名                              | 元素                                                                                                                                                                                                         |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tiptap-chart`                     | 图表的根元素，具有 `role="figure"`，其 `aria-label` 来自描述或标题，两者都没有时使用 `<type> chart`                                                                                            |
+| `tiptap-chart-viewport`            | 包裹画布。图表放大后，用户可以在其中滚动                                                                                                                                      |
+| `tiptap-chart-zoom-box`            | 位于视口和画布之间，占据图表放大后所需的空间                                                                                                                                         |
+| `tiptap-chart-canvas`              | 图表在文本中占据的区域                                                                                                                                                                            |
+| `tiptap-chart-stage`               | 渲染器绘图的目标元素。由 [`minRenderWidth`](/docs/diagrams/api-reference/options#minrenderwidth) 控制缩小比例                                                                                                            |
+| `tiptap-chart-caption`             | 图表下方：图表规范中设置了 `caption: true` 时显示的描述                                                                                                                                            |
+| `tiptap-chart-text-input`          | 双击图表中的文本时，在文本上方打开的输入框（[编辑图表中的文本](/docs/diagrams/charts/editing)）                                                                                                       |
+| `tiptap-chart-attribution`         | 图表下方：渲染器规则要求的链接，没有时为 `hidden`（[渲染器规则](/docs/diagrams/renderers/custom#rules-of-your-renderer)）                                           |
+| `tiptap-chart-error`               | 绘图失败时显示的消息                                                                                                                                                                           |
+| `tiptap-chart-unavailable`         | 当前没有能绘制该图表的渲染器时，[`unavailable`](/docs/diagrams/api-reference/options#unavailable) 返回的内容                                                                                                                  |
+| `tiptap-chart-resize-handle`       | 启用 `resizable` 时，用于调整所选图表大小的手柄                                                                                                                                                      |
+| `tiptap-diagram-input`             | 快速输入框，用户输入 `:::` 后可在其中逐行输入数据                                                                                                                                                |
+| `tiptap-diagram-input-placeholder` | 快速输入框内，指定类型的行下方：`placeholder` 选项提供的示例数据行，输入一行后消失                                                                                        |
+| `tiptap-diagram-input-error`       | 快速输入框内，文本下方：确认失败的原因，带有 `role="alert"`，直至用户更改文本、类型或分隔符（[快速输入框](/docs/diagrams/data/quick-input#when-the-text-cannot-be-read)） |
+
+## 数据属性 [#data-attributes]
+
+数据属性记录元素的状态，例如 `.tiptap-chart[data-tt-chart-state='error']`。
+
+### 在图表上 [#on-a-chart]
+
+在 `.tiptap-chart` 上：
+
+| 属性                 | 值                                                                                  |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| `data-tt-chart-type`      | 图表的 `spec.type`，例如 `line`、`bar` 或您注册的类型              |
+| `data-tt-chart-renderer`  | 绘制此图表的渲染器 ID                                                    |
+| `data-tt-chart-state`     | `idle`（使用 `'table'` 布局时）、`empty`、`loading`、`ready`、`unavailable`、`error` |
+| `data-tt-chart-source`    | `none`, `linked`, `detached`                                                            |
+| `data-tt-chart-readonly`  | 数据为只读时存在                                                     |
+| `data-tt-chart-legend`    | `top`, `right`, `bottom`, `left`, `none`                                                |
+| `data-tt-chart-selected`  | 选中图表时存在                                                     |
+| `data-tt-chart-zoom`      | `fit` 或缩放倍数，例如 `1.5`                                                |
+| `data-tt-chart-maximized` | 图表覆盖窗口显示时存在                                         |
+| `data-tt-chart-border`    | 图表规范或其样式中设置了 `border: true` 时存在                                  |
+| `data-tt-chart-hidden`    | 仅显示图表所关联的表格时存在                                 |
+| `data-tt-chart-panning`   | 用户拖动放大后的图表时存在                                           |
+| `data-tt-chart-sized`     | 图表规范带有 `size` 时存在                                                     |
+| `data-tt-chart-align`     | 设置了尺寸且未居中的图表使用 `left` 或 `right`                          |
+| `data-tt-chart-resizing`  | 用户拖动手柄时存在                                                   |
+
+### 在调整大小手柄上 [#on-a-resize-handle]
+
+| 元素                       | 属性              | 值                                                   |
+| ----------------------------- | ---------------------- | -------------------------------------------------------- |
+| `.tiptap-chart-resize-handle` | `data-tt-chart-resize` | `left`, `right`, `bottom`, `bottom-left`, `bottom-right` |
+
+### 在快速输入上 [#on-the-quick-input]
+
+在 `.tiptap-diagram-input` 上：
+
+| 属性                     | 值                                                                                                                                                                  |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `data-tt-diagram-input-type`  | 快速输入框将生成的图表类型                                                                                                                                  |
+| `data-tt-chart-delimiter`     | `comma`、`semicolon`、`pipe`、`tab`、`none`：通过 `setDiagramInputDelimiter` 设置或自动检测到的分隔符                                                             |
+| `data-tt-chart-placeholder`   | 快速输入框为空时：`placeholder` 选项的文本，由扩展的 CSS 显示                                                                   |
+| `data-tt-diagram-input-error` | 确认失败后，直至用户更改文本、类型或分隔符：错误消息，例如 `Line 3: "many" is not a number.`，并带有 `aria-invalid="true"` |
+
+### 在 HTML 输出中和其他节点上 [#in-the-html-output-and-on-other-nodes]
+
+`getHTML()` 将图表写为 `figure[data-type="chart"]`，带有 `data-tt-chart-type`、用于隐藏图表的 `hidden` 以及以下属性：
+
+| 属性                 | 值                                                    |
+| ------------------------- | -------------------------------------------------------- |
+| `data-tt-chart-spec`      | JSON 格式的图表规范                                   |
+| `data-tt-chart-link`      | JSON 格式的数据源                                  |
+| `data-tt-chart-synced-at` | 上次从数据源读取数据的时间，采用 ISO 格式 |
+| `data-tt-chart-renderer`  | 选用的渲染器                                      |
+| `data-tt-chart-delimiter` | 输入数据行时使用的分隔符                    |
+
+其他元素带有以下属性：
+
+| 属性                    | 元素                                                                                                                      |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `data-tt-diagram-input`      | 用作图表输入的表格                                                                                              |
+| `data-tt-chart-table-id`     | 图表与之保持同步的表格                                                                                                 |
+| `data-tt-chart-image-source` | 通过 [`convertChartToImage`](/docs/diagrams/export#convertcharttoimage) 使用 `keepData` 生成的图片，来自其 `chartSource` 属性 |
+| `data-tt-attribution`        | 渲染器要求提供署名链接时，导出的 SVG 中的 `<a>`                                                 |
+
+## 自定义属性 [#custom-properties]
+
+在 `.tiptap` 上或单张图表或示意图上设置这些属性，以替换其默认值。
+
+### 图表 [#chart]
+
+| 属性                           | 默认值                                                                           |
+| ---------------------------------- | --------------------------------------------------------------------------------- |
+| `--tt-chart-padding`               | `12px`                                                                            |
+| `--tt-chart-border`                | `1px solid transparent`                                                           |
+| `--tt-chart-radius`                | `8px`                                                                             |
+| `--tt-chart-background`            | `transparent`。图表规范的 `background` 会为该图表设置此值                        |
+| `--tt-chart-border-color`          | `#d4d4d8`，设置了 `border: true` 的图表边框                               |
+| `--tt-chart-border-width`          | `1px`                                                                             |
+| `--tt-chart-caption-color`         | `#71717a`                                                                         |
+| `--tt-chart-caption-size`          | `0.875em`                                                                         |
+| `--tt-chart-caption-align`         | `center`                                                                          |
+| `--tt-chart-text-input-border`     | `1px solid #6a00f5`，环绕图表文本输入框的边框                          |
+| `--tt-chart-text-input-background` | `Canvas`，系统背景色                                           |
+| `--tt-chart-attribution-color`     | `#71717a`                                                                         |
+| `--tt-chart-attribution-size`      | `0.75em`                                                                          |
+| `--tt-chart-aspect-ratio`          | `16 / 9`。带有 `size` 的图表会将其设为自己的 `ratio`                            |
+| `--tt-chart-max-height`            | `480px`。不适用于带有 `size` 的图表                                     |
+| `--tt-chart-width`                 | 在带有 `size` 的图表上设置：图表占编辑器文本宽度的比例，例如 `50%` |
+| `--tt-chart-handle-color`          | `#6a00f5`，缩放手柄的填充色                                            |
+| `--tt-chart-handle-border`         | `#ffffff`                                                                         |
+| `--tt-chart-handle-radius`         | `4px`                                                                             |
+| `--tt-chart-selected-outline`      | `2px solid #6a00f5`                                                               |
+| `--tt-chart-loading-opacity`       | `0.5`                                                                             |
+| `--tt-chart-error-color`           | `#e5484d`                                                                         |
+| `--tt-chart-unavailable-color`     | `#71717a`                                                                         |
+| `--tt-chart-maximized-inset`       | `0`：最大化图表与窗口各边之间的距离，用法与 `inset` 相同    |
+| `--tt-chart-maximized-z-index`     | `50`                                                                              |
+| `--tt-chart-maximized-background`  | `--tt-chart-background`，未设置时使用 `Canvas`                           |
+
+最大化的图表使用 `position: fixed`。因此，如果编辑器的某个祖先元素设置了 `transform`、`filter` 或 `contain`，图表就会相对于该祖先元素定位，而非相对于窗口定位。
+
+### 绘图 [#drawing]
+
+每个渲染器绘制图表时都会读取这些属性。尺寸的单位为像素，可以带或不带 `px`，其他单位不会转换。图表规范中的 `palette` 会覆盖该图表的系列颜色，即柱条或线条的颜色。
+
+| 属性                                      | 默认值                                                                                |
+| --------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `--tt-chart-series-1` … `--tt-chart-series-8` | `#6a00f5`, `#00a3a3`, `#f59e0b`, `#e5484d`, `#3b82f6`, `#16a34a`, `#d946ef`, `#64748b` |
+| `--tt-chart-axis-color`                       | `#9ca3af`                                                                              |
+| `--tt-chart-grid-color`                       | `#e5e7eb`                                                                              |
+| `--tt-chart-label-color`                      | `#4b5563`                                                                              |
+| `--tt-chart-title-color`                      | `#111827`                                                                              |
+| `--tt-chart-font-family`                      | `Arial, Helvetica, "Liberation Sans", sans-serif`                                      |
+| `--tt-chart-font-size`                        | `12px`                                                                                 |
+| `--tt-chart-title-size`                       | `16px`                                                                                 |
+| `--tt-chart-title-weight`                     | `600`                                                                                  |
+| `--tt-chart-legend-gap`                       | `16px`                                                                                 |
+| `--tt-chart-legend-marker-size`               | `10px`                                                                                 |
+
+#### 导出和 Word 中的字体 [#fonts-in-exports-and-word]
+
+导出的图片只能使用执行导出的计算机上安装的字体，无法使用页面加载的网络字体。
+
+[`exportDocx`](/docs/diagrams/export#charts-and-diagrams-only) 写入的原生 Word 图表仅使用一种字体。Word 会从 `--tt-chart-font-family` 中选择它自带的第一个字体系列。`sans-serif` 等通用字体系列会转换为 Word 中对应的字体。两者都不可用时，Word 使用 `exportDocx` 的 `fallbackFont` 选项，默认值为 `'Arial'`。
+
+导出前如需检查字体栈，请调用 `@tiptap-pro/extension-diagrams/core` 中的 `wordFontFor`：
+
+```ts
+import { wordFontFor } from '@tiptap-pro/extension-diagrams/core'
+
+wordFontFor('Inter, Helvetica, sans-serif')
+// { typeface: 'Arial', requested: 'Inter', substituted: true }
+```
+
+同一入口的 `WORD_FONTS` 列出了 Word 自带的字体系列。
+
+### 快速输入 [#quick-input]
+
+| 属性                               | 默认值                                                               |
+| -------------------------------------- | --------------------------------------------------------------------- |
+| `--tt-diagram-input-radius`            | `8px`                                                                 |
+| `--tt-diagram-input-background`        | `#f4f4f5`                                                             |
+| `--tt-diagram-input-color`             | `inherit`                                                             |
+| `--tt-diagram-input-font-family`       | `ui-monospace, monospace`                                             |
+| `--tt-diagram-input-delimiter-color`   | `#6a00f5`，检测到分隔符时的插入光标                    |
+| `--tt-diagram-input-placeholder-color` | `#a1a1aa`                                                             |
+| `--tt-diagram-input-error-color`       | `#cd2b31`                                                             |
+| `--tt-diagram-input-placeholder-lines` | 在空的快速输入框上设为占位文本的行数 |
+| `--tt-diagram-input-cell-background`   | `#f4f4f5`                                                             |
+
+### 突出显示的源 [#highlighted-source]
+
+快速输入框、Mermaid 示意图的代码视图以及任何带 `tiptap-diagram-source` 类的元素（如自定义源码编辑器）都会为源文本着色。[`sourceHighlighting`](/docs/diagrams/api-reference/options#sourcehighlighting) 选项仅关闭快速输入框和代码视图中的着色。
+
+| 类名                            | 部分                                          | 颜色属性                 | 浅色模式默认值 |
+| -------------------------------- | --------------------------------------------- | ------------------------------ | ------------- |
+| `tiptap-diagram-source-keyword`  | 示意图或图表类型、语句关键字    | `--tt-diagram-source-keyword`  | `#1e40af`     |
+| `tiptap-diagram-source-label`    | 形状、引号和第一列中的标签 | `--tt-diagram-source-label`    | `#3f6212`     |
+| `tiptap-diagram-source-number`   | 数字                                       | `--tt-diagram-source-number`   | `#7c2d12`     |
+| `tiptap-diagram-source-operator` | 箭头、分隔符、括号、冒号          | `--tt-diagram-source-operator` | `#52525b`     |
+| `tiptap-diagram-source-comment`  | 注释（`%%`）                               | `--tt-diagram-source-comment`  | `#4b4b53`     |
+
+与其他默认颜色一样，每种深色模式下的值都经推导得出。两种配色方案中，各颜色相对于输入框背景的对比度均不低于 4.5:1。若不想为某一部分着色，请将相应属性设为 `inherit`。
+
+## 图表 [#diagrams]
+
+示意图即 `flowDiagram` 节点（参阅[流程图](/docs/diagrams/flow-diagrams/overview)），采用与图表相同的结构，但使用自己的名称。
+
+### 图类 [#diagram-classes]
+
+| 类名                               | 元素                                                                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tiptap-flow-diagram`               | 示意图的根元素，具有 `role="figure"`，其 `aria-label` 来自描述或标题                                          |
+| `tiptap-flow-diagram-viewport`      | 包裹画布。示意图放大后，用户可以在其中滚动                                                               |
+| `tiptap-flow-diagram-zoom-box`      | 位于视口和画布之间，占据示意图放大后所需的空间                                                                  |
+| `tiptap-flow-diagram-canvas`        | 以 `<img>` 的形式容纳绘制出的示意图                                                                                                      |
+| `tiptap-flow-diagram-code`          | 源文本，视图为 `code` 时显示它来代替绘图结果                                                                     |
+| `tiptap-flow-diagram-caption`       | 示意图下方：标题                                                                                                               |
+| `tiptap-flow-diagram-attribution`   | 示意图下方：示意图渲染器规则要求的链接，没有时为 `hidden`                                             |
+| `tiptap-flow-diagram-error`         | 绘图失败时显示的消息                                                                                                      |
+| `tiptap-flow-diagram-unavailable`   | 当前没有能绘制该示意图的渲染器时，[`unavailable`](/docs/diagrams/api-reference/options#unavailable) 返回的内容                                           |
+| `tiptap-flow-diagram-resize-handle` | 启用 `resizable` 时，用于调整所选示意图大小的手柄                                                                               |
+| `tiptap-flow-diagram-label-input`   | 双击 Mermaid 示意图中的文本时，在文本上方打开的输入框，draw.io 或 BPMN 不适用（[在示意图中编辑](/docs/diagrams/flow-diagrams/editing)） |
+
+### 图数据属性 [#diagram-data-attributes]
+
+在 `.tiptap-flow-diagram` 上：
+
+| 属性                        | 值                                                                                  |
+| -------------------------------- | --------------------------------------------------------------------------------------- |
+| `data-tt-flow-diagram-format`    | `mermaid`、`drawio`、`bpmn` 或自定义示意图渲染器所绘制格式的 ID |
+| `data-tt-flow-diagram-kind`      | `flowchart` 等 [Mermaid 类型](/docs/diagrams/flow-diagrams/overview#mermaid-kinds)，或 `unknown` |
+| `data-tt-flow-diagram-view`      | `diagram` 或 `code`                                                                     |
+| `data-tt-flow-diagram-state`     | `idle`（代码视图）、`empty`、`loading`、`ready`、`unavailable`、`error`             |
+| `data-tt-flow-diagram-renderer`  | 绘制此示意图的示意图渲染器 ID                                            |
+| `data-tt-flow-diagram-selected`  | 选中示意图时存在                                                   |
+| `data-tt-flow-diagram-zoom`      | `fit` 或缩放倍数，例如 `1.5`                                                |
+| `data-tt-flow-diagram-maximized` | 示意图覆盖窗口显示时存在                                       |
+| `data-tt-flow-diagram-panning`   | 用户拖动放大后的示意图时存在                                         |
+| `data-tt-flow-diagram-sized`     | 示意图带有 `size` 时存在                                                  |
+| `data-tt-flow-diagram-align`     | 设置了尺寸且未居中的示意图使用 `left` 或 `right`                        |
+| `data-tt-flow-diagram-resizing`  | 用户拖动手柄时存在                                                   |
+
+在 `.tiptap-flow-diagram-resize-handle` 上：
+
+| 属性                     | 值                                                   |
+| ----------------------------- | -------------------------------------------------------- |
+| `data-tt-flow-diagram-resize` | `left`, `right`, `bottom`, `bottom-left`, `bottom-right` |
+
+在 HTML 的 `figure[data-type="flow-diagram"]` 上：
+
+| 属性                          | 值                             |
+| ---------------------------------- | --------------------------------- |
+| `data-tt-flow-diagram-format`      | 格式                        |
+| `data-tt-flow-diagram-description` | 描述                   |
+| `data-tt-flow-diagram-view`        | `code`，显示源码时 |
+| `data-tt-flow-diagram-options`     | 设置后以 JSON 格式表示的 `options`   |
+
+### 图表自定义属性 [#diagram-custom-properties]
+
+| 属性                                   | 默认值                                                                      |
+| ------------------------------------------ | ---------------------------------------------------------------------------- |
+| `--tt-flow-diagram-padding`                | `12px`                                                                       |
+| `--tt-flow-diagram-border`                 | `1px solid transparent`                                                      |
+| `--tt-flow-diagram-radius`                 | `8px`                                                                        |
+| `--tt-flow-diagram-max-height`             | `640px`。不适用于带有 `size` 的示意图                              |
+| `--tt-flow-diagram-width`                  | 在带有 `size` 的示意图上设置：示意图占编辑器文本宽度的比例         |
+| `--tt-flow-diagram-aspect-ratio`           | 在带有 `size` 的示意图上设置：其 `ratio`，即绘图区域的宽高比 |
+| `--tt-flow-diagram-handle-color`           | `#6a00f5`，缩放手柄的填充色                                       |
+| `--tt-flow-diagram-handle-border`          | `#ffffff`                                                                    |
+| `--tt-flow-diagram-handle-radius`          | `4px`                                                                        |
+| `--tt-flow-diagram-code-radius`            | `8px`                                                                        |
+| `--tt-flow-diagram-code-background`        | `#f4f4f5`                                                                    |
+| `--tt-flow-diagram-code-color`             | `inherit`                                                                    |
+| `--tt-flow-diagram-code-font-family`       | `ui-monospace, monospace`                                                    |
+| `--tt-flow-diagram-empty-text`             | `"Empty diagram"`，在源码为空时显示的 CSS 字符串              |
+| `--tt-flow-diagram-caption-color`          | `#71717a`                                                                    |
+| `--tt-flow-diagram-caption-size`           | `0.875em`                                                                    |
+| `--tt-flow-diagram-caption-align`          | `center`                                                                     |
+| `--tt-flow-diagram-attribution-color`      | `#71717a`                                                                    |
+| `--tt-flow-diagram-attribution-size`       | `0.75em`                                                                     |
+| `--tt-flow-diagram-loading-opacity`        | `0.5`                                                                        |
+| `--tt-flow-diagram-error-color`            | `#e5484d`                                                                    |
+| `--tt-flow-diagram-unavailable-color`      | `#71717a`                                                                    |
+| `--tt-flow-diagram-selected-outline`       | `2px solid #6a00f5`                                                          |
+| `--tt-flow-diagram-label-input-border`     | `1px solid #6a00f5`，环绕示意图文本输入框的边框                   |
+| `--tt-flow-diagram-label-input-background` | `Canvas`                                                                     |
+
+最大化的示意图使用 `--tt-chart-maximized-inset`、`--tt-chart-maximized-z-index` 和 `--tt-chart-maximized-background`，因此图表与示意图四周会留出相同的空间。
+
+### 图表绘制 [#diagram-drawing]
+
+示意图渲染器绘图时会读取这些属性，导出时也会读取。
+
+| 属性                              | 默认值                                           |
+| ------------------------------------- | ------------------------------------------------- |
+| `--tt-flow-diagram-background`        | `transparent`                                     |
+| `--tt-flow-diagram-node-color`        | `#f4eeff`，节点填充色                     |
+| `--tt-flow-diagram-node-border-color` | `#6a00f5`                                         |
+| `--tt-flow-diagram-text-color`        | `#18181b`                                         |
+| `--tt-flow-diagram-line-color`        | `#52525b`，边和箭头的颜色                       |
+| `--tt-flow-diagram-group-color`       | `#fafafa`，子图或泳道的填充色         |
+| `--tt-flow-diagram-note-color`        | `#fff8db`                                         |
+| `--tt-flow-diagram-font-family`       | `Arial, Helvetica, "Liberation Sans", sans-serif` |
+| `--tt-flow-diagram-font-size`         | `14px`。仅支持像素                               |

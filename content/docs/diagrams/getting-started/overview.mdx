@@ -1,0 +1,94 @@
+---
+title: '在写作中插入图表和流程图'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '图表 | Tiptap 图表文档'
+  description: '在 Tiptap 中添加图表以及 Mermaid、draw.io 和 BPMN 示意图，并将数据存储在文档中。'
+  category: 图表
+extension:
+  name: 'Diagrams'
+  description: '使用您选择的渲染器绘制文档中的图表和流程示意图。'
+  type: 'extension'
+  icon: 'PieChart'
+  group: 'diagrams'
+  package: '@tiptap-pro/extension-diagrams'
+---
+
+Diagrams 扩展让 Tiptap 编辑器用户能够插入图表和流程示意图，并像修改周围文本一样修改它们。每张图都以数据形式存储在文档中，而非存成图片，因此可以继续编辑，用户能够撤销更改，协作者也能看到更改。设置方法请参阅[安装 Diagrams](/docs/diagrams/getting-started/install)。
+
+<HeaderDemo viewer view="preview" isLarge src="https://labs.tiptap.dev/diagrams" code={false} height="min(80vh, 52rem)" caption={<>通过图表、流程图、快速输入和 Word 导出功能<strong>试用 Diagrams</strong>。</>} />
+
+
+<Callout title="Alpha" type="info">
+  Diagrams 处于 Alpha 阶段，可通过试点计划使用。API 可能在后续版本中发生变化。
+</Callout>
+
+[Diagrams 演示](https://labs.tiptap.dev/diagrams)是一个完整的编辑器，包含图表、流程示意图、快速输入框和 Word 导出功能。可以在空段落中键入 `:::`，然后输入 `Jan | 2` 这样的数据行来试用。
+
+## 功能一览 [#what-you-get]
+
+扩展添加了两种节点：`chart` 节点用于柱状图、折线图、饼图等图表，`flowDiagram` 节点用于流程图、时序图和流程模型。节点是 Tiptap 文档中的一个块，例如段落或图片。
+
+- [数据](/docs/diagrams/data/overview)：用户可以在 `:::` 之后逐行输入数据、粘贴数据或将表格转换为图表，图表还可以与 URL 指向的 CSV 文件保持同步。
+- [图表](/docs/diagrams/charts/overview)：用户随时可以更改的图表类型、标题、颜色、坐标轴和参考线。
+- [流程示意图](/docs/diagrams/flow-diagrams/overview)：以文本编写的 Mermaid、draw.io 和 BPMN 示意图。用户可直接在图中编辑 Mermaid 示意图的文本。
+- [渲染器](/docs/diagrams/renderers/overview)：用于绘图的库，例如绘制图表的 ECharts 或 D3，以及绘制示意图的 Mermaid 或 draw.io。
+- [导出](/docs/diagrams/export)：将图表或示意图导出为 SVG、PNG、WebP 或 JPEG 文件，或将图表放入 Word 文档。
+- [供模型使用的工具](/docs/diagrams/guides/ai)：让 AI 模型插入、读取和更改图表与示意图的工具。
+- [样式](/docs/diagrams/guides/styling)：颜色、深色模式和自定义图表样式。
+
+## 初步了解 [#a-first-look]
+
+Diagrams 通过试点计划提供。请[联系我们的团队](https://tiptap.dev/contact-sales?form=pilot-program)加入，软件包来自 Tiptap 的私有注册表。然后安装软件包和图表库 ECharts：
+
+```bash
+npm install @tiptap-pro/extension-diagrams echarts
+```
+
+在编辑器中注册 `Diagrams` 后，以下命令会使用输入的三行文本插入一张柱状图。第一行 `bar` 指定类型：
+
+```ts
+editor.commands.insertChartFrom({
+  format: 'chart-syntax',
+  content: 'bar\nMonth | Revenue\nJan | 120\nFeb | 150\nMar | 110',
+})
+```
+
+[安装 Diagrams](/docs/diagrams/getting-started/install) 介绍了如何访问注册表，并提供了包含此调用的完整编辑器示例。
+
+## 保持不变的部分 [#what-stays-the-same]
+
+图表与示意图的保存、撤销和共享方式与文档其他内容相同。`getJSON()` 保存每张图表的数值和设置，以及每张示意图的文本，不保存图片。因此，切换绘图库会改变图表外观，但不会更改文档。
+
+内置渲染器在沙盒 iframe 或 Web Worker 中绘制文档存储的文本（如 Mermaid 源码），因此这些文本绝不会作为代码在您的页面上运行。自定义示意图渲染器也会收到这些文本，请遵循[确保网页安全](/docs/diagrams/renderers/custom-diagrams#keeping-your-web-page-safe)中的说明。[协作](/docs/diagrams/guides/collaboration)介绍共享文档的每个客户端需要具备的条件。
+
+## 常见任务 [#common-tasks]
+
+| 目标                                        | 用途                                                                                        |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 根据多行文本插入图表          | [`insertChartFrom({ format: 'chart-syntax', content })`](/docs/diagrams/charts/overview#insertchartfrom) |
+| 根据代码中的数据插入图表          | [`insertChart({ data, spec })`](/docs/diagrams/charts/overview#insertchart)                              |
+| 允许用户通过键盘输入图表                    | 在空段落中输入 `:::`，参阅[快速输入框](/docs/diagrams/data/quick-input)                 |
+| 将光标所在的表格转换为图表 | [`convertTableToChart({ type: 'bar' })`](/docs/diagrams/data/tables#converttabletochart)               |
+| 从 CSV URL 读取图表数据        | [`linkChartSource({ provider: 'url-csv', address })`](/docs/diagrams/data/sources#linkchartsource)     |
+| 更改类型或标题              | [`updateChartSpec({ spec: { type: 'line' } })`](/docs/diagrams/charts/appearance#updatechartspec)      |
+| 更改坐标轴                            | [`updateChartAxis({ axis: 'y', changes: { min: 0 } })`](/docs/diagrams/charts/axes#updatechartaxis)    |
+| 插入 Mermaid 示意图                  | [`insertFlowDiagram({ source })`](/docs/diagrams/flow-diagrams/overview#insertflowdiagram)                    |
+| 设置图表或示意图的尺寸      | [`setDiagramSize({ size })`](/docs/diagrams/guides/size-and-view#setdiagramsize)                              |
+| 将图表保存为 PNG 文件                | [`editor.storage.diagrams.export({ pos }, { format: 'png' })`](/docs/diagrams/export#quick-start)      |
+| 将所有图表放入 Word 文档      | [`editor.storage.diagrams.exportDocx()`](/docs/diagrams/export#word)                                   |
+| 为 AI 模型提供图表工具         | [`getChartToolDefinitions(editor)`](/docs/diagrams/guides/ai#quick-start)                                     |
+
+## 术语 [#words-these-pages-use]
+
+| 术语             | 说明                                                                                                              |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 图表数据       | 图表存储的数值，以列和行表示。[数据](/docs/diagrams/data/overview)                                               |
+| 图表规范       | 图表的设置，例如类型、标题、颜色和坐标轴。[外观](/docs/diagrams/charts/appearance)                     |
+| 图表语法     | 以文本形式输入的数据，每行一条记录，单元格用 `\|` 分隔，例如 `Jan \| 2`。[图表语法](/docs/diagrams/data/chart-syntax) |
+| 快速输入框      | 在空段落中输入 `:::` 后打开的文本框。[快速输入框](/docs/diagrams/data/quick-input)                     |
+| 渲染器         | 连接扩展和图表库（例如 ECharts）的适配器。[渲染器](/docs/diagrams/renderers/overview)           |
+| 示意图渲染器 | 用于绘制示意图的渲染器，例如 Mermaid 渲染器。[渲染器](/docs/diagrams/renderers/overview)                        |
+| 数据源      | 图表从中读取数值的文档外部位置，例如 CSV 文件。[数据源](/docs/diagrams/data/sources) |

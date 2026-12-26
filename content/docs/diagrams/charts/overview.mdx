@@ -1,0 +1,222 @@
+---
+title: '图表'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '图表 | Tiptap 图表文档'
+  description: '在 Tiptap 文档中插入柱状图、折线图、饼图等图表，并了解有哪些图表类型。'
+  category: 图表
+---
+
+图表是一个 `chart` 节点，与段落或图片一样，是文档中的一个块。它存储自身的数值（图表数据）和设置（图表规范），因此用户能够更改这两者并撤销更改。
+
+<HeaderDemo viewer view="preview" isLarge path="/Extensions/DiagramsChartTypes" isPro />
+
+## 快速入门 [#quick-start]
+
+`insertChart()` 根据代码中的数值插入图表。在按照[第一张图表](/docs/diagrams/getting-started/install#a-first-chart)配置了 `Diagrams` 和渲染器的编辑器中，以下代码会插入一张柱状图并选中它：
+
+```ts
+editor.commands.insertChart({
+  type: 'bar',
+  data: {
+    columns: [
+      { id: 'month', label: 'Month', role: 'label' },
+      { id: 'revenue', label: 'Revenue', role: 'series' },
+    ],
+    rows: [
+      ['Jan', 120],
+      ['Feb', 150],
+    ],
+  },
+})
+```
+
+## 图表类型 [#chart-types]
+
+带有 `role: 'label'` 的标签列为各行命名（例如 `Jan`），并作为 x 轴。每个 `role: 'series'` 列都是一个系列。最后一列说明每种图表在 [Word](/docs/diagrams/export#word) 中的呈现形式：
+
+| 类型                | 行的读取方式                                                                       | 在 Word 中的形式                                      |
+| ------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `line`, `area`      | 一列标签和多个系列                                                               | Word 图表                                   |
+| `scatter`           | 相同                                                                                | Word 图表，标签为数字时为图片 |
+| `bar`               | 相同，设为 `spec.orientation: 'horizontal'` 时横向排列                           | Word 图表                                   |
+| `combo`             | 相同，参阅[组合图](/docs/diagrams/charts/overview#combo-charts)                                             | Word 图表                                   |
+| `radar`             | 每行对应一条辐射线，每个系列对应一条闭合折线                                               | Word 图表                                   |
+| `pie`, `doughnut`   | 一列标签和一个系列                                                           | Word 图表                                   |
+| `funnel`            | 每个阶段对应一个标签和一个值，最宽的部分绘制在最前面                                     | 图片                                        |
+| `gauge`             | 第一个系列的第一个值，按 `spec.range` 刻度显示，默认范围从 `0` 到 `100`                 | 图片                                        |
+| `treemap`, `tree`   | 路径用作标签，第一个系列用作数值，参阅[树和连接](/docs/diagrams/charts/overview#trees-and-links) | 图片                                        |
+| `sankey`, `network` | 每行表示一个连接，参阅[树和连接](/docs/diagrams/charts/overview#trees-and-links)                                 | 图片                                        |
+| `matrix`            | 网格中的词语，参阅[矩阵](/docs/diagrams/charts/overview#matrix)                                                  | Word 表格                                   |
+
+带有[参考线](/docs/diagrams/charts/references)的图表在 Word 中也会变为图片。如果图表的渲染器无法绘制该类型，就会交给下一个支持它的已注册渲染器，参阅[选择渲染器](/docs/diagrams/charts/appearance#choosing-the-renderer)。
+
+[`chartTypes`](/docs/diagrams/api-reference/options#charttypes) 选项用于添加类型，每种类型都有一个 `ChartShape`，指定如何读取行。例如 `cartesian` 表示一个标签列和多个系列。这些类型会被存储、列在[供模型使用的工具](/docs/diagrams/guides/ai)中，并可由声明支持相应类型的渲染器绘制。未知类型会保留在文档中，并按照 `cartesian` 的方式读取行。
+
+### 树和连接 [#trees-and-links]
+
+`treemap` 或 `tree` 的每行都以路径作为标签：`Europe / Germany` 表示将德国放在欧洲之下。斜杠两侧都必须有空格，因此 `km/h` 仍是一个名称。父节点无需单独占一行，此时其值为各子节点之和。
+
+`sankey` 或 `network` 的每行都是一个连接。标签列是起点，下一列是存放文本的 `series` 列，表示终点。第三列是权重，缺失时取 1：
+
+```ts
+editor.commands.insertChartFrom({
+  format: 'chart-syntax',
+  type: 'sankey',
+  content: 'From | To | Visits\nHome | Pricing | 120\nPricing | Signup | 40',
+})
+```
+
+如果某行缺少起点或终点，或连接从某个节点指回该节点自身，就会跳过。在桑基图中，会形成闭环的连接也会被丢弃。
+
+### 组合图表 [#combo-charts]
+
+组合图将部分系列绘制为柱条，其他系列绘制为折线，在 `spec.series` 中按列 ID 设置。`updateChartSpec` 会整体替换 `series`，包括线条样式。这两个字段仅适用于 `combo` 图表：
+
+| 字段                        | 值                                               |
+| ---------------------------- | ---------------------------------------------------- |
+| `spec.series[columnId].as`   | `'bar'`（默认）或 `'line'`                        |
+| `spec.series[columnId].axis` | `'left'`（默认）或 `'right'`，后者表示第二条数值轴 |
+
+### 矩阵 [#matrix]
+
+`matrix` 是由词语组成的网格，例如用来标明谁负责、谁问责、向谁咨询、通知谁的 RACI 矩阵。标签列存放任务，其余每列代表一个角色：
+
+```txt
+Task   | Lead | Team | Board
+Plan   | A    | R    | I
+Build  | C    | R    |
+```
+
+角色列是包含文本的 `series` 列。每种不同的文本都分配一种系列颜色，先分配给 R、A、C 和 I（不分大小写），再按顺序分配给其他文本。空单元格保持为空。内置渲染器中只有 ECharts 支持绘制矩阵，Mermaid 源码无法表示矩阵。
+
+## 图表的存储方式 [#how-a-chart-is-stored]
+
+图表的属性包含重新绘制所需的全部内容，各属性在设置前均为 `null`：
+
+| 属性    | 内容                                                                                                    |
+| ------------ | ---------------------------------------------------------------------------------------------------------- |
+| `data`       | 图表数据：`columns`（`id`、`label`、取值为 `'label'` 或 `'series'` 的 `role`）和 `rows`                        |
+| `spec`       | 图表规范，参阅[图表规范字段](/docs/diagrams/charts/appearance#chart-spec-fields)，图表尺寸位于 `spec.size` |
+| `renderer`   | 所选渲染器的 ID，`null` 表示使用默认值                                                      |
+| `source`     | 读取数据所用的[数据源](/docs/diagrams/data/sources)，例如 CSV 文件                           |
+| `syncedAt`   | 上次从数据源读取数据的时间，采用 ISO 格式                                                |
+| `delimiter`  | 输入数据时使用的分隔符，保留它以便再次以文本形式编辑                                   |
+| `previewUrl` | 用于 HTML 输出和导出副本的图片 URL。目前还没有命令设置它                               |
+
+### 在 HTML 中 [#in-html]
+
+图表是一个 `<figure data-type="chart">`。它的数据是一个 `<table>`，因此导出为 HTML 或 Markdown 时会保留数值，屏幕阅读器也能读取这些数值。`<figcaption>` 包含标题，设置 `spec.caption: true` 时则包含 `title: description`。其余内容保存在[数据属性](/docs/diagrams/api-reference/selectors#data-attributes)中，规范和来源以 JSON 存储。
+
+## 更多图表信息 [#more-about-charts]
+
+请参阅[外观](/docs/diagrams/charts/appearance)、[坐标轴](/docs/diagrams/charts/axes)、[参考线和参考带](/docs/diagrams/charts/references)、[外观预设](/docs/diagrams/charts/looks)及[在图表中编辑](/docs/diagrams/charts/editing)。
+
+## 命令 [#commands]
+
+### insertChart
+
+在选区或 `pos` 处插入图表并选中它。没有 `data` 时，从空图表开始：
+
+```ts
+editor.commands.insertChart({ type: 'line', pos: 0 })
+```
+
+| 选项      | 类型                  | 默认值                                                    | 描述                                                           |
+| ----------- | --------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------- |
+| `data`      | `ChartData`           | 空                                                      | 图表数据                                                        |
+| `spec`      | `Partial<ChartSpec>`  | 无                                                       | 图表规范。优先于 `look`                                      |
+| `type`      | `ChartType`           | [`chart.defaultType`](/docs/diagrams/api-reference/options#defaulttype), `'line'` | `spec.type` 的简写。优先于外观中的类型                   |
+| `renderer`  | `string \| null`      | `null`，默认值                                        | 渲染器 ID                                                       |
+| `source`    | `ChartSource \| null` | `null`                                                     | 图表与之保持同步的数据源                                     |
+| `delimiter` | `string \| null`      | `null`                                                     | 输入数据行时使用的分隔符                                 |
+| `pos`       | `number`              | 选区                                              | 插入位置                                                       |
+| `look`      | `ChartLook`           | 无                                                       | 初始外观，参阅 [`applyChartLook`](/docs/diagrams/charts/looks#applychartlook) |
+
+如果选区所在的段落为空，则替换该段落。如果已选中图表，则在其后插入新图表。
+
+如果模式中没有 `chart` 节点，或无法在该位置放置块，则返回 `false`。
+
+### insertChartFrom
+
+插入以已注册格式编写的图表。图表会保留内容中使用的分隔符。
+
+```ts
+editor.commands.insertChartFrom({
+  format: 'chart-syntax',
+  content: 'Month | Revenue\nJan | 120\nFeb | 150',
+})
+```
+
+| 选项     | 类型             | 默认值             | 描述                                                                                                                                                    |
+| ---------- | ---------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`   | `string`         | 必填            | `'chart-json'`（JSON 格式的 `{ spec, data }`）、[`'chart-syntax'`](/docs/diagrams/data/chart-syntax)、`'mermaid'` 或 [`formats`](/docs/diagrams/api-reference/options#formats) 选项提供的格式 |
+| `content`  | `string`         | 必填            | 该格式的文本                                                                                                                                        |
+| `type`     | `ChartType`      | `chart.defaultType` | 内容没有指定类型时使用                                                                                                                            |
+| `renderer` | `string \| null` | `null`              | 渲染器 ID                                                                                                                                                |
+| `pos`      | `number`         | 选区       | 插入位置                                                                                                                                                |
+
+没有与该 ID 对应的格式、内容无法读取，或 `insertChart` 会返回 `false` 时，均返回 `false`。
+
+### importMermaidChart
+
+根据 Mermaid 图表源码插入图表。Mermaid 是一个根据文本绘制示意图和图表的库。
+
+```ts
+editor.commands.importMermaidChart({ source: 'pie\n  "Dogs" : 386\n  "Cats" : 85' })
+```
+
+| 选项   | 类型     | 默认值       | 描述        |
+| -------- | -------- | ------------- | ------------------ |
+| `source` | `string` | 必填      | Mermaid 源码 |
+| `pos`    | `number` | 选区 | 插入位置    |
+
+下列 Mermaid 类型会转换为图表：
+
+| 第一行                  | 图表类型      | 数据                                                                                                  |
+| --------------------------- | --------------- | ----------------------------------------------------------------------------------------------------- |
+| `pie`                       | `pie`           | 每个扇区对应一行                                                                                       |
+| `xychart-beta` 或 `xychart` | `bar` 或 `line` | 每个类别对应一行，每组柱条或每条线对应一个系列。仅在没有柱条时为 `line`。保留 y 轴范围和 x 轴标题 |
+| `sankey-beta` 或 `sankey`   | `sankey`        | 每条流对应一行：来源、目标、值                                                                 |
+| `radar-beta`                | `radar`         | 每条轴对应一行，每条曲线对应一个系列。保留 `min` 和 `max`                                             |
+| `treemap-beta` 或 `treemap` | `treemap`       | 每个带值的节点对应一行，以路径 `A / B` 为标签                                             |
+
+标题取自 `title`，未提供时取自 frontmatter，`accDescr` 转为描述。Mermaid 样式（`classDef`、`showLegend`、`ticks`、`graticule`）会被略过。粘贴这类源码时会执行此命令，请参阅[粘贴](/docs/diagrams/data/pasting#how-pasted-text-is-read)。
+
+`@tiptap-pro/extension-diagrams/core` 中的 `toMermaidSource` 和 `mermaid` 格式都可以将这五种类型写回。Mermaid 中的饼图、雷达图和矩形树图不接受负数。因此，值小于或等于零的饼图扇区、空单元格和负值的矩形树图节点会被略过，雷达图中的负值则会变为零。`xychart` 会保留负值。
+
+对任何其他 Mermaid 示意图，以及无法读取的图表源码（例如饼图中的某一行不符合 `"Label" : 42` 格式），均返回 `false`。
+
+### convertCodeBlockToChart
+
+将代码块替换为其中的 [Mermaid 图表源码](/docs/diagrams/charts/overview#importmermaidchart)所描述的图表。除快速输入框的 `diagramInput` 节点外，任何带有 `code: true` 的节点都算作代码块。
+
+```ts
+if (editor.can().convertCodeBlockToChart()) editor.commands.convertCodeBlockToChart()
+```
+
+| 选项 | 类型     | 默认值       | 描述                      |
+| ------ | -------- | ------------- | -------------------------------- |
+| `pos`  | `number` | 选区 | 代码块内的位置 |
+
+在代码块中按 Mod-Enter 也会运行此命令，参阅[在代码块中按 Mod-Enter](/docs/diagrams/data/quick-input#mod-enter-in-a-code-block)。
+
+如果该位置没有代码块，代码块中不是 Mermaid 图表源码，或源码没有数据行，则返回 `false`。
+
+### insertDiagramInput
+
+在选区打开空的[快速输入框](/docs/diagrams/data/quick-input)，并将光标放入其中。这是文档中的文本框，输入的数据行会转换为图表。输入[触发符 `trigger`](/docs/diagrams/api-reference/options#trigger) `:::` 也会执行相同操作。
+
+```ts
+editor.chain().focus().insertDiagramInput({ type: 'pie' }).run()
+```
+
+| 选项 | 类型        | 默认值             | 描述                          |
+| ------ | ----------- | ------------------- | ------------------------------------ |
+| `type` | `ChartType` | `chart.defaultType` | 快速输入框的初始类型 |
+
+快速输入框是 `diagramInput` 节点。除非 [`chart`](/docs/diagrams/api-reference/options#chart) 选项为 `false`，否则 `Diagrams` 会将它与 `chart` 节点一起添加。[快速输入框中的按键](/docs/diagrams/data/quick-input#keys-in-the-quick-input)介绍用户如何进行确认。
+
+模式没有 `diagramInput` 节点或选区无法放置块时，返回 `false`。

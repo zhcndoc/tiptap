@@ -1,37 +1,49 @@
-import { ArrowRightIcon } from 'lucide-react'
-import type { Metadata } from 'next'
-import Link from '@/components/Link'
-import { Layout } from '@/components/layouts/Layout'
-import { Button } from '@/components/ui/Button'
+import { buttonVariants } from 'fumadocs-ui/components/ui/button';
+import { DocsPage } from 'fumadocs-ui/layouts/spacious/page';
+import { ArrowRightIcon } from 'lucide-react';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { DocsLayout } from '@/components/ai/layout';
+import { isAIChatEnabled } from '@/lib/ai-chat';
+import { cn } from '@/lib/cn';
+import { baseOptions } from '@/lib/layout.shared';
+import { getSidebarTabs } from '@/lib/navigation';
+import { docsRoute } from '@/lib/shared';
+import { getSharedPagePaths } from '@/lib/source';
 
 export const metadata: Metadata = {
-  title: '未找到 | Tiptap 文档',
-}
+  title: '页面未找到 | Tiptap 中文文档',
+};
 
-export default async function NotFoundPage() {
+export default function NotFound() {
   return (
-    <>
-      <Layout.CTA />
-      <Layout.Header />
-      <Layout.Wrapper>
-        <Layout.Content className="mx-auto">
-          <div className="h-[50vh] flex flex-col justify-center max-w-[46rem]">
-            <div className="text-purple-500 leading-[110%] text-sm font-semibold mb-3">404</div>
-            <h1 className="text-3xl lg:text-5xl leading-none font-bold">Phew, you found it.</h1>
-            <p className="mt-8 text-sm lg:text-[1.125rem] leading-[1.6]">
-              你来到这里，寻找某样东西，结果只得到了我们的404页面。你要找的页面不再这里。也许它根本就不在这里。无论如何，我们对你被送上这场无意义的追逐感到抱歉。
-            </p>
-            <div className="flex items-center mt-8">
-              <Button asChild>
-                <Link href="/">
-                  返回概览
-                  <ArrowRightIcon className="w-4 h-4" />
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </Layout.Content>
-      </Layout.Wrapper>
-    </>
-  )
+    <DocsLayout
+      sidebarTabs={getSidebarTabs('latest')}
+      version="latest"
+      sharedPaths={getSharedPagePaths()}
+      aiChatEnabled={isAIChatEnabled()}
+      {...baseOptions(docsRoute)}
+    >
+      <DocsPage
+        tableOfContent={{ enabled: false }}
+        breadcrumb={{ enabled: false }}
+        footer={{ enabled: false }}
+      >
+        <div className="flex min-h-[50vh] flex-col justify-center">
+          <p className="mb-3 text-sm font-semibold text-fd-primary">404</p>
+          <h1 className="text-3xl font-bold leading-none lg:text-5xl">哎呀，您找到它了。</h1>
+          <p className="mt-8 text-fd-muted-foreground lg:text-lg">
+            您本想来这里查找内容，结果只找到了我们的 404 页面。您要找的页面已经不在这里了，也许它从来就没在这里出现过。很抱歉，让您白跑了这一趟 🪿。
+          </p>
+          <Link
+            href={docsRoute}
+            className={cn(buttonVariants({ variant: 'primary' }), 'mt-8 gap-1.5 self-start px-3')}
+          >
+            返回概述
+            <ArrowRightIcon className="size-4" />
+          </Link>
+        </div>
+      </DocsPage>
+    </DocsLayout>
+  );
 }

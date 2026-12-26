@@ -1,0 +1,163 @@
+---
+title: 在协作中进行身份验证和授权
+meta:
+  title: 认证指南 | Tiptap 协作文档
+  description: 使用 Tiptap 认证对协作编辑进行授权。将令牌限定到 Documents 服务，并授予按文档划分的读取、写入和评论访问权限。
+  category: 协作
+---
+
+
+Collaboration 使用 Documents 服务进行身份验证。你在服务器上签名一个 JWT，并在客户端连接时将其传递给提供商。该令牌会指定用户可以访问哪些文档，以及他们可以对这些文档执行什么操作。
+
+<Callout title="刚接触 Tiptap 身份验证？" type="idea">
+  本页面涵盖 Documents 特定的声明。要创建密钥对并签名令牌，请参见 [身份验证](/docs/authentication)。关于之前的 `allowedDocumentNames` 模型，请参见 [旧版身份验证](/docs/authentication/legacy)。
+</Callout>
+
+## 受众和操作 [#audience-and-actions]
+
+将 `aud` 声明设置为 `"Documents"`。协作识别以下操作：
+
+| 操作 | 授予 |
+| --- | --- |
+| `Documents:Read` | 打开并读取文档 |
+| `Documents:Write` | 编辑文档。隐含 `Documents:Read` 和 `Documents:Comment` |
+| `Documents:Comment` | 无需编辑即可添加评论 |
+| `Documents:Api:Write` | 使用 `POST /api/documents/:identifier?format=json` 创建文档。包含 `Documents:Api:Comment`。 |
+| `Documents:Api:Comment` | 使用 `POST /api/documents/:identifier/threads` 创建讨论串或使用 `POST /api/documents/:identifier/threads/:threadId/comments` 添加评论。 |
+| `Documents:Api:ActAsUser` | 使用文档的 `user` 参数或讨论串和评论的 `userId` 参数，将允许的操作归到令牌 `sub` 以外的用户名下。此权限本身不授予任何端点访问权限。 |
+| `Documents:Api:All` | 包含全部三种 REST API 操作。设置 `"resource": "*"` 且不添加任何约束时，可访问所有端点，包括托管设置。请将此令牌保留在服务端。 |
+
+前三种操作适用于协作连接。`Documents:Api:*` 操作单独适用于 [REST API](/docs/collaboration/documents/rest-api)。本地部署需要 Document Server 3.116.0 或更高版本，才能使用限定作用域的 REST API 访问权限。
+
+要将 `Documents:Api:All` 限制在一组文档内，请使用排除字面值 `"*"` 的约束。例如，配合 `"constraints": { "prefix": "team_" }` 使用 `"resource": "*"` 时，三种限定作用域的 API 操作仅适用于名称以 `team_` 开头的文档。
+
+如果约束能匹配字面值 `"*"`，例如 `"constraints": { "in": ["*"] }`，仍可能授予完整的 API 访问权限。Document Server 3.116.0 要求使用不带约束的通配符才能获得完整访问权限。
+
+要限定 REST API 访问范围，请将 `sub` 设为非空的用户 ID，并按文档名称限定各项权限的范围。默认情况下，服务器会将请求归到 `sub` 名下。这些令牌只允许执行上述 POST 操作。添加评论时会返回整个讨论串，包括先前的评论。
+
+对于 GET、PATCH、PUT 和 DELETE 请求、原始 Yjs 更新或关联文档配置文件，请使用在 `"*"` 上拥有不受限制的 `Documents:Api:All` 权限的服务端令牌。
+
+## 按文档授权 [#authorize-per-document]
+
+`resource` 字段用于指定权限适用的文档。对每个文档使用 `"*"`，对单个文档使用准确的文档名称，或使用带约束的 `"*"` 来匹配一组文档。
+
+### 对每个文档的完全访问权限 [#full-access-to-every-document]
+
+```json
+{
+  "aud": "Documents",
+  "permissions": [{ "action": "Documents:Write", "resource": "*" }]
+}
+```
+
+<Callout title="注意" type="warning">
+  具有 `"resource": "*"` 且没有任何约束的权限会匹配你环境中的每个文档。当用户只应访问特定文档时，请为资源设置范围。
+</Callout>
+
+### 特定文档 [#specific-documents]
+
+```json
+{
+  "permissions": [
+    { "action": "Documents:Write", "resource": "user-specific-document-1" },
+    { "action": "Documents:Write", "resource": "user-specific-document-2" }
+  ]
+}
+```
+
+### 只读访问 [#read-only-access]
+
+授予 `Documents:Read`，但不授予 `Documents:Write`：
+
+```json
+{
+  "permissions": [{ "action": "Documents:Read", "resource": "annual-report-2024" }]
+}
+```
+
+### 无编辑权限的评论 [#comment-without-editing]
+
+```json
+{
+  "permissions": [
+    { "action": "Documents:Read", "resource": "policy-document-v3" },
+    { "action": "Documents:Comment", "resource": "policy-document-v3" }
+  ]
+}
+```
+
+### 一组文档 [#a-group-of-documents]
+
+使用 `prefix` 约束，而不是按名称逐个列出每个文档：
+
+```json
+{
+  "permissions": [
+    {
+      "action": "Documents:Write",
+      "resource": "*",
+      "constraints": { "prefix": "project-alpha/" }
+    }
+  ]
+}
+```
+
+这会授予对名称以 `project-alpha/` 开头的每个文档的访问权限。有关完整的约束参考，包括 `suffix` 和 `in`，请参见 [权限](/docs/authentication#permissions)。
+
+## 连接提供方 [#connect-the-provider]
+
+将签名后的 token 作为 `token` 传递给 `TiptapCollabProvider`，并同时传入你的 `appId`。请在服务器上生成该 token，并将其发送到客户端。切勿在客户端代码中暴露你的签名密钥。
+
+```ts
+const doc = new Y.Doc()
+
+const provider = new TiptapCollabProvider({
+  name: note.id, // 文档标识符
+  appId: 'YOUR_APP_ID', // 来自 Cloud 仪表盘的文档服务器 ID
+  token: 'YOUR_JWT', // 签名后的 Documents token
+  document: doc,
+  user: userId,
+})
+```
+
+## 处理 token 过期 [#handle-token-expiry]
+
+通过设置 `exp` 来保持 token 的短生命周期。Token 会每隔几秒进行一次验证，因此过期的 token 会在过期后不久被拒绝，并且无法重新连接。
+
+### 刷新令牌 [#refresh-the-token]
+
+刷新令牌需要 `@tiptap-pro/provider` 3.4.0 或更高版本。本地部署还需要 Collaboration Server 3.108.0 或更高版本。
+
+在令牌过期之前，在服务器上签发新令牌，并使用 `sendToken()` 通过已有连接发送。provider、它的 `Y.Doc` 以及您附加到它们的所有内容都会继续运行。
+
+将 `token` 作为函数传入，使 provider 在每次需要时都能获取新令牌，包括建立连接、每次重新连接以及调用 `sendToken()` 时。
+
+```ts
+const provider = new TiptapCollabProvider({
+  name: note.id,
+  appId: 'YOUR_APP_ID',
+  token: () => fetchTokenFromYourServer(), // Returns a freshly signed JWT
+  document: doc,
+  user: userId,
+})
+
+// Run this before the current token expires, for example a minute ahead of its `exp`
+await provider.sendToken()
+```
+
+- 新令牌必须属于同一用户。`sub` 不同的令牌会被拒绝。
+- 新令牌的权限会取代旧权限，因此通过刷新即可授予或撤销写入权限，无需重新连接。
+- 请在旧令牌仍有效时发送新令牌。旧令牌过期后才到达的新令牌会被拒绝，无效、过期、已撤销或不提供该文档访问权限的令牌也会被拒绝。
+
+刷新被拒绝时，会触发 `onAuthenticationFailed` 回调，原因为 `JWT verification failed`，随后关闭连接。
+
+浏览器会限制后台标签页中计时器的执行频率，因此请在 `exp` 之前预留足够的刷新时间。
+
+### 令牌已过期时 [#when-the-token-has-expired]
+
+- 如果 token 在连接或重新连接时无效，`onAuthenticationFailed` 回调会以 `permission-denied` 作为原因触发。
+- 如果 token 在已建立的连接期间过期，`onClose` 回调会以 `JWT verification failed` 作为原因触发。
+
+在这两种情况下，都需要创建一个新的 token 并重新创建 provider。用户可能会长时间保持标签页打开，因此应在重新连接时处理过期，以避免丢失 [未同步的更改](/docs/collaboration/provider/integration#unsynced-changes)。
+
+要在 token 过期前使其失效，Collaboration 提供了 [Revoke JWT API](https://www.postman.com/tiptap-platform/tiptap-workspace/http-request/ozb0zc4/revoke-jwt)。由于提供了撤销机制，你不需要让 token 的有效期极短。

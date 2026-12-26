@@ -1,0 +1,83 @@
+---
+title: '协作'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '协作 | Tiptap 图表文档'
+  description: '在共享文档中通过 Tiptap Collaboration 使用图表和示意图，以及每个客户端需要具备的条件。'
+  category: 图表
+---
+
+图表和示意图与其他节点一样，Tiptap Collaboration 无需额外配置即可共享它们。但必须遵循一条规则：打开共享文档的每个客户端都要注册 `Diagrams`。
+
+## 注册位置 图表 [#where-to-register-diagrams]
+
+在所有打开共享文档的地方都注册 `Diagrams`，包括每个编辑器、只读查看器和代理。
+
+协作服务器没有编辑器。在共享文档与 Tiptap JSON 之间互转时，服务器使用通过 `Diagrams` 构建的模式，详见[不显示图形的客户端](/docs/diagrams/guides/collaboration#a-client-that-shows-nothing)。
+
+如果漏掉某个客户端，该客户端会从共享文档中删除所有图表和示意图，除非它设置了 `enableContentCheck: true`。请参阅[未使用 `Diagrams` 的客户端](/docs/diagrams/guides/collaboration#a-client-without-diagrams)。
+
+## 两个人更改一张图表 [#two-people-changing-one-chart]
+
+图表将数据、图表规范（即设置）和渲染器分别存为独立属性，共享文档会分别合并各个属性：
+
+- **同时更改不同属性**时，两项更改都会保留，例如分别修改标题和某个单元格。
+- **同时更改数据**时，即使更改的是不同单元格，也只会保留一项更改，所有客户端保留的结果相同。这是因为数据是单个属性。
+- **撤销**只会撤回您自己的更改，即使之后其他人也更改了图表。
+
+示意图的源码也是单个属性，因此同样适用。
+
+## 没有图表的客户端 [#a-client-without-diagrams]
+
+如果客户端的模式（即编辑器认识的节点）没有 `chart` 或 `flowDiagram` 节点，它就无法构建相应节点。设置了 `chart: false` 或 `flowDiagram: false` 的客户端也一样。此时的行为取决于编辑器的 [`enableContentCheck`](/docs/guides/invalid-schema#for-collaborative-editing) 选项：
+
+| `enableContentCheck` | 共享文档                                                                            | 该客户端                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `false`（默认）    | 丢失该客户端无法构建的图表或示意图。删除操作会同步到其他所有客户端 | 加载文档时删除这些内容                                                  |
+| `true`               | 保持原样。其他所有人都会保留图表和示意图                                 | 显示文档中的其他内容，无法编辑，不发送任何内容，并触发 `contentError` |
+
+`enableContentCheck: true` 需要 `@tiptap/extension-collaboration` 3.33.0 和 `@tiptap/y-tiptap` 3.2.0 或更高版本。使用旧版本时，无论哪种设置，客户端都会删除这些图表或示意图。只有 `@tiptap/y-tiptap` 3.0.10 和 3.0.11 的行为不同：它们会将编辑器设为只读，并可能显示空文档或过时的文档。
+
+请在可能未注册 `Diagrams` 的每个客户端（例如旧版应用）上设置 `enableContentCheck: true`。当文档包含该客户端无法构建的图表或示意图时，它会保持暂停状态。还要设置 `onContentError`，因为默认处理程序会抛出错误。请参阅[无效模式处理](/docs/guides/invalid-schema#for-collaborative-editing)。
+
+## 不显示任何内容的客户端 [#a-client-that-shows-nothing]
+
+不绘制任何内容的客户端注册 `Diagrams` 但不注册渲染器。它无需 DOM 或图表库，即可原样保留每张图表和示意图。由于示意图渲染器 [`diagramRenderers`](/docs/diagrams/api-reference/options#diagramrenderers) 默认为空，只需设置 `renderers: []` 即可：
+
+```ts
+import { getSchema } from '@tiptap/core'
+import StarterKit from '@tiptap/starter-kit'
+import { Diagrams } from '@tiptap-pro/extension-diagrams'
+
+const extensions = [StarterKit, Diagrams.configure({ renderers: [] })]
+const schema = getSchema(extensions)
+```
+
+没有渲染器的编辑器会提示此处无法绘制相应的图表或示意图，或显示 [`unavailable`](/docs/diagrams/api-reference/options#unavailable) 的返回值。数据保持原样。
+
+## 拒绝​​没有图表的客户端 [#turning-away-a-client-without-diagrams]
+
+如果您无法控制的客户端也可以连接，请让服务器拒绝未声明 `Diagrams` 的客户端。使用 Tiptap 的协作服务器 Hocuspocus 时，客户端会在连接中添加您指定的参数，服务器在加载文档之前检查该参数：
+
+```ts
+// client
+const provider = new HocuspocusProvider({
+  url: 'wss://collaboration.example.com?schema=diagram-1',
+  name: 'document-id',
+})
+
+// server
+const server = new Hocuspocus({
+  async onConnect({ requestParameters }) {
+    if (requestParameters.get('schema') !== 'diagram-1') {
+      throw new Error('This document needs the Diagrams extension.')
+    }
+  },
+})
+```
+
+## 混合版本 [#mixed-versions]
+
+新版 `@tiptap-pro/extension-diagrams` 可能会存储旧版客户端不识别的图表属性。旧客户端只会将其保留到下一次修改图表时，此后该属性就会丢失。因此，在使用新版本添加的功能之前，请先更新所有客户端。

@@ -1,0 +1,104 @@
+---
+title: 选项
+description: 查询 Footnotes 扩展的所有选项及其类型和默认值，并翻译屏幕阅读器朗读的标签。
+keywords:
+  - configure
+  - settings
+  - aria-label
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 选项 | Tiptap Footnotes 文档
+  description: 查询 Footnotes 扩展的所有选项及其类型和默认值，并翻译屏幕阅读器朗读的标签。
+  category: 脚注
+---
+
+<Intro>
+创建编辑器时，使用 `Footnotes.configure()` 设置这些选项。
+</Intro>
+
+此示例默认插入脚注，以 a、b、c 编号，允许用户输入 `[^]` 来添加脚注：
+
+```ts
+Footnotes.configure({
+  defaultPlacement: 'footnote',
+  footnoteNumbers: { format: 'lowerAlpha', start: 1 },
+  typedNotes: true,
+})
+```
+
+## 注释和编号 [#notes-and-numbers]
+
+| 选项             | 类型                              | 默认值                              | 描述                                                                                                                               |
+| ------------------ | --------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `defaultPlacement` | `'footnote' \| 'endnote' \| null` | `null`                               | [`insertFootnote()`](/docs/footnotes/notes) 插入的注释类型。设为 `null` 时，命令插入尾注，使用 Pages 时则插入脚注 |
+| `footnoteNumbers`  | `NoteSequence`                    | `{ format: 'decimal', start: 1 }`    | 脚注的[编号格式和起始编号](/docs/footnotes/notes/numbering)。使用 Pages 时不生效                                            |
+| `endnoteNumbers`   | `NoteSequence`                    | `{ format: 'lowerRoman', start: 1 }` | 尾注的相应设置。使用 Pages 时不生效                                                                                           |
+| `numbering`        | `boolean`                         | `true`                               | `false` 隐藏所有编号和符号，适用于自行绘制这些内容的应用                                                                      |
+| `noteLabel`        | `NoteLabel \| null`               | `null`，表示使用英语                  | 返回[供屏幕阅读器使用的编号标签](#labels-for-screen-readers)的函数                                              |
+
+## 注释上方的标题 [#title-above-the-notes]
+
+[设置脚注样式](/docs/footnotes/guides/styling#title-above-the-notes)提供了这些选项的示例。
+
+| 选项          | 类型                              | 默认值       | 描述                                                                                                                                                      |
+| --------------- | --------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `titleNode`     | `string \| null`                  | `null`        | 标题的节点名称，例如 `'heading'`。文档已有标题后，请[保持此设置](/docs/footnotes/guides/styling#title-above-the-notes)，否则可能丢失注释 |
+| `titleAttrs`    | `Record<string, unknown> \| null` | `null`        | 新标题的属性，例如 `{ level: 3 }`                                                                                                                |
+| `footnoteTitle` | `string`                          | `'Footnotes'` | 脚注上方新标题的文本                                                                                                                              |
+| `endnoteTitle`  | `string`                          | `'Endnotes'`  | 尾注上方新标题的文本                                                                                                                               |
+
+## 按键和点击 [#keys-and-clicks]
+
+| 选项              | 类型                                             | 默认值 | 描述                                                                                                                                                                             |
+| ------------------- | ------------------------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `keyboardShortcuts` | `boolean`                                        | `true`  | [Word 快捷键](/docs/footnotes/keyboard-shortcuts)是否插入注释                                                                                                                           |
+| `typedNotes`        | `boolean \| TypedNotes`                          | `false` | 输入 `[^]`、`[^^]` 或 `^[text]` 是否插入注释。可使用对象[修改这些代码](/docs/footnotes/keyboard-shortcuts#other-codes)                                                         |
+| `onInsertNote`      | `((request: NoteInsertRequest) => void) \| null` | `null`  | 用户按下快捷键或输入 `[^]` 或 `[^^]` 时，编辑器会调用此函数而不直接插入注释，以便您先[打开对话框](/docs/footnotes/guides/note-dialog)                     |
+| `onReferenceClick`  | `FootnoteReferenceClickHandler \| null`          | `null`  | 用户[点击正文中的编号](/docs/footnotes/notes/navigation#click-on-a-number)时，编辑器会调用此函数。使用 Pages 且保留 `null` 时，Pages 会将光标移至注释 |
+| `onNoteMarkClick`   | `NoteMarkClickHandler \| null`                   | `null`  | 用户[点击注释的编号](/docs/footnotes/notes/navigation#click-on-a-number)时，编辑器会调用此函数，以便您将光标移回正文                                  |
+
+## 屏幕阅读器标签 [#labels-for-screen-readers]
+
+屏幕阅读器会朗读每个编号的标签，例如在正文中读出“脚注引用 3”，在注释处读出“脚注 3”。要翻译这些标签，请通过 `noteLabel` 返回它们：
+
+```ts
+Footnotes.configure({
+  noteLabel: ({ target, placement, mark }) => {
+    const kind = placement === 'footnote' ? 'Fußnote' : 'Endnote'
+
+    return target === 'reference' ? `Verweis auf ${kind} ${mark}` : `${kind} ${mark}`
+  },
+})
+```
+
+- **`target`** 对于正文中的编号为 `'reference'`，对于注释前的编号为 `'note'`。
+- **`placement`** 是 `'footnote'` 或 `'endnote'`。
+- **`mark`** 是用户看到的编号或符号，例如 `3`、`iv` 或 `*`。
+
+如需稍后更改语言，请重新创建编辑器。
+
+## 由 Pages 设置的选项 [#options-that-pages-sets]
+
+如果应用使用 Pages，请勿设置这些选项，因为 Pages 会负责设置。
+
+| 选项              | 类型                                                    | 默认值 | 描述                                                                                                                                       |
+| ------------------- | ------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `allowsReferenceAt` | `NoteReferenceRule \| null`                             | `null`  | 接收解析后的位置并返回编辑器能否在此处插入注释的函数                                                 |
+| `counter`           | `NoteCounter \| null`                                   | `null`  | 代替扩展为注释计数的函数                                                                                          |
+| `scopes`            | `NoteScopeReader \| null`                               | `null`  | 代替编号分隔符返回各章节结束位置的函数                                                                            |
+| `notesDocument`     | `((editor: Editor) => ProseMirrorNode \| null) \| null` | `null`  | 当编辑器只显示文档的某个视图时，返回要从中复制注释的文档的函数                                                    |
+| `repair`            | `boolean`                                               | `true`  | 编辑器是否修复注释（例如移除没有引用标记的注释），并写回共享文档丢失的注释。请保持启用 |
+
+同时设置 `counter` 和 `scopes` 时，`insertNoteNumberingBreak()` 返回 `false`。
+
+例如，在不使用 Pages 的应用中，此函数禁止在标题中插入注释：
+
+```ts
+Footnotes.configure({
+  allowsReferenceAt: $pos => $pos.parent.type.name !== 'heading',
+})
+```
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-footnotes/docs/api-reference/options.md. Change it there: the next sync overwrites edits made here. */}

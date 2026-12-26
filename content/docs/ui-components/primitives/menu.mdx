@@ -1,0 +1,136 @@
+---
+title: 集成菜单 UI 组件
+meta:
+  title: 菜单 | Tiptap UI 组件
+  description: 集成一个灵活的菜单系统，支持搜索、筛选和层级导航。基于 Ariakit 构建，拥有无障碍及顺畅的键盘导航体验。更多内容请参阅文档。
+  category: UI 组件
+component:
+  name: Menu
+  description: 一个全面的菜单系统，支持层级导航、搜索功能、筛选及键盘交互，完全支持无障碍访问。
+  type: primitive
+  isFree: false
+  isCloud: false
+  isOpen: false
+  isNew: false
+  icon: MenuIcon
+tags:
+  - type: start
+---
+
+
+一个基于 Ariakit 构建的强大菜单组件，提供层级导航、搜索功能、筛选能力和完全的键盘无障碍支持。非常适合命令面板、下拉菜单及复杂的导航系统。
+
+<CodeDemo isScrollable src="https://template.tiptap.dev/preview/tiptap-ui-primitive/menu" />
+
+## 安装 [#install]
+
+你可以通过 Tiptap CLI 添加该原语组件
+
+```bash
+npx @tiptap/cli@latest add menu
+```
+
+## 使用示例 [#usage]
+
+```tsx
+'use client'
+
+import {
+  Menu,
+  MenuButton,
+  MenuContent,
+  MenuItem,
+  MenuGroup,
+  MenuGroupLabel,
+} from '@/components/tiptap-ui-primitive/menu'
+import { Button } from '@/components/tiptap-ui-primitive/button'
+import { ComboboxList } from '@/components/tiptap-ui-primitive/combobox'
+
+export default function MyComponent() {
+  return (
+    <Menu trigger={<MenuButton render={<Button />}>Open menu</MenuButton>}>
+      <MenuContent>
+        <ComboboxList>
+          <MenuGroup>
+            <MenuGroupLabel>Actions</MenuGroupLabel>
+            <MenuItem
+              onClick={() => console.log('Cut')}
+              render={<Button data-style="ghost">Cut</Button>}
+            />
+            <MenuItem
+              onClick={() => console.log('Copy')}
+              render={<Button data-style="ghost">Copy</Button>}
+            />
+            <MenuItem
+              onClick={() => console.log('Paste')}
+              render={<Button data-style="ghost">Paste</Button>}
+            />
+          </MenuGroup>
+        </ComboboxList>
+      </MenuContent>
+    </Menu>
+  )
+}
+```
+
+## 组件 [#components]
+
+### Menu
+
+根菜单提供者，负责状态管理和上下文。
+
+| 名称           | 类型                         | 默认值 | 描述                                 |
+| -------------- | ---------------------------- | ------- | ------------------------------------------- |
+| trigger        | `React.ReactNode`            | -       | 触发菜单显示的元素              |
+| value          | `string`                     | -       | 当前搜索值（用于可搜索菜单） |
+| onOpenChange   | `(open: boolean) => void`    | -       | 菜单开关状态变化的回调       |
+| onValueChange  | `(value: string) => void`    | -       | 搜索值变化的回调          |
+| onValuesChange | `MenuProviderProps["setValues"]` | -       | 多选时的回调                |
+| open           | `boolean`                    | -       | 控制菜单的打开状态                       |
+
+### MenuContent
+
+菜单项的容器，负责定位和样式。
+
+| 名称           | 类型                                                      | 默认值 | 描述                         |
+| -------------- | --------------------------------------------------------- | ------- | ----------------------------------- |
+| onClickOutside | `(event: MouseEvent \| TouchEvent \| FocusEvent) => void` | -       | 点击菜单外部时的回调 |
+
+### MenuItem
+
+单个可选的菜单项。
+
+| 名称         | 类型                 | 默认值 | 描述                             |
+| ------------ | -------------------- | ------- | --------------------------------------- |
+| group        | `string`             | -       | 菜单项所属组标识           |
+| name         | `string`             | -       | 菜单项名称标识            |
+| parentGroup  | `string`             | -       | 父级组标识                 |
+| preventClose | `boolean`            | false   | 选中时是否阻止菜单关闭 |
+| render       | `React.ReactElement` | -       | 自定义渲染元素                   |
+
+## 钩子 [#hooks]
+
+请从 `Menu` 所在的模块导入以下 Hook。
+
+- `useComboboxValueState()` 返回搜索文本及其设置函数。请在菜单的组合框提供程序的子组件中调用它。
+- `useMenuPlacement()` 返回菜单所在的方位，例如 `bottom`。
+- `useMenuItemClick(menu, preventClose)` 返回点击处理程序。除非菜单项具有 `aria-expanded` 属性，或您为 `preventClose` 传入了 `true`，否则它会关闭菜单。
+
+## 筛选和搜索 [#filtering-and-search]
+
+`filterMenuItems` 从单个分组中返回匹配的条目。如果匹配了分组的标签或关键词，则会保留该组的所有条目。`filterMenuGroups` 对每个分组执行这一操作，并丢弃没有匹配项的分组。
+
+```tsx
+import { filterMenuGroups, filterMenuItems } from '@/components/tiptap-ui-primitive/menu'
+
+const actions = { label: 'Edit', items: [{ label: 'Cut' }, { label: 'Paste' }] }
+const items = filterMenuItems(actions, 'cut')
+const groups = filterMenuGroups([actions], 'edit')
+```
+
+## 依赖 [#dependencies]
+
+- **@ariakit/react** - 无障碍和交互原语
+- **combobox** - 搜索功能
+- **use-on-click-outside** - 外部点击检测
+- **use-composed-ref** - 引用组合工具

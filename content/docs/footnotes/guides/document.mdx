@@ -1,0 +1,116 @@
+---
+title: 保存和加载注释
+description: 保存和加载带有脚注和尾注的文档，在代码中以 JSON 创建文档，以及获取带编号的 HTML。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 保存和加载注释 | Tiptap Footnotes 文档
+  description: 保存和加载带有脚注和尾注的文档，在代码中以 JSON 创建文档，以及获取带编号的 HTML。
+  category: 脚注
+---
+
+<Intro>
+将文档连同注释保存并重新打开，或在代码中自行创建。编辑器将注释存放在文档内，因此注释会和正文一起保存。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/FootnotesDocument" caption={<>在此演示中，插入一条脚注，观察它的引用标记（即正文中的小数字）和注释如何出现在 JSON 中。</>} />
+
+## 保存文档 [#save-the-document]
+
+将此函数作为 `onUpdate` 传给[编辑器](/docs/footnotes/install)：
+
+```ts
+import type { EditorEvents } from '@tiptap/core'
+import { FOOTNOTES_START_REPAIR_META } from '@tiptap-pro/extension-footnotes'
+
+export function savePaper({ editor, transaction }: EditorEvents['update']) {
+  // The editor put the notes in order on opening, the user changed nothing
+  if (transaction.getMeta(FOOTNOTES_START_REPAIR_META)) {
+    return
+  }
+
+  localStorage.setItem('bridge-paper', JSON.stringify(editor.getJSON()))
+}
+```
+
+在您的应用中，请改为将 JSON 发送到后端。要重新打开文档，请将解析后的 JSON 作为 `content` 传入。
+
+<Callout title="所有打开该文档的编辑器都应保留 Footnotes。" type="warning">
+如果编辑器没有 Footnotes，就会将带注释的 JSON 打开为空文档，并丢弃 HTML 中的引用标记。下次保存时就会覆盖已存储的文档。
+</Callout>
+
+## 在代码中创建文档 [#create-a-document-in-code]
+
+在应显示编号的位置写入引用标记，在正文之后的列表中写入注释。引用标记及其注释使用相同的 `footnoteId`。以下文档有一条脚注和一条尾注：
+
+```ts
+import type { JSONContent } from '@tiptap/core'
+
+export const paper: JSONContent = {
+  type: 'doc',
+  content: [
+    {
+      type: 'paragraph',
+      content: [
+        { type: 'text', text: 'The bridge opened in 1893.' },
+        { type: 'footnoteReference', attrs: { footnoteId: 'opening' } },
+        { type: 'text', text: ' Many families moved to the new quarter.' },
+        { type: 'footnoteReference', attrs: { footnoteId: 'families' } },
+      ],
+    },
+    {
+      type: 'footnoteCollection',
+      attrs: { placement: 'footnote' },
+      content: [
+        {
+          type: 'footnote',
+          attrs: { footnoteId: 'opening', placement: 'footnote' },
+          content: [
+            {
+              type: 'paragraph',
+              content: [{ type: 'text', text: 'City archive, file 214, page 3.' }],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      type: 'footnoteCollection',
+      attrs: { placement: 'endnote' },
+      content: [
+        {
+          type: 'footnote',
+          attrs: { footnoteId: 'families', placement: 'endnote' },
+          content: [
+            {
+              type: 'paragraph',
+              content: [{ type: 'text', text: 'Interview with Ada Meyer, 4 May 2024.' }],
+            },
+          ],
+        },
+      ],
+    },
+    // StarterKit adds this empty line if it is missing, which calls onUpdate
+    { type: 'paragraph' },
+  ],
+}
+```
+
+设置以下属性：
+
+| 节点                 | 说明                  | 属性                                            |
+| -------------------- | --------------------------- | ----------------------------------------------------- |
+| `footnoteReference`  | 编号所在位置     | `footnoteId`，在文档中唯一的任意文本 |
+| `footnoteCollection` | 同一类型的注释列表 | `placement`，取值为 `'footnote'` 或 `'endnote'`              |
+| `footnote`           | 注释，也包括尾注     | `footnoteId` 及其所属列表的 `placement`          |
+
+编辑器会在打开文档时对注释排序。它会删除没有引用标记的注释，因此请逐一确认 `footnoteId` 能够匹配。
+
+## 带编号的 HTML [#html-with-numbers]
+
+编辑器不存储编号，因为文本更改时编号也会变化。因此，`getHTML()` 生成的 HTML 包含注释，但不含编号。
+
+要在应用中显示保存的文档，请在设有 `editable: false` 的编辑器中打开它，让编辑器绘制编号。对于电子邮件或没有编辑器的页面，请[渲染带编号的 HTML](/docs/footnotes/guides/on-a-server#html-with-numbers)。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-footnotes/docs/guides/document.md. Change it there: the next sync overwrites edits made here. */}

@@ -1,0 +1,138 @@
+---
+title: 已保存的数据
+description: 应用在 Pages v1 文档之外保存的数据字段及其类型，以及字段缺失或为空时的含义。
+keywords:
+  - LegacyPagesData
+  - TypeScript
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 已保存的数据 | Tiptap Pages 文档
+  description: 应用在 Pages v1 文档之外保存的数据字段及其类型，以及字段缺失或为空时的含义。
+  category: 页面
+---
+
+<Intro>
+将应用在 Pages v1 文档之外保存的数据作为 `legacy` 传入，以便转换时能将页眉、注释和页面大小添加到转换后的文档中。[迁移已保存的文档](/docs/pages/migrate/documents#headers-notes-and-page-size)介绍了 Pages v1 存储各字段的位置。
+</Intro>
+
+该对象的类型为 `LegacyPagesData`，所有字段均可选：
+
+```ts
+import type { LegacyPagesData } from '@tiptap-pro/extension-pagination-migration'
+
+const legacy: LegacyPagesData = {
+  header: 'Lease agreement',
+  // No header on the first page
+  headerFirstPage: null,
+  differentFirstPage: true,
+  footer: 'Page {page} of {total}',
+  footnotes: {
+    '1': {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Without heating.' }] }],
+    },
+  },
+  pageFormat: 'Letter',
+}
+```
+
+## 页眉和页脚 [#headers-and-footers]
+
+以下字段的类型均为 `LegacyHeaderFooter`，即纯文本、HTML、Tiptap JSON 或 `null`。要转换 HTML，请传入 [`parseHTML`](/docs/pages/api-reference/migration-package/functions#convert-a-document) 选项。包含 `<` 或 `&` 的纯文本（例如 `Miller & Sons`）也需要该选项。
+
+| 字段                                | 显示位置                                       |
+| ------------------------------------ | ---------------------------------------------------- |
+| `header`, `footer`                   | 所有没有独立页眉或页脚的页面 |
+| `headerFirstPage`, `footerFirstPage` | 首页                                    |
+| `headerOdd`, `footerOdd`             | 奇数页                                         |
+| `headerEven`, `footerEven`           | 偶数页                                        |
+
+如果字段为 `null`、空字符串或只包含空段落，转换时会将其视为空。
+
+### 开关 [#switches]
+
+首页、奇数页和偶数页的页眉都有相应开关。每个开关均为 `true` 或 `false`，`null` 等同于未提供开关：
+
+| 开关                     | 启用的内容                  | 缺失或为 `null` 时                                                                   |
+| -------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------- |
+| `differentFirstPage`       | `headerFirstPage`         | 字段非空时启用                                                                   |
+| `differentFirstPageFooter` | `footerFirstPage`         | `differentFirstPage` 为 `true` 或 `false` 时关闭。否则在字段非空时启用       |
+| `differentOddEven`         | `headerOdd`, `headerEven` | 任一字段非空时启用                                                           |
+| `differentOddEvenFooter`   | `footerOdd`, `footerEven` | `differentOddEven` 为 `true` 或 `false` 时关闭。否则在任一字段非空时启用 |
+
+<Callout title="旧编辑器未设置的每个开关都请传入 false。" type="warning">
+在 Pages v1 中，开关缺失或为 `null` 表示关闭。转换时可能会将其视为开启，从而使转换后的文档显示用户之前看不到的页眉或页脚。
+</Callout>
+
+只有当您原样传入 Tiptap 旧版 Word 导入功能返回的页眉和页脚时，才应省略这些开关。该导入功能不返回开关，因此如果传入 `false`，转换时就会丢弃首页、奇数页和偶数页的页眉及页脚。
+
+当开关为 `true` 且对应字段为空时，这些页面将没有页眉；对于两个页脚开关，则是没有页脚。设置 `differentOddEven: true` 后，奇数页仅显示 `headerOdd`，因此转换时会丢弃 `header` 中的文本。
+
+### 距边缘的距离 [#distance-from-the-edge]
+
+| 字段                | 类型     | 描述                                               |
+| -------------------- | -------- | --------------------------------------------------------- |
+| `headerTopMargin`    | `number` | 页面上边缘到页眉的距离，以像素为单位    |
+| `footerBottomMargin` | `number` | 页脚到页面下边缘的距离，以像素为单位 |
+
+省略时，转换会使用页边距的一半。如果页面大小来自 `pageLayout`，则会使用 `pageLayout` 中的距离。
+
+### 页码 [#page-numbers]
+
+转换会将页眉或页脚中的文本 `{page}` 转为页码，将 `{total}` 转为总页数。如果旧编辑器设置了 `placeholders` 选项，请传入相同的值。其类型为 `LegacyPlaceholders`：
+
+| `placeholders` 的值 | 转换为页码     | 保留为文本             |
+| ----------------------- | ------------------------- | ---------------------- |
+| 未设置                 | `{page}` 和 `{total}`    | 无                |
+| `{ total: 'pages' }`    | `{page}` 和 `{pages}`    | `{total}`              |
+| `{ page: 'current' }`   | `{current}` 和 `{total}` | `{page}`               |
+| `false`                 | 无                   | `{page}` 和 `{total}` |
+
+## 脚注和尾注 [#footnotes-and-endnotes]
+
+`footnotes` 和 `endnotes` 字段以 Tiptap JSON 格式保存各条注释的文本。键为文档中脚注或尾注编号的 `noteId`。
+
+如果注释编号没有对应文本，转换时会创建空注释。如果文本没有对应的注释编号，转换时会略过该文本。
+
+## 页面大小 [#page-size]
+
+转换时会从 `pageFormat` 读取页面大小和页边距。如果 `pageFormat` 缺失或无法被 Pages v1 识别，则从 `pageLayout` 读取。如果两者均缺失，则采用 A4 纸及 Pages v1 的页边距。
+
+### 页面格式 [#page-format]
+
+`pageFormat` 的类型为 `LegacyPageFormat`。请按以下准确拼写传入其中一个名称：
+
+| 名称                               | 上下页边距 | 左右页边距 |
+| ---------------------------------- | --------------------- | --------------------- |
+| `'A3'`, `'A4'`                     | 2.5 厘米                | 2 厘米                  |
+| `'A5'`                             | 2 厘米                  | 1.5 厘米                |
+| `'Letter'`, `'Legal'`, `'Tabloid'` | 2.54 厘米               | 2.54 厘米               |
+
+对于其他任何尺寸，请传入包含尺寸及四边页边距的对象，单位均为像素：
+
+```ts
+const legacy: LegacyPagesData = {
+  pageFormat: {
+    id: 'contract',
+    width: 700,
+    height: 1000,
+    margins: { top: 80, right: 60, bottom: 80, left: 60 },
+  },
+}
+```
+
+### 页面布局 [#page-layout]
+
+`pageLayout` 是 Tiptap 旧版 Word 导入功能随文档一起返回的对象。请按应用保存的原样传入。其类型为 `LegacyPageLayout`：
+
+| 字段             | 类型                        | 描述                                                                                                               |
+| ----------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `width`, `height` | `number`                    | 纸张尺寸                                                                                                            |
+| `orientation`     | `'portrait' \| 'landscape'` | 纸张方向                                                                                                |
+| `margins`         | 由数值组成的对象           | 页边距 `top`、`right`、`bottom` 和 `left`，以及 `header` 和 `footer` 的边距。转换时会忽略 `gutter` |
+
+数值的单位为 Word 文件所用的缇（twip）。1 英寸等于 1440 缇。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination-migration/docs/types.md. Change it there: the next sync overwrites edits made here. */}

@@ -1,0 +1,200 @@
+---
+title: '数据'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '数据 | Tiptap 图表文档'
+  description: '将数据导入图表并进行修改，数据可以来自文本、表格、粘贴内容或数据源。'
+  category: 图表
+---
+
+图表将数值作为图表数据存入文档，由列列表和行列表组成。无论数据来自何处，最终都存放在这里，因此离线时、导出时以及共享文档中的每位协作者都可以看到绘制的图表。
+
+
+## 数据来源 [#where-the-data-comes-from]
+
+| 输入方式      | 处理方式                                        | 页面                                   |
+| ----------- | --------------------------------------------------- | -------------------------------------- |
+| 手动输入数据行  | 在 `:::` 后输入 `Jan \| 2` 等数据行          | [快速输入框](/docs/diagrams/data/quick-input)          |
+| 表格     | 表格转换成图表，或图表随表格更新 | [表格](/docs/diagrams/data/tables)                    |
+| URL       | CSV 或 JSON 文件的副本，或服务数据的副本       | [数据源](/docs/diagrams/data/sources)             |
+| 粘贴的文本 | Mermaid 图表，或粘贴到所选图表的数据行       | [粘贴](/docs/diagrams/data/pasting)                  |
+| 代码        | `insertChart` 或 `insertChartFrom`                  | [图表](/docs/diagrams/charts/overview#commands) |
+| AI 模型 | 工具调用                                          | [供模型使用的工具](/docs/diagrams/guides/ai)          |
+
+## 快速入门 [#quick-start]
+
+在[第一张图表](/docs/diagrams/getting-started/install#a-first-chart)的编辑器中，以下调用使用图表数据插入柱状图：
+
+```ts
+editor.commands.insertChart({
+  type: 'bar',
+  data: {
+    columns: [
+      { id: 'month', label: 'Month', role: 'label' },
+      { id: 'retail', label: 'Retail', role: 'series' },
+    ],
+    rows: [
+      ['Jan', 30],
+      ['Feb', null],
+    ],
+  },
+})
+```
+
+## 图表数据 [#chart-data]
+
+列带有 `id`、作为图例和坐标轴表头的 `label`，以及 `role`：`'label'` 用于为行命名，`'series'` 用于保存数值。
+
+手动输入的行和表格会根据标签生成小写且以短横线分隔的 ID。因此 `Net revenue` 会变为 `net-revenue`，第二个 `Net revenue` 会变为 `net-revenue-2`。
+
+每行的每一列都有一个单元格，取值为 `string`、`number` 或 `null`。`null` 表示空缺，会绘制为缺失值而非零，因此快速入门中的二月没有柱条。
+
+## 绘制了哪些列 [#which-columns-are-drawn]
+
+图表数据保留所有列。在 `encoding` 中通过列 ID 指定图表绘制哪些列。`encoding` 属于图表规范，即图表的设置，[`insertChart`](/docs/diagrams/charts/overview#insertchart) 通过 `spec` 接收这些设置：
+
+| 字段      | 默认值                                        | 描述                                                                  |
+| ---------- | ---------------------------------------------- | ---------------------------------------------------------------------------- |
+| `label`    | 角色为 `'label'` 的列，没有时使用第一列 | 为各行命名的列                                               |
+| `series`   | 除 `label` 外，所有角色为 `'series'` 的列   | 按顺序绘制的列。一个系列对应一条折线或一种柱条颜色           |
+| `seriesIn` | `'columns'`                                    | `'rows'` 交换行列，参阅 [`setChartSeriesIn`](/docs/diagrams/data/overview#setchartseriesin) |
+
+数据中不存在的 ID 会被忽略。如果指定的 `series` ID 都不在数据中，则绘制所有系列。使用 [`updateChartSpec`](/docs/diagrams/charts/appearance#updatechartspec) 或本页介绍的命令来设置 `encoding`。
+
+## 命令 [#commands]
+
+每条命令会对文档中 `pos` 指定位置的图表执行操作，未指定时作用于所选图表。如果找不到这样的图表，则返回 `false`。
+
+### updateChartData
+
+替换图表数据，保留图表规范。
+
+```ts
+editor.commands.updateChartData({ data })
+```
+
+| 选项 | 类型        | 默认值            | 描述          |
+| ------ | ----------- | ------------------ | -------------------- |
+| `data` | `ChartData` | 必填           | 新的图表数据   |
+| `pos`  | `number`    | 选中的图表 | 图表的位置 |
+
+如果图表关联到只读[数据源](/docs/diagrams/data/sources#read-only)，且新数据与当前数据不同，则返回 `false`。如果数据无效，则抛出 `@tiptap-pro/extension-diagrams/core` 中的 `ChartDataError`。
+
+### setChartLabelColumn
+
+改用另一列为各行命名，例如用作 x 轴上的类别。`label` 接受列 ID，对于这份数据，ID 为 `region`：
+
+```txt
+Month | Region | Revenue
+Jan   | North  | 10
+```
+
+```ts
+editor.commands.setChartLabelColumn({ label: 'region' })
+```
+
+| 选项  | 类型     | 默认值            | 描述                              |
+| ------- | -------- | ------------------ | ---------------------------------------- |
+| `label` | `string` | 必填           | 为各行命名的列的 ID |
+| `pos`   | `number` | 选中的图表 | 图表的位置                     |
+
+随后图表会按地区为柱条命名，并绘制 Revenue。角色为 `'label'` 的 Month 不会被绘制。对于单元格包含文字的 `matrix` 图表类型，会绘制其余所有列。选择第一列可恢复默认设置。`encoding.seriesIn` 会保留。
+
+对于数据中没有的列 ID，返回 `false`。
+
+### setChartSeriesIn
+
+决定将数据的每一列还是每一行作为一个系列。
+
+```ts
+editor.commands.setChartSeriesIn({ seriesIn: 'rows' })
+```
+
+| 选项     | 类型                  | 默认值            | 描述          |
+| ---------- | --------------------- | ------------------ | -------------------- |
+| `seriesIn` | `'columns' \| 'rows'` | 必填           | 系列的定义     |
+| `pos`      | `number`              | 选中的图表 | 图表的位置 |
+
+使用 `'rows'` 时，每行变为一个以其标签命名的系列，每个绘制的列变为一个类别。因此，含有 Jan、Feb、Mar 三行的 `Month | Visitors` 柱状图将显示一个包含三根柱条的 Visitors 类别，而不是三个月份各一根柱条。
+
+交换后，单个系列的样式会按行 ID 应用，例如 `jan`。
+
+仅在没有图表时返回 `false`。
+
+### updateChartFrom
+
+通过指定格式的文本替换数据和图表规范：`chart-syntax`（[图表语法](/docs/diagrams/data/chart-syntax)）、`chart-json`（JSON 对象 `{ spec, data }`）或 `mermaid`。可通过 [`formats`](/docs/diagrams/api-reference/options#formats) 选项添加自定义格式。在演示中，依次读取每种格式的图表，更改文本并写回：
+
+<CodeDemo isPro viewer view="preview" path="/Extensions/DiagramsFormats" />
+
+```ts
+editor.commands.updateChartFrom({ format: 'chart-syntax', content: 'Jan | 2\nFeb | 3' })
+```
+
+| 选项    | 类型     | 默认值            | 描述                   |
+| --------- | -------- | ------------------ | ----------------------------- |
+| `format`  | `string` | 必填           | 已注册格式的 ID |
+| `content` | `string` | 必填           | 该格式的文本       |
+| `pos`     | `number` | 选中的图表 | 图表的位置          |
+
+图表语法只携带类型信息，因此标题和颜色会恢复默认值。没有类型行的文本会保留图表的类型。
+
+没有图表、无法读取文本，或图表关联到只读[数据源](/docs/diagrams/data/sources#read-only)且数据会发生变化时，返回 `false`。不会抛出异常。
+
+### updateChartFromGrid
+
+使用字符串网格替换数据，例如使用您为编辑数据而构建的表单的值。[`readGrid`](/docs/diagrams/api-reference/storage#reading-a-charts-data) 返回图表当前的网格。
+
+```ts
+editor.commands.updateChartFromGrid({
+  grid: [
+    ['Month', 'Sales'],
+    ['Jan', '2'],
+  ],
+})
+```
+
+| 选项 | 类型         | 默认值            | 描述                              |
+| ------ | ------------ | ------------------ | ---------------------------------------- |
+| `grid` | `string[][]` | 必填           | 第 0 行是表头，第 0 列是标签 |
+| `pos`  | `number`     | 选中的图表 | 图表的位置                     |
+
+会丢弃末尾的空行，并按 [`chart.decimalSeparator`](/docs/diagrams/api-reference/options#decimalseparator) 选项读取数字。返回 `false` 的情况与 `updateChartData` 相同。
+
+### updateChartFromTable
+
+使用 JSON 形式的表格节点替换数据，例如表格的 `toJSON()` 或 [`readTable`](/docs/diagrams/api-reference/storage#reading-a-charts-data) 的返回值。
+
+```ts
+editor.commands.updateChartFromTable({ table })
+```
+
+| 选项  | 类型       | 默认值            | 描述          |
+| ------- | ---------- | ------------------ | -------------------- |
+| `table` | `JSONNode` | 必填           | JSON 形式的表格节点 |
+| `pos`   | `number`   | 选中的图表 | 图表的位置 |
+
+返回 `false` 的情况与 `updateChartData` 相同。
+
+## 供工具使用的辅助函数 [#helpers-for-tooling]
+
+不使用编辑器的代码（例如自定义渲染器或测试）可以通过 `@tiptap-pro/extension-diagrams/core` 中的 `encodeChartData` 和 `encodingForLabel` 确定图表会绘制哪些列。这里用 `parseChartSyntax` 将文本转换为图表数据：
+
+```ts
+import {
+  chartShape,
+  encodeChartData,
+  encodingForLabel,
+  parseChartSyntax,
+} from '@tiptap-pro/extension-diagrams/core'
+
+const { data } = parseChartSyntax('Month | Region | Revenue\nJan | North | 10')
+
+encodeChartData(data, { series: ['revenue'] }) // Chart Data with the columns Month and Revenue
+encodingForLabel(data, 'region', chartShape('bar')) // { label: 'region', series: ['revenue'] }
+```
+
+- `encodeChartData(data, encoding)` 返回采用此 `encoding` 的图表会绘制的图表数据。`@tiptap-pro/extension-diagrams` 也会导出该函数。
+- `encodingForLabel(data, label, shape)` 返回 `setChartLabelColumn` 将写入的 `encoding`。对于无需设置的第一列，返回 `undefined`；对于不存在的列，返回 `null`。`shape` 表示图表类型读取数据的方式，例如柱状图使用 `'cartesian'`，词语网格使用 `'matrix'`。可以通过 `chartShape(type)` 获取它。

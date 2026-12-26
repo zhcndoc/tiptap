@@ -1,0 +1,141 @@
+---
+title: 将 Pages 添加到编辑器
+description: 用 Pages 编辑器替换 new Editor，沿用原来的保存和加载方式，找出代码中需要更改的部分。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 将 Pages 添加到编辑器 | Tiptap Pages 文档
+  description: 用 Pages 编辑器替换 new Editor，沿用原来的保存和加载方式，找出代码中需要更改的部分。
+  category: 页面
+---
+
+<Intro>
+将您现有的 Tiptap 编辑器改为分页显示，保留扩展、工具栏和已保存的文档。请先[安装软件包](/docs/pages/install)。
+</Intro>
+
+## 创建分页编辑器 [#create-the-editor-with-pages]
+
+用 `createPaginationEditor()` 替换 `new Editor()`，并将 `Pagination` 添加到扩展中。在 React 中请改用 [Hook](/docs/pages/install/react#move-an-existing-component)。
+
+```ts
+import { createPaginationEditor, pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+import StarterKit from '@tiptap/starter-kit'
+
+const element = document.querySelector<HTMLElement>('#editor')
+
+if (!element) {
+  throw new Error('The page has no #editor element')
+}
+
+const editor = createPaginationEditor({
+  element,
+  extensions: [
+    StarterKit,
+    // Your other extensions
+    Pagination.configure({ setup: pageSetup('A4') }),
+  ],
+  content: '<h1>Service agreement</h1><p>This agreement starts on March 1, 2026.</p>',
+})
+```
+
+`onUpdate` 等事件以及 `editable`、`autofocus` 和 `enablePasteRules` 选项仍然照常工作。
+
+如果您仍然只看到一长栏，请检查代码是否还在调用 `new Editor()`。即便添加了 `Pagination`，通过 `new Editor()` 创建的编辑器也不会绘制页面。
+
+## 保存和加载 [#saving-and-loading]
+
+保留保存 `editor.getJSON()` 或 `editor.getHTML()` 并将其作为 `content` 传回的代码。
+
+<Callout title="请勿保存 editor.state.doc。" type="warning">
+它包含的是分页后的页面，编辑器无法将其作为[文档](/docs/pages/positions-and-events)重新打开。请改为保存 `editor.getJSON()` 或 `editor.getHTML()`。
+</Callout>
+
+如果另一个编辑器也要打开这些文档，请为它添加 `Pagination`。否则，该编辑器会将包含分页符或页眉的已存 JSON 打开为空文档，下次保存时就会覆盖原文档。
+
+要在创建编辑器后加载内容，且不添加撤销步骤，也不运行 `onUpdate`，请按以下方式调用 `setContent()`：
+
+```ts
+const response = await fetch('/api/contracts/42')
+
+if (response.ok) {
+  const content = await response.json()
+
+  editor.chain().setMeta('addToHistory', false).setContent(content, { emitUpdate: false }).run()
+}
+```
+
+此调用会替换整个文档。如果新内容没有自己的页面设置，Pages 会保留旧文档的纸张、页边距、分栏、颜色以及页码和注释编号的样式。Pages 会移除旧的页眉和页脚，并从头开始编号。如果文档具有页面设置、页眉或页脚，`editor.getJSON()` 返回的 JSON 会包含这些内容。
+
+请仅对同一份文档使用此调用，例如加载服务器上的新版本。要打开另一份文档，请调用 `editor.destroy()` 并创建新编辑器。否则，Pages 可能会用旧文档的纸张显示新文档。如果省略 `addToHistory`，用户可以撤销此调用，恢复旧文档。
+
+### Markdown
+
+使用 Tiptap 的 [Markdown 扩展](/docs/editor/markdown)后，`editor.getMarkdown()` 会以 Markdown 格式返回文档。安装方法如下：
+
+```bash
+npm install @tiptap/markdown
+```
+
+要打开 Markdown，请在传入 `content` 的同时传入 `contentType`：
+
+```ts
+import { Markdown } from '@tiptap/markdown'
+
+const editor = createPaginationEditor({
+  element,
+  extensions: [StarterKit, Markdown, Pagination.configure({ setup: pageSetup('A4') })],
+  content: '# Service agreement',
+  contentType: 'markdown',
+})
+```
+
+Markdown 无法存储页面，因此 `getMarkdown()` 会略过页面设置、页眉、页脚、页码以及分页符、分栏符和分节符。要保留这些内容，请保存 `editor.getJSON()`。
+
+## 标签和点击处理程序 [#label-and-click-handler]
+
+Pages 会忽略 `editorProps`。请将相同的属性移入插件，并将以下扩展添加到列表中：
+
+```ts
+import { Extension } from '@tiptap/core'
+import { Plugin } from '@tiptap/pm/state'
+
+const ContractEditorProps = Extension.create({
+  name: 'contractEditorProps',
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        props: {
+          attributes: { 'aria-label': 'Service agreement' },
+          // Open a clicked image in a new tab
+          handleClick: (_view, _position, event) => {
+            if (!(event.target instanceof HTMLImageElement)) {
+              return false
+            }
+
+            window.open(event.target.src, '_blank', 'noopener')
+
+            return true
+          },
+        },
+      }),
+    ]
+  },
+})
+```
+
+## 需要更改的代码 [#code-that-needs-a-change]
+
+在应用中查找以下代码：
+
+| 您的代码                                   | 处理方法                                                                                                                                                                            |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 在 `editor.state.doc` 中搜索或计数    | 改为[读取文档](/docs/pages/positions-and-events)，跳过分页视图                                                                                                           |
+| 向命令传入保存的位置       | [检查命令接受哪种位置](/docs/pages/positions-and-events/writing)                                                                                                          |
+| 使用 Collaboration 扩展            | [保护已打开的标签页](/docs/pages/guides/collaboration#protect-open-tabs-during-an-update)，然后移除该扩展并[将提供程序连接到 Pages](/docs/pages/guides/collaboration) |
+| 添加自定义节点                     | [允许节点跨页拆分](/docs/pages/extension-behavior/custom-nodes)                                                                                                        |
+| 使用 NodeView 绘制节点                | [让节点视图支持拆分后的节点](/docs/pages/extension-behavior/custom-nodes/nodeviews-on-pages)                                                                                               |
+| 在 CSS 中设置 `.tiptap` 或其内容的样式 | [检查哪些 CSS 可以安全使用](/docs/pages/guides/styling)                                                                                                                                |
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/install/existing-editor.md. Change it there: the next sync overwrites edits made here. */}

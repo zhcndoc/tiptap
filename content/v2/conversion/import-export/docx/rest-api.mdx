@@ -1,0 +1,145 @@
+---
+title: 通过 REST API 转换 .docx
+tags:
+  - type: start
+  - type: beta
+meta:
+    title: DOCX REST API | Tiptap Conversion
+    description: 在文档中了解如何通过 REST API 集成 docx 文件的导入和导出功能。
+    category: 转换
+---
+
+
+## 要求 [#requirements]
+
+<Accordions>
+    <Accordion title="1. 启用试用或订阅">
+        在您的账户中开始[免费试用](https://cloud.tiptap.dev/v2?trial=true)或[订阅 Start 套餐](https://cloud.tiptap.dev/v2/billing)。
+    </Accordion>
+    <Accordion title="2. 配置 Convert 应用">
+       要使用 Convert REST API，请从[控制面板](https://cloud.tiptap.dev/v2/cloud/convert)获取应用 ID 和 Convert 密钥。
+    </Accordion>
+</Accordions>
+
+`DOCX` 文档转换 API 支持与 Tiptap 的 `JSON` 格式相互转换。
+
+<Callout title="查看 Postman 集合" type="idea">
+    您也可以前往我们的 [Postman 集合](https://www.postman.com/docking-module-explorer-14290287/workspace/tiptap-collaboration-public/collection/33042171-cc186a66-df41-4df8-9c6e-e91b20deffe5?action=share&creator=32651125)试用文档转换 API。
+</Callout>
+
+
+## 导入 DOCX [#import-docx]
+
+`POST /v2/convert/import`
+
+`/v2/convert/import` 端点将 `docx` 文件转换为 Tiptap 的 JSON 格式。用户可以通过 `POST` 将文档发送到该端点，并使用各种参数自定义转换过程中不同文档元素的处理方式。
+
+### 示例（cURL） [#example-curl]
+```bash
+curl -X POST "https://api.tiptap.dev/v2/convert/import" \
+    -H "Authorization: Bearer YOUR_TOKEN" \
+    -H "X-App-Id: YOUR_APP_ID" \
+    -F "file=@/path/to/your/file.docx" \
+    -F "imageUploadCallbackUrl=https://your-image-upload-endpoint.com" \
+    -F "promisemirrorNodes={\"nodeKey\":\"nodeValue\"}" \
+    -F "prosemirrorMarks={\"markKey\":\"markValue\"}"
+```
+
+<Callout title="需要订阅" type="warning">
+    此端点需要有效的 Tiptap 订阅。详情请查看[定价页面](https://tiptap.dev/pricing)。
+</Callout>
+
+### 必需的请求头 [#required-headers]
+
+| 名称            | 描述                                                                                                                                     |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Authorization` | 用于验证请求的 JWT 令牌。示例：`Bearer your-jwt-token`                                                                     |
+| `X-App-Id`      | 来自协作设置页面的 Convert App-ID：[https://cloud.tiptap.dev/convert-settings](https://cloud.tiptap.dev/convert-settings) |
+
+### 请求体 [#body]
+
+| 名称                     | 类型     | 描述                                                                                                                  |
+| ------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `file`                   | `File`   | 要转换的文件                                                                                                          |
+| `imageUploadCallbackUrl` | `string` | 用于上传所提交文档中图像的回调端点，[了解更多信息](#image-uploading) |
+| `prosemirrorNodes`       | `Object string` | 用于转换的自定义节点映射，[了解更多信息](/docs/v2/conversion/import-export/docx/custom-node-conversion)。       |
+| `prosemirrorMarks`       | `Object string` | 用于转换的自定义标记映射，[了解更多信息](/docs/v2/conversion/import-export/docx/custom-mark-conversion)        |
+
+### 自定义节点与标记映射 [#custom-node-and-mark-mapping]
+
+您可以通过请求体中的 `prosemirrorNodes` 和 `prosemirrorMarks` 覆盖导入时的默认 `node/mark` 类型。如果您的编辑器使用自定义的 `nodes/marks`，希望导入的 `JSON` 采用它们，则需要提供这些映射。
+
+例如，如果模式使用名为 `textBlock` 的自定义节点类型来代替默认段落，可以在请求体中包含 `"{\"paragraph\":\"textBlock\"}"`。
+
+您可以用类似的方式调整标题、列表、粗体或斜体等标记，以及其他内容。
+
+#### 默认节点 [#default-nodes]
+
+| 名称             | 描述                                                          |
+| ---------------- | -------------------------------------------------------------------- |
+| `paragraph`      | 定义转换段落时使用的 ProseMirror 类型      |
+| `heading`        | 定义转换标题时使用的 ProseMirror 类型        |
+| `blockquote`     | 定义转换引用块时使用的 ProseMirror 类型     |
+| `codeblock`      | 定义转换代码块时使用的 ProseMirror 类型      |
+| `bulletlist`     | 定义转换无序列表时使用的 ProseMirror 类型     |
+| `orderedlist`    | 定义转换有序列表时使用的 ProseMirror 类型    |
+| `listitem`       | 定义转换列表项时使用的 ProseMirror 类型       |
+| `hardbreak`      | 定义转换硬换行时使用的 ProseMirror 类型      |
+| `horizontalrule` | 定义转换水平分隔线时使用的 ProseMirror 类型 |
+| `table`          | 定义转换表格时使用的 ProseMirror 类型          |
+| `tablecell`      | 定义转换表格单元格时使用的 ProseMirror 类型      |
+| `tableheader`    | 定义转换表头时使用的 ProseMirror 类型    |
+| `tablerow`       | 定义转换表格行时使用的 ProseMirror 类型       |
+| `image`          | 定义转换图像时使用的 ProseMirror 标记          |
+
+#### 默认标记 [#default-marks]
+
+| 名称             | 描述                                                          |
+| ---------------- | -------------------------------------------------------------------- |
+| `bold`           | 定义转换粗体时使用的 ProseMirror 标记           |
+| `italic`         | 定义转换斜体时使用的 ProseMirror 标记         |
+| `underline`      | 定义转换下划线时使用的 ProseMirror 标记      |
+| `strikethrough`  | 定义转换删除线时使用的 ProseMirror 标记  |
+| `link`           | 定义转换链接时使用的 ProseMirror 标记           |
+| `code`           | 定义转换代码时使用的 ProseMirror 标记           |
+
+
+## 导出 DOCX [#export-docx]
+
+`POST /v2/convert/export`
+
+`/v2/convert/export` 端点将 Tiptap 文档转换为 `DOCX` 格式。用户可以通过 `POST` 将文档发送到该端点，并使用各种参数自定义转换过程中不同文档元素的处理方式。
+
+
+<Callout title="支持导出自定义" type="info">
+    由于函数无法序列化，`/v2/convert/export` 端点不支持自定义节点转换，但支持[自定义样式覆盖](/docs/v2/conversion/import-export/docx/export-styles)。如果希望在本地部署的服务器上转换文档以使用此功能，请参阅[服务端导出指南](/docs/v2/conversion/import-export/docx/editor-export#server-side-export)。
+</Callout>
+
+### 示例（cURL） [#example-curl-1]
+```bash
+curl --output example.docx -X POST https://api.tiptap.dev/v2/convert/export \
+    -H "Authorization: Bearer <your-jwt-token>" \
+    -H "X-App-Id: <your-app-id>" \
+    -F 'doc={"type":"doc","content":[{"type":"paragraph","attrs":{"textAlign":"left"},"content":[{"type":"text","text":"Welcome to this demonstration of our editor'\''s ability to export a wide array of formatting options to DOCX, ensuring that your content retains its intended appearance in Word."}]}]}' \
+    -F 'exportType=blob' \
+    -F 'styleOverrides={}'
+```
+
+<Callout title="需要订阅" type="warning">
+    此端点需要有效的 Tiptap 订阅。详情请查看[定价页面](https://tiptap.dev/pricing)。
+</Callout>
+
+### 必需的请求头 [#required-headers-1]
+
+| 名称            | 描述                                                                                                                                     |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Authorization` | 用于验证请求的 JWT 令牌。示例：`Bearer your-jwt-token`                                                                     |
+| `X-App-Id`      | 来自协作设置页面的 Convert App-ID：[https://cloud.tiptap.dev/convert-settings](https://cloud.tiptap.dev/convert-settings) |
+
+### 请求体 [#body-1]
+
+| 名称                     | 类型     | 描述              | 默认值 |
+| ------------------------ | -------- | -------------------------|---------|
+| `doc`                    | `String` | Tiptap 的 JSON            | `N/A`   |
+| `exportType`             | `string` | 预期的导出类型 | `blob`  |
+| `styleOverrides`         | `Object` | 样式覆盖设置          | `{}`    |

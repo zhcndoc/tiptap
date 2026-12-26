@@ -1,0 +1,255 @@
+---
+title: 类 Notion 编辑器
+meta:
+  title: 类 Notion 编辑器 | Tiptap UI 组件
+  description: 一款 Notion 风格的 Tiptap 编辑器，支持协作、AI 和丰富的 UI 组件。包含斜杠命令、块控件和表格。
+  category: UI 组件
+full: true
+tags:
+  - type: start
+---
+
+import { ArrowRightIcon } from 'lucide-react'
+
+类 Notion 编辑器支持协作式块编辑、写作辅助、表情符号和拖放排序。CLI 会将其组件复制到项目中。
+
+<div className="flex items-center gap-4 mt-8">
+  <a href="https://template.tiptap.dev/preview/templates/notion-like" className="inline-flex items-center justify-center rounded-md p-2 text-sm font-medium transition-colors duration-100 disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fd-ring bg-fd-primary text-fd-primary-foreground hover:bg-fd-primary/80 gap-2 not-prose">
+    GitHub 仓库
+    <ArrowRightIcon className="size-3.5" />
+  </a>
+</div>
+
+<CodeDemo isScrollable isLarge src="https://template.tiptap.dev/preview/templates/notion-like" />
+
+<Callout title="需要 Start 计划" type="warning">
+  类 Notion 模板要求至少订阅 **Start 计划** 才能在生产环境中使用。您可以在试用期间集成并测试它。此模板的使用须遵守我们的 [服务条款](https://tiptap.dev/terms-of-service) 和 [专业许可](https://tiptap.dev/pro-license)。
+</Callout>
+
+## 安装 [#installation]
+
+请登录有权访问模板的 Tiptap 账号。CLI 使用该账号下载模板及其私有软件包。
+
+```bash
+npx @tiptap/cli@latest login
+```
+
+### 针对现有项目 [#for-existing-projects]
+
+```bash
+npx @tiptap/cli@latest add notion-like-editor
+```
+
+### 针对新项目 [#for-new-projects]
+
+```bash
+npx @tiptap/cli@latest init notion-like-editor
+```
+
+### 样式 [#styling]
+
+在全局样式表中加载共享变量和动画。[样式设置](/docs/ui-components/getting-started/style)
+
+### 配置 [#configuration]
+
+编辑器需要 Collaboration 和写作辅助两种服务的凭据。安装的 `lib/tiptap-collab-utils.ts` 会读取以下 Next.js 变量。在 Vite 中，请调整该辅助函数，通过 `import.meta.env.VITE_*` 读取各个公开值。
+
+### 环境变量 [#environment-variables]
+
+| 变量 | 值 |
+| --- | --- |
+| `NEXT_PUBLIC_TIPTAP_COLLAB_APP_ID` | 您的 Tiptap Collaboration 应用 ID。 |
+| `NEXT_PUBLIC_TIPTAP_AI_APP_ID` | 您的写作辅助应用 ID。 |
+| `NEXT_PUBLIC_TIPTAP_COLLAB_TOKEN` | 用于本地开发的短期示例 Collaboration JWT。 |
+| `NEXT_PUBLIC_TIPTAP_AI_TOKEN` | 用于本地开发的短期示例写作辅助 JWT。 |
+| `NEXT_PUBLIC_TIPTAP_COLLAB_DOC_PREFIX` | 可选的文档名称前缀。 |
+
+### JWT 身份验证 [#jwt-authentication]
+
+在生产环境中，请设置 `NEXT_PUBLIC_USE_JWT_TOKEN_API_ENDPOINT=true`，并在应用中实现 `POST /api/collaboration` 和 `POST /api/ai`。每个端点都会检查用户会话和访问权限，使用相应的服务端密钥为短期 JWT 签名，并返回包含 `token` 字段的 JSON。在本地使用示例令牌开发时，请勿设置此开关。[JWT 身份验证](/docs/guides/authentication)
+
+### `room` 属性 [#room-prop]
+
+为每份文档使用固定的房间 ID。编辑同一份文档的协作者应使用相同的房间 ID。
+
+### 图片上传 [#image-uploads]
+
+`lib/tiptap-utils.ts` 中的演示上传处理程序返回一个占位值。要保留用户的图像，请实现一个上传端点，用于存储文件并返回其 URL。以下示例通过 `file` 字段向 `/api/images` 发送多部分表单数据，并期望收到包含 `url` 字段的 JSON。
+
+对于 Amazon S3，请安装 `@aws-sdk/client-s3`，并授予 Node.js 服务器向存储桶写入数据的权限。在端点中，请先检查用户的访问权限、文件类型和大小，再调用此辅助函数。传入浏览器可用于读取已存储图像的基础 URL。
+
+```ts
+import { randomUUID } from 'node:crypto'
+import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+
+const storage = new S3Client({})
+
+export async function storeImage(file: File, bucket: string, publicBase: URL) {
+  const key = `editor-images/${randomUUID()}`
+  await storage.send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Body: new Uint8Array(await file.arrayBuffer()),
+      ContentType: file.type,
+    }),
+  )
+
+  // Keep the last path segment of the base, for example /uploads.
+  const base = new URL(publicBase)
+  if (!base.pathname.endsWith('/')) base.pathname += '/'
+
+  return Response.json({ url: new URL(key, base).href })
+}
+```
+
+保留 `handleImageUpload` 中已有的文件检查。处理程序的其余部分可以发送文件并返回其 URL。
+
+```ts
+const body = new FormData()
+body.append('file', file)
+
+const response = await fetch('/api/images', {
+  method: 'POST',
+  body,
+  signal: abortSignal,
+})
+
+if (!response.ok) {
+  throw new Error('Image upload failed')
+}
+
+const { url } = await response.json()
+if (typeof url !== 'string' || !url) {
+  throw new Error('The upload endpoint did not return an image URL')
+}
+
+onProgress?.({ progress: 100 })
+return url
+```
+
+## 使用方法 [#usage]
+
+生成的 Next.js 页面位于 `/notion-like`。要在自己的路由中使用编辑器，请将文档 ID 作为房间传入。
+
+```tsx
+import { NotionEditor } from '@/components/tiptap-templates/notion-like/notion-like-editor'
+
+export default function App() {
+  return <NotionEditor room="my-document-room" placeholder="Start writing..." />
+}
+```
+
+## 功能 [#features]
+
+- 使用拖动手柄移动块，或使用斜杠菜单插入标题、列表、表格、分隔线和数学表达式。
+- 使用浮动工具栏设置选区格式，包括标记、文本颜色、高亮、链接和对齐方式。
+- 打开提及和表情符号菜单，插入图像，并使用写作菜单修改选区内容。
+- 与其他参与者共同编辑并查看他们的光标。工具栏支持撤销和重做。
+- 在浅色与深色主题之间切换。工具栏会适应可用的屏幕宽度。
+
+## 组件拆解 [#component-breakdown]
+
+### Hooks
+
+- `use-cursor-visibility`
+- `use-floating-toolbar-visibility`
+- `use-is-breakpoint`
+- `use-tiptap-editor`
+- `use-ui-editor-state`
+- `use-window-size`
+
+### 图标 [#icons]
+
+- `arrow-left-icon`
+- `chevron-right-icon`
+- `external-link-icon`
+- `highlighter-icon`
+- `link-icon`
+- `moon-star-icon`, `sun-icon`
+- `more-vertical-icon`
+- `paint-bucket-icon`
+- `repeat-2-icon`
+
+### Tiptap 扩展 [#tiptap-extensions]
+
+模板为 collaboration 和 collaboration-caret 扩展配置了共享的 Yjs 文档，并配置了 `@tiptap-pro/extension-ai` 中的 Ai 扩展以提供写作辅助。它还使用了 StarterKit 以及表情符号、提及、数学、唯一 ID、占位符、选区、排版、文本样式、颜色、高亮、文本对齐、下标、上标和任务列表扩展。
+
+CLI 会随模板一起安装以下扩展：
+
+- `ui-state-extension`
+- `indent-extension`
+- `list-normalization-extension`
+- `node-alignment-extension`, `node-background-extension`
+- `triple-click-block-selection-extension`
+
+### 库 [#libs]
+
+- `tiptap-utils`
+- `tiptap-collab-utils`
+
+### UI 组件 [#ui-components]
+
+- `ai-ask-button`, `ai-menu`, `improve-dropdown`
+- `blockquote-button`
+- `code-block-button`
+- `color-highlight-button`, `color-highlight-popover`
+- `color-text-button`, `color-text-popover`
+- `copy-anchor-link-button`, `copy-to-clipboard-button`
+- `delete-node-button`, `duplicate-button`, `move-node-button`
+- `drag-context-menu`
+- `emoji-dropdown-menu`
+- `heading-button`, `heading-dropdown-menu`
+- `image-upload-button`
+- `indent-button`
+- `link-popover`
+- `list-button`, `list-dropdown-menu`
+- `mark-button`
+- `mention-dropdown-menu`
+- `reset-all-formatting-button`
+- `slash-command-trigger-button`, `slash-dropdown-menu`
+- `text-align-button`
+- `turn-into-dropdown`
+- `undo-redo-button`
+
+### 节点 [#nodes]
+
+- `blockquote-node`
+- `code-block-node`
+- `heading-node`
+- `horizontal-rule-node`
+- `image-node`, `image-node-pro`, `image-upload-node`
+- `list-node`
+- `paragraph-node`
+- `table-node`
+- `toc-node`
+
+### 基础组件 [#primitives]
+
+- `avatar`
+- `button`, `button-group`
+- `dropdown-menu`
+- `popover`
+- `separator`, `spacer`, `toolbar`
+
+### 工具函数 [#utilities]
+
+- `floating-element`
+
+### 上下文 [#contexts]
+
+- `ai-context`
+- `user-context`
+- `collab-context`
+
+## 协作 [#collaboration]
+
+协作提供程序将每位参与者连接到其房间的共享 Yjs 文档。Yjs 会合并并发更改。光标扩展会显示参与者的位置。
+
+```tsx
+<NotionEditor room="team-notes" placeholder="分享你的想法..." />
+```
+
+## AI 集成 [#ai-integration]
+
+写作菜单可以根据提示词生成内容并修改选区。请在打开编辑器前配置应用 ID 和令牌。[基础 AI 生成扩展](/docs/ai/basic/overview)

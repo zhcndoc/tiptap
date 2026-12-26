@@ -1,0 +1,112 @@
+'use client';
+import { RootProvider } from 'fumadocs-ui/provider/next';
+import { usePathname } from 'next/navigation';
+import type { ReactNode } from 'react';
+import { getVersionName } from '@/lib/versions';
+
+const translations = {
+  'Ask AI(AI chat button)': '向 AI 提问',
+  'Back to Home(404 not found page)': '返回首页',
+  'Choose a language(language switcher)': '选择语言',
+  'Choose a language(language switcher)(aria-label)': '选择语言',
+  'Close Banner(banner)(aria-label)': '关闭横幅',
+  'Close Search(search dialog)(aria-label)': '关闭搜索',
+  'Close Sidebar(aria-label)': '关闭侧边栏',
+  'Close Sidebar(sidebar)(aria-label)': '关闭侧边栏',
+  'Close(image zoom)(aria-label)': '关闭',
+  'Collapse Sidebar(sidebar)(aria-label)': '收起侧边栏',
+  'Copied Anchor Link(heading anchor)(aria-label)': '已复制锚点链接',
+  'Copied Link(accordion)(aria-label)': '已复制链接',
+  'Copied Markdown(page actions)': '已复制 Markdown',
+  'Copied Text(code block)(aria-label)': '已复制文本',
+  'Copy Anchor Link(heading anchor)(aria-label)': '复制锚点链接',
+  'Copy Link(accordion)(aria-label)': '复制链接',
+  'Copy Markdown(page actions)': '复制 Markdown',
+  'Copy Text(code block)(aria-label)': '复制文本',
+  'Dark(theme switcher)(aria-label)': '深色',
+  'Default(type table)': '默认值',
+  'Edit on GitHub(edit page)': '在 GitHub 上编辑',
+  'Hide Sidebar(sidebar)': '隐藏侧边栏',
+  'Image Viewer(image zoom)(aria-label)': '图像查看器',
+  'Language(language switcher)': '语言',
+  'Last updated on(page footer)': '上次更新于',
+  'Layout Tab(layout tab trigger)': '布局标签页',
+  'Light(theme switcher)(aria-label)': '浅色',
+  'Next Image(image zoom)(aria-label)': '下一张图像',
+  'Next Page(pagination)': '下一页',
+  'No Headings(table of contents)': '暂无标题',
+  'No results found(search dialog)': '未找到结果',
+  'On this page(table of contents)': '本页目录',
+  'Open Search(search trigger)(aria-label)': '打开搜索',
+  'Open Sidebar(aria-label)': '打开侧边栏',
+  'Open Sidebar(sidebar)(aria-label)': '打开侧边栏',
+  'Open in ChatGPT(page actions)': '在 ChatGPT 中打开',
+  'Open in Claude(page actions)': '在 Claude 中打开',
+  'Open in Cursor(page actions)': '在 Cursor 中打开',
+  'Open in GitHub(page actions)': '在 GitHub 中打开',
+  'Open in Scira AI(page actions)': '在 Scira AI 中打开',
+  'Open(page actions)': '打开',
+  'Options(aria-label)': '选项',
+  'Page Not Found(404 not found page)': '未找到页面',
+  'Parameters(type table)': '参数',
+  'Previous Image(image zoom)(aria-label)': '上一张图像',
+  'Previous Page(pagination)': '上一页',
+  'Prop(type table)': '属性',
+  'Read {url}, I want to ask questions about it.(page actions)': '请阅读 {url}，我想就其中的内容提问。',
+  'Returns(type table)': '返回值',
+  'Search failed(search dialog)': '搜索失败',
+  'Search failed, showing results for {query}(search dialog)': '搜索失败，正在显示“{query}”的结果',
+  'Search(search dialog)': '搜索',
+  'Search(search trigger)': '搜索',
+  'Show Sidebar(sidebar)': '显示侧边栏',
+  'System(theme switcher)(aria-label)': '跟随系统',
+  'Table of Contents(inline table of contents)': '目录',
+  'The page you are looking for might have been removed, had its name changed, or is temporarily unavailable.(404 not found page)': '您查找的页面可能已被移除、重命名或暂时无法访问。',
+  'Theme(site menu)': '主题',
+  'Toggle Menu(home layout header)(aria-label)': '切换菜单',
+  'Toggle Theme(theme switcher)(aria-label)': '切换主题',
+  'Type(type table)': '类型',
+  'View as Markdown(page actions)': '查看 Markdown',
+  'displayName': '简体中文',
+  'Ask AI(AI chat)': '向 AI 提问',
+  'New chat(AI chat)': '新建对话',
+  'Close(AI chat)': '关闭',
+  'What do you want to know?(AI chat)': '您想了解什么？',
+  'Answers come from the docs, AI can make mistakes.(AI chat)': '回答来自文档，AI 也可能出错。',
+  'Summarize this page(AI chat)': '总结本页内容',
+  'How do I get started?(AI chat)': '如何开始使用？',
+  'What can I customize?(AI chat)': '哪些内容可以自定义？',
+  'Ask a follow-up(AI chat)': '继续追问',
+  'Ask a question(AI chat)': '提出问题',
+  'Searching(AI chat)': '搜索中',
+  'Search stopped(AI chat)': '已停止搜索',
+  'Search failed(AI chat)': '搜索失败',
+  'Searched(AI chat)': '已搜索',
+  '1 result(AI chat)': '1 条结果',
+  '{count} results(AI chat)': '{count} 条结果',
+  'Retry(AI chat)': '重试',
+  'Thinking(AI chat)': '思考中',
+  'Something went wrong.(AI chat)': '出了点问题。',
+  'Try again(AI chat)': '再试一次',
+  'Copied(AI chat)': '已复制',
+  'Copy(AI chat)': '复制',
+  'Scroll to latest(AI chat)(aria-label)': '滚动到最新消息',
+  'Suggestions(AI chat)(aria-label)': '建议问题',
+  'Message(AI chat)(aria-label)': '消息',
+  'Stop(AI chat)(aria-label)': '停止',
+  'Send(AI chat)(aria-label)': '发送',
+  'Sources(AI chat)(aria-label)': '来源',
+};
+
+/** The Fumadocs root provider. Search only finds pages of the version the URL belongs to. */
+export function Provider({ children }: { children: ReactNode }) {
+  const version = getVersionName(usePathname());
+  return (
+    <RootProvider
+      i18n={{ locale: 'zh-CN', translations }}
+      search={{ options: { api: '/docs/api/search', defaultTag: version } }}
+    >
+      {children}
+    </RootProvider>
+  );
+}

@@ -1,0 +1,101 @@
+---
+title: Tiptap CLI
+meta:
+  title: Tiptap CLI
+  description: 创建 React 编辑器项目，安装组件源文件，并检查付费模板的访问权限。
+  category: UI 组件
+---
+
+Tiptap CLI 将 React 组件和模板复制到项目中，并安装其依赖项。使用 `pnpm dlx @tiptap/cli@latest` 或 `npx @tiptap/cli@latest` 运行它。
+
+## 创建项目 [#start-a-project]
+
+在要创建项目的目录中运行此命令。
+
+```sh
+pnpm dlx @tiptap/cli@latest init
+```
+
+选择 **Next.js**，输入项目名称，然后从模板中选择 **Simple Editor**。打开项目目录并运行 `pnpm dev`。在 Next.js App Router 项目中，打开本地开发服务器上的 `/simple`。`mark-button` 等单独的组件没有自己的路由。请将组件导入需要显示它的页面或工具栏。
+
+对于其他环境，请参阅 [Vite 指南](/docs/ui-components/install/vite)或侧边栏中对应框架的安装指南。
+
+## 命令 [#commands]
+
+### `init`
+
+如果当前目录中没有项目，`init` 会在新的子目录中创建 Next.js 或 Vite 项目。如果已有项目，请在包含 `package.json` 的目录中运行它。请先设置框架的导入别名，以便 CLI 解析 `@/components` 等路径。
+
+```sh
+pnpm dlx @tiptap/cli@latest init simple-editor
+```
+
+传入 `--framework next` 或 `--framework vite` 选择脚手架。对于新建的 Next.js 应用，`--src-dir` 会将应用放在 `src/` 下，`--react-compiler` 会启用 React Compiler。使用 `--cwd <directory>` 选择工作目录。`--silent` 标志会关闭输出。
+
+要在无交互模式下创建项目，请传入 `--name <name>` 和 `--defaults`。CLI 会创建 Next.js 项目，使用默认的 TypeScript 和 React 服务器组件设置，并且只安装您指定的条目。
+
+```sh
+pnpm dlx @tiptap/cli@latest init simple-editor --framework next --name my-app --defaults
+```
+
+### `add`
+
+在现有项目中运行 `add`。使用组件或模板页面上的安装名称。可以同时安装多项。
+
+```sh
+pnpm dlx @tiptap/cli@latest add mark-button heading-dropdown-menu
+```
+
+CLI 会安装所请求的文件及其在注册表中的依赖项。配置编辑器时，请注册组件页面列出的 Tiptap 扩展。使用 `--cwd <directory>` 选择其他项目，或使用 `--path <directory>` 更改组件的目标目录。`--overwrite` 标志会替换现有组件文件，包括您所做的编辑。使用前请提交本地更改，以便查看和恢复。
+
+传入 `--dry-run` 可列出 CLI 将要安装的文件和软件包，项目不会发生变化。`--diff` 显示所有文件的更改，`--diff <path>` 显示一个目标文件的更改。请将条目名称放在 `--diff` 之前。
+
+```sh
+pnpm dlx @tiptap/cli@latest add simple-editor --dry-run
+pnpm dlx @tiptap/cli@latest add simple-editor --diff app/simple/page.tsx
+```
+
+### `search`
+
+运行 `search`，按名称或描述中的词语查找公共注册表中的条目。传入 `--type` 可将结果限定为一种类型，例如 `template` 或 `node`，传入 `--json` 可获得结构化结果。
+
+```sh
+pnpm dlx @tiptap/cli@latest search image --type node
+```
+
+### `view`
+
+运行 `view` 并指定安装名称，查看条目的文件、App Router 路由、套餐、链接和直接依赖项。传入 `--json` 可获得结构化输出。`--source` 用于打印源文件。查看付费源码需要登录有访问权限的账号并接受许可证。
+
+```sh
+pnpm dlx @tiptap/cli@latest view simple-editor
+```
+
+### `info`
+
+在项目中运行 `pnpm dlx @tiptap/cli@latest info`，或传入 `--cwd <directory>` 查看另一个项目。传入 `--json` 可以 JSON 格式读取项目设置、别名和已安装的软件包版本。
+
+### `login`
+
+运行 `pnpm dlx @tiptap/cli@latest login`，登录有权访问付费条目的 Tiptap 账号。项目需要私有 npm 包时，请在项目中运行 `login --write-config` 配置包管理器。请勿将凭据纳入版本控制。
+
+### `status`
+
+运行 `pnpm dlx @tiptap/cli@latest status` 查看 CLI 识别的账号和套餐。
+
+### `license`
+
+运行 `pnpm dlx @tiptap/cli@latest license` 检查本地许可证接受状态。首次安装付费条目时，CLI 会提示您接受 [Tiptap Pro 许可证](https://tiptap.dev/pro-license)。
+
+### `logout`
+
+运行 `pnpm dlx @tiptap/cli@latest logout` 退出登录。
+
+## 当 pnpm 报告忽略了构建脚本时 [#when-pnpm-reports-an-ignored-build]
+
+在现有 pnpm 11 项目中，`add` 在安装 Sass 时可能会因 `@parcel/watcher` 的 `ERR_PNPM_IGNORED_BUILDS` 错误而停止。Sass 不需要该可选安装脚本。请在项目目录中跳过此脚本，然后重新安装。`init` 创建的 Next.js 新项目已经会跳过此脚本。[pnpm 构建审批](https://pnpm.io/cli/approve-builds)
+
+```sh
+pnpm approve-builds '!@parcel/watcher'
+pnpm dlx @tiptap/cli@latest add simple-editor
+```

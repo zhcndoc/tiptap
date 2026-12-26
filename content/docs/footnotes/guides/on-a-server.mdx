@@ -1,0 +1,143 @@
+---
+title: 服务端
+description: 在 Node.js 中向已存储的文档添加注释，保存前将其排序，并获取用于导出或发送电子邮件的编号。
+keywords:
+  - Node.js
+  - backend
+  - headless
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 在服务端 | Tiptap Footnotes 文档
+  description: 在 Node.js 中向已存储的文档添加注释，保存前将其排序，并获取用于导出或发送电子邮件的编号。
+  category: 脚注
+---
+
+<Intro>
+在 Node.js 中向已存储的文档添加注释并渲染包含编号的文档，无需浏览器。
+</Intro>
+
+将扩展放入浏览器和服务器都会导入的文件中：
+
+```ts title="extensions.ts"
+import { Footnotes } from '@tiptap-pro/extension-footnotes'
+import StarterKit from '@tiptap/starter-kit'
+
+export const extensions = [StarterKit, Footnotes.configure({ defaultPlacement: 'footnote' })]
+```
+
+## 添加注释 [#add-a-note]
+
+使用 `element: null` 创建一个无需浏览器的编辑器，并运行与浏览器中相同的命令。此函数在包含指定文本的第一个段落末尾添加脚注：
+
+```ts title="add-note.ts"
+import { Editor } from '@tiptap/core'
+import type { JSONContent } from '@tiptap/core'
+import { extensions } from './extensions.js'
+
+export function addNote(stored: JSONContent, text: string, note: string): JSONContent {
+  const editor = new Editor({ element: null, extensions, content: stored })
+  const ends: number[] = []
+
+  editor.state.doc.descendants((node, position) => {
+    if (node.isTextblock && node.textContent.includes(text)) {
+      ends.push(position + node.nodeSize - 1)
+    }
+  })
+
+  const [at] = ends
+  const content = [{ type: 'text', text: note }]
+
+  if (at === undefined || !editor.commands.insertFootnote({ at, content })) {
+    throw new Error(`No place for a note at "${text}"`)
+  }
+
+  editor.commands.repairFootnotes()
+
+  return editor.getJSON()
+}
+```
+
+例如，`addNote(stored, 'opened in 1893', 'City archive, file 214, page 3.')` 添加了一条来源信息。请以 JSON 格式传入 `content`。使用字符串时，命令在服务端会抛出错误。
+
+## 为注释排序 [#put-the-notes-in-order]
+
+在服务端，编辑器不会自行对注释排序。因此无论修改了什么，都请在保存前调用一次 `repairFootnotes()`。对于[您自己构建的 JSON](/docs/footnotes/guides/document#create-a-document-in-code)，请使用以下函数：
+
+```ts title="put-notes-in-order.ts"
+import { Editor } from '@tiptap/core'
+import type { JSONContent } from '@tiptap/core'
+import { extensions } from './extensions.js'
+
+export function putNotesInOrder(content: JSONContent): JSONContent {
+  const editor = new Editor({ element: null, extensions, content })
+
+  editor.commands.repairFootnotes()
+
+  return editor.getJSON()
+}
+```
+
+该命令会将注释排序并删除没有引用标记指向的注释。遇到缺少注释的引用标记时，它会创建一条空注释。
+
+## 带编号的 HTML [#html-with-numbers]
+
+要为电子邮件或网页渲染文档，请安装静态渲染器，它可以在没有编辑器的情况下将 JSON 转换为 HTML：
+
+```bash
+npm install @tiptap/static-renderer
+```
+
+然后用 `noteNumbers()` 读取编号，并将编号作为文本写入 HTML：
+
+```ts title="to-html.ts"
+import { getSchema } from '@tiptap/core'
+import type { JSONContent } from '@tiptap/core'
+import { noteNumbers } from '@tiptap-pro/extension-footnotes'
+import { escapeHTML } from '@tiptap/static-renderer/json/html-string'
+import {
+  renderToHTMLString,
+  serializeChildrenToHTMLString,
+} from '@tiptap/static-renderer/pm/html-string'
+import { extensions } from './extensions.js'
+
+export function toHtml(stored: JSONContent): string {
+  const doc = getSchema(extensions).nodeFromJSON(stored)
+  const numbers = noteNumbers(doc)
+  const numberOf = (footnoteId: string) => escapeHTML(numbers.get(footnoteId) ?? '')
+
+  return renderToHTMLString({
+    extensions,
+    content: doc,
+    options: {
+      nodeMapping: {
+        footnoteReference: ({ node }) => `<sup>${numberOf(node.attrs.footnoteId)}</sup>`,
+        footnoteCollection: ({ children }) =>
+          `<hr><div>${serializeChildrenToHTMLString(children)}</div>`,
+        footnote: ({ node, children }) =>
+          `<div><span style="float: left; margin-right: 0.4em">${numberOf(node.attrs.footnoteId)}</span>${serializeChildrenToHTMLString(children)}</div>`,
+      },
+    },
+  })
+}
+```
+
+如果在选项中更改了[编号格式](/docs/footnotes/notes/numbering)，请传入相同的值：
+
+```ts
+const numbers = noteNumbers(doc, {
+  sequences: {
+    footnote: { format: 'lowerAlpha', start: 1 },
+    endnote: { format: 'lowerRoman', start: 1 },
+  },
+})
+```
+
+使用 Pages 时，Pages 从页面设置中获取编号规则，编号可以在每页重新开始。服务器不知道每页的起始位置。请[在浏览器中读取编号](/docs/pages/extension-behavior/footnotes#list-all-notes)并将其随文档一起保存。
+
+## 更改共享文档 [#change-a-shared-document]
+
+使用[协作](/docs/footnotes/guides/collaboration)时，请修改包含共享内容的 Yjs 文档，而非已存储的 JSON。Pages 文档介绍了[如何将更改写入其中](/docs/pages/guides/on-a-server#change-a-shared-document)。未使用 Pages 时，请通过 `@tiptap/core` 中的 `getSchema(extensions)` 构建模式。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-footnotes/docs/guides/on-a-server.md. Change it there: the next sync overwrites edits made here. */}

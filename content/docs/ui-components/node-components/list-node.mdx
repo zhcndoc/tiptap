@@ -1,0 +1,97 @@
+---
+title: 添加列表节点 UI 组件
+meta:
+  title: 列表节点 | Tiptap UI 组件
+  description: 在您的 Tiptap 编辑器中添加列表节点 UI 组件。详细信息请查阅我们的文档。
+  category: UI 组件
+component:
+  name: 列表节点
+  description: 添加用于渲染列表的节点组件。
+  type: node-component
+  isFree: true
+  isCloud: false
+  isOpen: true
+  isNew: false
+  icon: ListTree
+tags:
+  - type: mit
+---
+
+
+在 Tiptap 编辑器中，针对不同类型的列表（包括有序列表、无序列表和任务列表）进行样式设计。
+
+<CodeDemo isScrollable src="https://template.tiptap.dev/preview/tiptap-node/list-node" />
+
+## 安装 [#installation]
+
+你可以通过 Tiptap CLI 添加节点组件（适用于 Vite 或 Next.js）
+
+```bash
+npx @tiptap/cli@latest add list-node
+```
+
+## 用法 [#usage]
+
+示例通过 StarterKit 支持无序列表和有序列表。要导入任务列表和任务项，请将 `@tiptap/extension-list` 添加到项目中。
+
+ListNode 提供了编辑器中各种列表类型的样式支持。要使用它，请将其包含在你的项目中，并确保使用 Tiptap 的列表扩展。
+
+```tsx
+'use client'
+
+import { useEditor, EditorContent } from '@tiptap/react'
+import { TaskList, TaskItem } from '@tiptap/extension-list'
+import { StarterKit } from '@tiptap/starter-kit'
+
+import '@/components/tiptap-node/list-node/list-node.scss'
+
+export default function EditorWithLists() {
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [
+      StarterKit,
+      TaskList,
+      TaskItem.configure({
+        nested: true,
+      }),
+    ],
+    content: `
+      <ul>
+        <li>Unordered list item</li>
+        <li>Another unordered item</li>
+      </ul>
+
+      <ol>
+        <li>Ordered list item</li>
+        <li>Another ordered item</li>
+      </ol>
+
+      <ul data-type="taskList">
+        <li data-type="taskItem" data-checked="true">Completed task</li>
+        <li data-type="taskItem" data-checked="false">Pending task</li>
+      </ul>
+    `,
+  })
+
+  return <EditorContent editor={editor} />
+}
+```
+
+## 功能特性 [#features]
+
+- 保持有序列表、无序列表和任务列表的样式一致性
+- 支持正确的嵌套和合适的缩进
+- 自定义的任务列表复选框样式
+- 交互式复选框，支持点击操作
+- 已完成任务显示删除线
+- 支持暗色模式
+
+## 依赖需求 [#requirements]
+
+开源功能(这些扩展为必需)：
+
+- [`@tiptap/extension-bullet-list`](/docs/editor/extensions/nodes/bullet-list)
+- [`@tiptap/extension-ordered-list`](/docs/editor/extensions/nodes/ordered-list)
+- [`@tiptap/extension-list-item`](/docs/editor/extensions/nodes/list-item)
+- `@tiptap/extension-list` 中的 [`TaskList`](/docs/editor/extensions/nodes/task-list)
+- `@tiptap/extension-list` 中的 [`TaskItem`](/docs/editor/extensions/nodes/task-item)

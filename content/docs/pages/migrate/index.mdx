@@ -1,0 +1,65 @@
+---
+title: 相较于 Pages v1 的变化
+description: 了解相较于 Pages v1 有哪些变化、哪些功能尚无替代方案、已保存的文档是否需要转换以及迁移顺序。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 相较于 Pages v1 的变化 | Tiptap Pages 文档
+  description: 了解相较于 Pages v1 有哪些变化、哪些功能尚无替代方案、已保存的文档是否需要转换以及迁移顺序。
+  category: 页面
+---
+
+<Intro>
+了解迁移所需的工作，决定是否让应用从 Pages v1（即 `@tiptap-pro/extension-pages` 软件包）迁移到新版本。新版 Pages 正在试用阶段，请先[申请访问权限](https://tiptap.dev/contact-sales?form=pilot-program)。如果继续使用 Pages v1，请查阅[对应版本的文档](/docs/pages/previous/getting-started/overview)。
+</Intro>
+
+您可以使用具有独立纸张大小和页边距的[节](/docs/pages/layout/sections)、[分栏文本](/docs/pages/layout/section-columns)以及已成为文档一部分的页眉、页脚和注释。用户可以撤销对它们的更改，您也可以将它们与文档一起保存。
+
+## 差异 [#what-is-different]
+
+| 部分                                  | Pages v1                                | Pages                                                                             |
+| ------------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------- |
+| 创建编辑器                   | `new Editor()` 或 `useEditor()`         | `createPaginationEditor()` 或 `usePaginationEditor()`                             |
+| 页眉、页脚、注释和页面大小 | 位于文档之外，由应用保存 | 文档中                                                                   |
+| `editor.state.doc`                    | 文档                            | 文档及其页面。[保存 `getJSON()`](/docs/pages/positions-and-events) |
+| 页眉中的页码              | 文本 `{page}` 和 `{total}`         | 通过命令插入的[页码](/docs/pages/layout/page-numbers)         |
+| 自定义节点                     | 在页尾拆分              | 只有[允许拆分](/docs/pages/migrate/custom-extensions#let-a-node-split)后才会拆分     |
+
+## 尚无替代方案的功能 [#what-has-no-replacement]
+
+Pages v1 支持以下功能，而 Pages 尚不支持或无法支持。决定前也请阅读[已知限制](/docs/pages/limitations)：
+
+- **Word 导入和导出。** 要处理 [Word 文件](/docs/pages/guides/word)，Pages 需要即将推出的 Conversion v3。如果应用需要打开或导出 Word 文件，请在 Conversion v3 发布前继续使用 Pages v1。
+- **锁定页眉或页脚。** Pages 没有类似 `editableHeader: false` 的选项。您可以[关闭双击打开功能](/docs/pages/api-reference/options)，但命令仍可将其打开。
+- **在页眉中使用其他扩展。** `headerFooterExtensions` 已移除，因为页眉与文档使用相同的扩展。
+- **已打开页眉的工具栏。** `renderOverlayActions` 和 `overlayLabels` 已移除。请将[页眉命令](/docs/pages/layout/header-and-footer)放入自己的工具栏。
+- **到下一个分页符的距离。** `getDistanceToNextPagebreak()` 和 `getDistanceToPrevPagebreak()` 已移除。
+
+## 我的文档需要转换吗？ [#do-my-documents-need-a-conversion]
+
+满足以下任一条件时，请转换文档：
+
+- 文档包含分页符、脚注或尾注。
+- 应用为文档保存了页眉、页脚或页面大小。
+
+其他文档无需转换即可打开，将采用新编辑器的[页面大小和页边距](/docs/pages/migrate/editor#page-size-and-margins)。如果表格包含边框或颜色，例如从 Word 导入的样式，请保留 `ConvertKit` 的表格。使用 `@tiptap/extension-table` 中的 `TableKit` 时，编辑器会丢弃这些样式，下次保存时应用就会丢失它们。
+
+<Callout title="请勿打开尚未转换的文档。" type="warning">
+请先[转换文档](/docs/pages/migrate/documents)，使用 Tiptap Collaboration 时请[迁移文档](/docs/pages/migrate/shared-documents)。如果文档包含 Pages v1 的分页符或尾注，编辑器会停止运行并报错 `Invalid JSON content`。编辑器可能会打开缺少文本的脚注。打开 HTML 时，编辑器会丢弃分页符和注释，且不会报错。`setContent()` 甚至可能留下空文档。
+
+应用下次保存时会覆盖原件。
+</Callout>
+
+## 操作顺序 [#order-of-the-steps]
+
+请先迁移代码，因为检查转换后的文档需要用到新编辑器：
+
+{/* steps */}
+1. 在分支上[迁移编辑器代码](/docs/pages/migrate/editor)，并用新文档试用。
+2. 如果您有自定义扩展和 CSS，请[迁移它们](/docs/pages/migrate/custom-extensions)。
+3. [转换文档副本](/docs/pages/migrate/documents)，然后在新编辑器中检查。使用 Tiptap Collaboration 编辑的文档有[单独的操作步骤](/docs/pages/migrate/shared-documents)。
+4. 停止在旧编辑器中保存，备份原件并转换所有文档。然后发布新编辑器。请勿在 Pages v1 中打开转换后的文档，因为 Pages v1 可能会将其显示为空文档。
+5. 移除 Pages v1 的软件包。以 HTML 保存的文档在转换时需要这些软件包，请勿提前移除。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/migrate/README.md. Change it there: the next sync overwrites edits made here. */}

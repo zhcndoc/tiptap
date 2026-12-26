@@ -1,0 +1,121 @@
+---
+title: 为注释编号
+description: 使用字母、罗马数字或符号为注释编号，指定其他起始编号，并列出所有注释及其编号。
+keywords:
+  - format
+  - asterisk
+  - dagger
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 为注释编号 | Tiptap Footnotes 文档
+  description: 使用字母、罗马数字或符号为注释编号，指定其他起始编号，并列出所有注释及其编号。
+  category: 脚注
+---
+
+<Intro>
+选择脚注和尾注的编号方式，例如使用 a、b、c 代替 1、2、3。用户添加、移动或删除注释时，编辑器会更新编号。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/FootnotesNumbering" caption={<>在此演示中，为脚注选择另一种格式，并让尾注从 5 开始编号。</>} />
+
+## 字母、罗马数字或符号 [#letters-roman-numerals-or-symbols]
+
+默认情况下，编辑器将脚注编号为 1、2、3，尾注编号为 i、ii、iii。要更改编号方式，请在[创建编辑器](/docs/footnotes/install)时设置 `footnoteNumbers` 和 `endnoteNumbers`：
+
+```ts
+Footnotes.configure({
+  defaultPlacement: 'footnote',
+  footnoteNumbers: { format: 'lowerAlpha', start: 1 },
+  endnoteNumbers: { format: 'decimal', start: 1 },
+})
+```
+
+现在脚注显示为 a、b、c，尾注显示为 1、2、3。要使用 \*、†、‡，请选择 `'symbols'` 格式。其他名称可在 Number formats 扩展的[内置格式](/docs/number-formats/api-reference/built-in-formats)中找到，您也可以[自行定义](/docs/number-formats/formats/define)。
+
+编辑器不会将这些选项存储在文档中，因此请为打开该文档的每个编辑器传入相同的选项。以后如需更改，请新建一个编辑器。
+
+使用按页显示文档的 Pages 扩展时，这些选项不生效。请改为在[页面设置](/docs/pages/extension-behavior/footnotes#numbers)中设置编号。
+
+## 起始编号 [#first-number]
+
+如果一份文档接续另一份文档，可以让注释延续之前的编号。本例从 12 开始为脚注编号：
+
+```ts
+Footnotes.configure({
+  defaultPlacement: 'footnote',
+  footnoteNumbers: { format: 'decimal', start: 12 },
+})
+```
+
+要在每章从 1 重新开始计数，请参阅[按章节组织注释](/docs/footnotes/notes/chapters)。
+
+## 为单条注释指定符号 [#a-symbol-for-one-note]
+
+要用 \* 等符号代替某条注释的编号，请通过按钮执行以下调用。它会修改光标所在的注释，或编号紧邻光标的注释：
+
+```ts
+import { footnoteAtSelection } from '@tiptap-pro/extension-footnotes'
+
+const note = footnoteAtSelection(editor.state.selection)
+
+if (note) {
+  editor.chain().focus().setFootnoteMark(note.footnoteId, '*').run()
+}
+```
+
+编辑器在为其他注释编号时会跳过这条注释。要恢复这条注释的编号，请传入 `null` 代替 `'*'`。
+
+## 带编号的注释列表 [#list-of-notes-with-their-numbers]
+
+要在侧边栏中显示注释，请按正文顺序读取它们。传给 `noteNumbers()` 的格式应与扩展相同：
+
+```ts
+import type { Editor } from '@tiptap/core'
+import { footnoteAt, footnoteReferences, noteNumbers } from '@tiptap-pro/extension-footnotes'
+import type { NoteSequences } from '@tiptap-pro/extension-footnotes'
+
+// Also pass these to Footnotes.configure(), as footnoteNumbers and endnoteNumbers
+const sequences: NoteSequences = {
+  footnote: { format: 'lowerAlpha', start: 1 },
+  endnote: { format: 'decimal', start: 1 },
+}
+
+function listNotes(editor: Editor) {
+  const { doc } = editor.state
+  const numbers = noteNumbers(doc, { sequences })
+
+  return footnoteReferences(doc).map(({ footnoteId }) => ({
+    footnoteId,
+    number: numbers.get(footnoteId),
+    text: footnoteAt(doc, footnoteId)?.node.textContent,
+  }))
+}
+```
+
+每项的结构如下，其中包含编辑器创建的 ID：
+
+```json
+{
+  "footnoteId": "footnote-677e66dd-ccec-4625-8b7b-075d8414bf9a",
+  "number": "a",
+  "text": "City archive, file 214, page 3."
+}
+```
+
+在编辑器的 `onCreate` 和 `onUpdate` 中调用该函数。在 React 组件中，请改用 `useEditorState()`：
+
+```tsx
+import { useEditorState } from '@tiptap/react'
+
+// The editor is null on the first render
+const notes =
+  useEditorState({ editor, selector: ({ editor }) => (editor ? listNotes(editor) : null) }) ?? []
+```
+
+要在用户点击列表项时跳转到注释，请调用 `editor.chain().focus().focusFootnote(footnoteId).run()`。
+
+使用 Pages 时，请使用[它提供的列表版本](/docs/pages/extension-behavior/footnotes#list-all-notes)。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-footnotes/docs/notes/numbering.md. Change it there: the next sync overwrites edits made here. */}

@@ -1,0 +1,129 @@
+---
+title: 页码
+description: 在页眉或页脚中为每一页编号，写入“第 3 页，共 12 页”，或在首页省略页码。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 页码 | Tiptap Pages 文档
+  description: 在页眉或页脚中为每一页编号，写入“第 3 页，共 12 页”，或在首页省略页码。
+  category: 页面
+---
+
+<Intro>
+在页眉或页脚中单独显示页码，或将页码嵌入“第 3 页，共 12 页”之类的文本中。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationPageNumbers" caption={<>在此演示中，将页码移到页眉，然后隐藏首页的页码。</>} />
+
+## 为每一页编号 [#number-every-page]
+
+要将页码放在每页的右下角，请调用：
+
+```ts
+editor.commands.insertPageNumbers({ zone: 'footer', align: 'right', firstPage: true })
+```
+
+此命令会更改光标所在的[节](/docs/pages/layout/sections)。后续的节会显示相同的页脚，因此请在第一节调用它。如果某一节有独立的页脚，也请在该节中调用此命令。
+
+要仅更改后面某一节的页码，请先使用 [`unlinkFurniture()`](/docs/pages/layout/header-and-footer#one-section) 为该节设置独立的页脚。否则，调用也会更改前面的节。
+
+要使用其他编号，例如在前言中使用 i、ii、iii，请[更改格式和起始值](/docs/pages/layout/page-numbers/numbering)。
+
+## 第 3 页，共 12 页 [#page-3-of-12]
+
+要在页码周围添加文本，请将文本作为 `content` 传入，并为每个数字添加一个 `pageNumber` 节点：
+
+```ts
+editor.commands.insertPageNumbers({
+  zone: 'footer',
+  align: 'center',
+  firstPage: true,
+  content: [
+    { type: 'text', text: 'Page ' },
+    { type: 'pageNumber', attrs: { kind: 'page' } },
+    { type: 'text', text: ' of ' },
+    { type: 'pageNumber', attrs: { kind: 'pages' } },
+  ],
+})
+```
+
+`kind` 为 `'page'` 时表示当前页码，`'pages'` 表示文档总页数，`'sectionPages'` 表示当前节的总页数。
+
+用户也可以在已打开的页眉或页脚中写入这样的文本。要通过按钮在其中的光标位置添加页码，请调用 `insertPageNumber('page')`。
+
+## 跳过首页 [#skip-the-first-page]
+
+要在封面页上省略页码，请将 `firstPage` 设为 `false`：
+
+```ts
+editor.commands.insertPageNumbers({ zone: 'footer', align: 'right', firstPage: false })
+```
+
+此命令会为首页设置[独立的页眉和页脚](/docs/pages/layout/header-and-footer#first-page)，两者最初均为空。因此，如果页眉中有标题，首页也不会显示该标题。
+
+要在首页重新显示页码，请传入 `firstPage: true` 和相同的 `content` 再次调用此命令。首页将保留独立的页眉和页脚，直到您[将其关闭](/docs/pages/layout/header-and-footer#first-page)。
+
+第二页会显示 2。要让它显示 1，请使用 `setPageNumbering({ start: 0 })` 从 0 开始计数。
+
+## 移动或移除 [#move-or-remove]
+
+要将页码移到另一侧，请传入不同的 `align` 再次调用 `insertPageNumbers()`。要将页码从页脚移至页眉，请先移除它们：
+
+```ts
+editor
+  .chain()
+  .removePageNumbers({ zone: 'footer' })
+  .insertPageNumbers({ zone: 'header', align: 'right', firstPage: true })
+  .run()
+```
+
+请再次传入 `content`，因为新页眉只包含页码。要同时移除页眉和页脚中的页码，请调用 `removePageNumbers()`，无需传参。
+
+## 为每页自定义文本 [#your-own-text-per-page]
+
+要显示其他随页面变化的内容，请定义一个为每页返回相应文本的节点。以下示例为最后一页以外的每一页添加一条提示：
+
+```ts
+import { Node } from '@tiptap/core'
+import { defineNodeLayout } from '@tiptap-pro/extension-pagination'
+
+export const ContinuedNote = Node.create({
+  name: 'continuedNote',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  parseHTML: () => [{ tag: 'span.continued-note' }],
+  renderHTML: () => ['span', { class: 'continued-note' }],
+})
+
+// Call this before you create the editor
+defineNodeLayout('continuedNote', {
+  labelAttribute: 'data-text',
+  pageText: (node, page) =>
+    page.pageIndex + 1 < page.pageCount ? ', continued on the next page' : null,
+})
+```
+
+使用 CSS 显示文本：
+
+```css
+.tiptap .continued-note::after {
+  content: attr(data-text);
+}
+```
+
+将 `ContinuedNote` 添加到扩展中，然后将 `{ type: 'continuedNote' }` 放入 `content` 中，置于页码之后。`pageText` 还会通过 `page.label` 获取页面上实际显示的页码。
+
+## 命令参数 [#command-arguments]
+
+`insertPageNumbers()` 接受以下参数：
+
+| 参数    | 类型                                                     | 默认值                                | 描述                                                                               |
+| ----------- | -------------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `zone`      | `'header' \| 'footer'`                                   | 必填                               | 放置页码的位置                                                                      |
+| `align`     | `'left' \| 'center' \| 'right' \| 'inside' \| 'outside'` | 必填                               | 所在侧。`'outside'` 表示奇数页靠右、偶数页靠左，`'inside'` 则相反 |
+| `firstPage` | `boolean`                                                | 必填                               | 该节首页是否显示页码                                    |
+| `content`   | `JSONContent[]`                                          | 现有内容，如果没有则使用页码 | 文本和行内节点，至少包含一个 `pageNumber`                                     |
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/layout/page-numbers/README.md. Change it there: the next sync overwrites edits made here. */}

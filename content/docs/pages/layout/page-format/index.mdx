@@ -1,0 +1,183 @@
+---
+title: 页面格式
+description: 选择 Letter、A4 或自定义纸张大小，更改页边距和纸张方向，关闭和开启分页。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 页面格式 | Tiptap Pages 文档
+  description: 选择 Letter、A4 或自定义纸张大小，更改页边距和纸张方向，关闭和开启分页。
+  category: 页面
+---
+
+<Intro>
+选择纸张大小、页边距和页面方向，也可以不分页显示文档。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationPageFormat" caption={<>在此演示中，切换纸张和方向，然后关闭分页。</>} />
+
+## 纸张大小 [#paper-size]
+
+要从一开始就使用美式信纸，请将其名称传给 `pageSetup()`：
+
+```ts
+import { pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+
+Pagination.configure({ setup: pageSetup('Letter') })
+```
+
+`setup` 选项提供默认值，Pages 不会保存该值。因此，如果文档没有自己的页面设置，其他编辑器或导出结果可能会用其他纸张大小显示它。要保存纸张大小，请[使用命令更改](#size-and-margins-from-a-toolbar)或[将其写入新文档](#new-documents)。
+
+以下是最常用的名称：
+
+| 名称          | 尺寸           |
+| ------------- | -------------- |
+| `'A3'`        | 297 × 420 毫米   |
+| `'A4'`        | 210 × 297 毫米   |
+| `'A5'`        | 148 × 210 毫米   |
+| `'Letter'`    | 8.5 × 11 英寸    |
+| `'Legal'`     | 8.5 × 14 英寸    |
+| `'Tabloid'`   | 11 × 17 英寸     |
+| `'Executive'` | 7.25 × 10.5 英寸 |
+
+`PAGE_FORMATS` 包含所有尺寸，包括信封和明信片。
+
+## 自定义纸张大小 [#your-own-paper-size]
+
+要使用列表中没有的尺寸，请用 `pageFormat()` 描述它：
+
+```ts
+import { pageFormat, pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+
+const brochure = pageFormat({
+  id: 'brochure',
+  label: 'Square brochure',
+  width: 210,
+  height: 210,
+  unit: 'mm',
+})
+
+Pagination.configure({ setup: pageSetup(brochure) })
+```
+
+`unit` 必填，可以是 `'mm'`、`'cm'`、`'in'`、`'pt'` 或 `'px'`。
+
+## 从工具栏设置尺寸和页边距 [#size-and-margins-from-a-toolbar]
+
+要让用户更改纸张大小或页边距，请调用 `setPageSetup()` 并传入要更改的值：
+
+```ts
+import { cmToPixels, PAGE_FORMATS } from '@tiptap-pro/extension-pagination'
+
+editor.commands.setPageSetup({ format: PAGE_FORMATS.Legal })
+
+editor.commands.setPageSetup({
+  margins: {
+    top: cmToPixels(2.5),
+    right: cmToPixels(2),
+    bottom: cmToPixels(2.5),
+    left: cmToPixels(2),
+  },
+})
+```
+
+此命令会更改整份文档，并将更改保存在文档中。从此，Pages 会使用已保存的值，忽略 `setup` 选项。要仅更改文档的一部分，请使用[节](/docs/pages/layout/sections)。
+
+构建菜单时，`PAGE_FORMATS` 为每个尺寸提供了 `label`，`MARGIN_PRESETS` 则列出了普通、窄和宽三种页边距。如果用户可以自行输入页边距，请限制其取值范围，因为此命令也接受比页面更宽的页边距。
+
+要在菜单中标出当前选项，请读取页面设置：
+
+```ts
+const setup = editor.storage.pagination.engine?.getSections()[0]?.setup
+
+console.log(setup?.format.label, setup?.margins)
+```
+
+## 横向 [#landscape]
+
+要将所有页面转为横向，请调用：
+
+```ts
+editor.commands.setPageSetup({ orientation: 'landscape' })
+```
+
+要从一开始就使用横向页面，请在选项中设置：
+
+```ts
+Pagination.configure({ setup: pageSetup('A4', { orientation: 'landscape' }) })
+```
+
+要将单个页面设为横向，例如包含宽表格的页面，请将它单独放在一[节](/docs/pages/layout/sections)中。
+
+## 无分页 [#pageless]
+
+无分页编辑器将整份文档显示为一栏，不划分页面，适合在手机上写作等场景。以下函数可以关闭和重新开启分页：
+
+```ts
+import { pageSetup } from '@tiptap-pro/extension-pagination'
+
+function togglePages() {
+  const isPageless = editor.storage.pagination.engine?.getSetup() === null
+
+  editor.commands.setDefaultPageSetup(isPageless ? pageSetup('A4') : null)
+}
+```
+
+请传入与 `setup` 选项相同的页面设置。如果文档有自己的页面设置，Pages 将恢复使用文档的设置。Pages 分页显示此类文档时，使用其他设置调用 `setDefaultPageSetup()` 不会产生任何更改，并会返回 `false`，因此请使用 [`setPageSetup()`](#size-and-margins-from-a-toolbar) 更改纸张。
+
+Pages 不会保存开关状态，切换也不会更改文档。Pages 会暂时隐藏页眉和页脚，直到恢复分页。要以无分页模式启动，请省略 `setup` 选项。
+
+编辑器处于无分页模式时，请禁用纸张大小和页边距控件，因为 `setPageSetup()` 会重新开启分页。
+
+## 新文档 [#new-documents]
+
+要在每份新文档中保存您的页面设置，请在存储或打开文档前将其写入 JSON：
+
+```ts
+import {
+  createSourceSchema,
+  inchToPixels,
+  pageSetup,
+  Pagination,
+  withDocumentPageSetup,
+} from '@tiptap-pro/extension-pagination'
+import StarterKit from '@tiptap/starter-kit'
+
+const side = inchToPixels(1.25)
+const setup = pageSetup('Letter', {
+  margins: { top: inchToPixels(1), right: side, bottom: inchToPixels(1), left: side },
+})
+const extensions = [StarterKit, Pagination.configure({ setup })]
+
+const content = withDocumentPageSetup({
+  doc: {
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Lease agreement' }] }],
+  },
+  setup,
+  schema: createSourceSchema(extensions),
+})
+
+if (!content) {
+  throw new Error('The page setup does not fit this document')
+}
+```
+
+此代码也可以在服务器上运行。请保留对 `null` 的检查，因为 `setContent(null)` 会清空文档。
+
+## 页面设置字段 [#page-setup-fields]
+
+可以将以下任意字段传给 `setPageSetup()`。命令不会更改省略的字段。`pageNumbering` 和 `noteNumbering` 只会更改第一节，要调整后续的节，请将它们传给 [`setSectionSetup()`](/docs/pages/layout/sections#paper-size-and-margins)：
+
+| 字段           | 类型                            | 描述                                                                                                                     |
+| --------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `format`        | `PageFormat`                    | 纸张大小，来自 `PAGE_FORMATS` 或 `pageFormat()`                                                                           |
+| `orientation`   | `'portrait' \| 'landscape'`     | 页边距随纸张旋转，除非您还传入了 `margins`                                                                  |
+| `margins`       | `Margins`                       | 四边的页边距，以像素为单位                                                                                                        |
+| `theme`         | `PageTheme`                     | [页面颜色](/docs/pages/layout/page-colors)                                                                                     |
+| `columns`       | `Partial<PageColumns>`          | [节内分栏](/docs/pages/layout/section-columns)                                                                             |
+| `pageNumbering` | `PageNumbering`                 | [页码](/docs/pages/layout/page-numbers/numbering)的计数方式                                                                      |
+| `notePlacement` | `'bottomOfPage' \| 'belowText'` | Pages 显示[脚注](/docs/pages/extension-behavior/footnotes)的位置：页面底部或紧挨正文下方 |
+| `noteNumbering` | `NoteNumbering`                 | 脚注和尾注的计数方式                                                                                                |
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/layout/page-format/README.md. Change it there: the next sync overwrites edits made here. */}

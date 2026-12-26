@@ -1,0 +1,118 @@
+---
+title: Word 文档
+description: 打开 Word 文件并保留页面、页眉和脚注，导出 .docx 文件，了解导入、导出和粘贴时会保留哪些内容。
+keywords:
+  - DOCX
+  - Word import
+  - Word export
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: Word 文档 | Tiptap Pages 文档
+  description: 打开 Word 文件并保留页面、页眉和脚注，导出 .docx 文件，了解导入、导出和粘贴时会保留哪些内容。
+  category: 页面
+---
+
+<Intro>
+在编辑器中分页打开 Word 文件，并将文档导出为 .docx 文件。这两项操作都使用即将推出的 Tiptap 转换服务 Conversion v3。您的应用需要令牌才能使用该服务。
+</Intro>
+
+## 设置扩展 [#set-up-the-extensions]
+
+将以下扩展传给[编辑器](/docs/pages/install#first-editor)。ConvertKit 取代了 StarterKit 以及表格和图像扩展：
+
+```ts
+import { ConvertKit } from '@tiptap-pro/extension-convert-kit'
+import { ExportDocx } from '@tiptap-pro/extension-export-docx'
+import { Footnotes } from '@tiptap-pro/extension-footnotes'
+import { ImportDocx } from '@tiptap-pro/extension-import-docx'
+import { pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+
+const token = 'YOUR_CONVERSION_TOKEN'
+
+const extensions = [
+  // Pages has its own page break
+  ConvertKit.configure({ pageBreak: false }),
+  Footnotes,
+  Pagination.configure({ setup: pageSetup('A4') }),
+  ImportDocx.configure({ token }),
+  // Word then repeats a header row only where Pages does
+  ExportDocx.configure({ token, repeatTableHeaderRows: false }),
+]
+```
+
+还要添加[脚注样式](/docs/pages/extension-behavior/footnotes)。要导入图像，请在 ImportDocx 中将 `imageUploadConfig: { url }` 设为服务可将图像上传到的地址。否则，导入时会略过图像。
+
+## 打开 Word 文件 [#open-a-word-file]
+
+将从 `<input type="file" accept=".docx">` 获得的文件传给以下函数：
+
+```ts
+function openWordFile(file: File) {
+  editor.commands.importDocx({
+    file,
+    onError: error => console.error('The file could not be opened', error),
+  })
+}
+```
+
+导入时，文件会替换整个文档，包括页面设置、页眉和页脚。执行一次撤销即可恢复原文档。
+
+## 导出 Word 文件 [#export-a-word-file]
+
+要下载文档，请从按钮调用以下函数：
+
+```ts
+function downloadWordFile(fileName: string) {
+  const theme = editor.storage.pagination.engine?.getSections()[0]?.setup.theme
+
+  editor.commands.exportDocx({
+    pageColor: theme?.page ?? '#ffffff',
+    onCompleteExport: file => {
+      if (!(file instanceof Blob)) {
+        return
+      }
+
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(file)
+      link.download = fileName
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+    },
+    onError: error => console.error('The export failed', error),
+  })
+}
+
+downloadWordFile('lease.docx')
+```
+
+保留 `pageColor`。否则，导出时将使用编辑器的背景色，忽略[页面颜色](/docs/pages/layout/page-colors)。
+
+## Word 文件保留的内容 [#what-a-word-file-keeps]
+
+<Callout title="导出会略过无法识别的节点。" type="warning">
+生成的文件也不包含这些节点中的文本，例如详情节点或自定义节点中的文本。要导出此类节点，请在 ExportDocx 的 `customNodeDsl` 选项中描述其输出。
+</Callout>
+
+下表中，✓ 表示保留，~ 表示部分保留。
+
+| 文档组成部分                             | 导入 | 导出 | 注意事项                                                                                                                                    |
+| ------------------------------------------------ | ------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 页面大小、页边距、节和节内分栏 | ✓      | ✓      |                                                                                                                                                 |
+| 页眉、页脚和页码                | ✓      | ✓      |                                                                                                                                                 |
+| 分页符和分栏符                    | ✓      | ✓      |                                                                                                                                                 |
+| 脚注和尾注                           | ✓      | ✓      |                                                                                                                                                 |
+| 重复显示的表头行和禁止跨页断开的行  | ✓      | ✓      |                                                                                                                                                 |
+| 页面颜色                                       | ✓      | ~      | Word 为整个文件存储一种页面颜色                                                                                                   |
+| 列表编号                                     | ~      | ~      | 导入时会保留第一级的 a、b、c 或 i、ii、iii，但不保留 (a) 或 1.1。导出时各级均使用 CSS 中的 `list-style-type` |
+
+导入还会直接丢弃文本框和公式，且不发出警告。请参阅[导入前的准备工作](/docs/pages/limitations#word-files)。
+
+要提醒用户注意大多数其他内容丢失情况，请向导入或导出操作传入 `onWarning`，并显示它收到的 `message`。
+
+## 从 Word 粘贴 [#paste-from-word]
+
+用户从 Word 粘贴文本时，编辑器会保留分页符、分栏符、分节符、注释和重复显示的表头行。编辑器不会粘贴页面设置、页眉和页脚，因此粘贴的节沿用粘贴位置的页面设置。页码会作为纯文本粘贴，此后不再更新。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/guides/word/README.md. Change it there: the next sync overwrites edits made here. */}

@@ -1,0 +1,101 @@
+---
+title: 使用按钮插入和上传图像
+meta:
+  title: 图像上传 | Tiptap UI 组件
+  description: 添加一个按钮，将图片上传并插入到您的 Tiptap 编辑器中。更多信息请查看文档！
+  category: UI 组件
+component:
+  name: 图像上传按钮
+  description: 通过触发按钮上传一张图片。
+  type: component
+  isFree: true
+  isCloud: false
+  isOpen: true
+  isNew: false
+  icon: ImageUp
+---
+
+
+<Callout title="升级到 v3" type="warning">
+  要使用 UI 组件或模板，您需要将编辑器升级到 3.x 版本。详情请参阅[升级指南](https://tiptap.dev/docs/resources/whats-new)。
+</Callout>
+
+用于将图像插入并上传到编辑器的按钮。
+
+<CodeDemo isScrollable src="https://template.tiptap.dev/preview/tiptap-ui/image-upload-button" />
+
+## 安装 [#installation]
+
+可以通过 Tiptap CLI 添加此组件（适用于 Vite 或 Next.js）
+
+```bash
+npx @tiptap/cli add image-upload-button
+```
+
+### 手动集成 [#manual-integration]
+
+对于 Vite 或 Next.js 以外的框架，请从[开源仓库](https://github.com/ueberdosis/tiptap-ui-components/tree/main/apps/web/src/components/tiptap-ui/image-upload-button)手动添加此组件。
+
+### 导入样式 [#import-styles]
+
+此组件要求您导入我们添加到 `styles/keyframe-animation.scss` 和 `styles/_variables.scss` 中的样式。
+
+## 用法 [#usage]
+
+```tsx
+import { EditorContent, EditorContext, useEditor } from '@tiptap/react'
+import { StarterKit } from '@tiptap/starter-kit'
+import { Image } from '@tiptap/extension-image'
+import { ImageUploadButton } from '@/components/tiptap-ui/image-upload-button'
+import { ImageUploadNode } from '@/components/tiptap-node/image-upload-node'
+import { handleImageUpload, MAX_FILE_SIZE } from '@/lib/tiptap-utils'
+
+import '@/components/tiptap-node/image-node/image-node.scss'
+import '@/components/tiptap-node/paragraph-node/paragraph-node.scss'
+
+export default function MyEditor() {
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [
+      StarterKit,
+      Image,
+      ImageUploadNode.configure({
+        accept: 'image/*',
+        maxSize: MAX_FILE_SIZE,
+        limit: 3,
+        upload: handleImageUpload,
+        onError: (error) => console.error('Upload failed:', error),
+      }),
+    ],
+    content: `
+        <p>Click the button to upload an image.</p>
+        `,
+  })
+
+  return (
+    <EditorContext.Provider value={{ editor }}>
+      <div className="tiptap-button-group" data-orientation="horizontal">
+        <ImageUploadButton text="Add" />
+      </div>
+
+      <EditorContent editor={editor} role="presentation" />
+    </EditorContext.Provider>
+  )
+}
+```
+
+## 属性 [#props]
+
+| 名称          | 类型           | 默认值       | 描述                        |
+| ------------- | -------------- | ------------- | ---------------------------------- |
+| editor        | Editor \| null | null          | Tiptap 编辑器实例         |
+| extensionName | string         | 'imageUpload' | 图像上传扩展的名称 |
+| text          | string         | -             | 显示在图标旁的文本 |
+
+## 需求 [#requirements]
+
+使用的参考组件
+
+- `use-tiptap-editor`（钩子）
+- `button`（基础组件）
+- `image-plus-icon`（图标）

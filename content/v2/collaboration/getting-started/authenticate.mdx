@@ -1,0 +1,170 @@
+---
+title: 在协作中进行身份验证和授权
+meta:
+  title: 认证指南 | Tiptap 协作文档
+  description: 使用 JWT 在协作编辑器中确保和管理访问权限，涵盖设置、测试及生产环境集成。
+  category: 协作
+---
+
+
+在安装指南中配置好协作编辑器后，为了长期使用，处理身份验证问题至关重要。[Tiptap 账号](https://cloud.tiptap.dev/v2/configuration/document-server)中提供的临时 JWT 仅适用于短时间的测试。
+
+<Callout title="需要有关 JWT 的帮助？" type="idea">
+  如果需要有关设置服务端 JWT 身份验证的帮助，请参阅[页面底部](#integrate-jwt-server-side)的指南。
+</Callout>
+
+## 设置授权 [#set-up-authorization]
+
+在 Tiptap Collaboration 中，正确设置访问控制对于保障文档安全和工作流程顺畅至关重要。
+
+本节将介绍如何使用 JSON Web Token（JWT）精细控制谁可以查看和编辑哪些内容。无论是授予某人完全访问权限、限制其只能访问某些文档，还是完全禁止访问，我们都提供了精简的示例。
+
+<Callout title="注意" type="warning">
+  如果在 JWT 配置中省略 `allowedDocumentNames` 属性，用户将可以访问系统中的所有文档！
+</Callout>
+
+### 允许完全访问每份文档 [#allow-full-access-to-every-document]
+
+在 JWT 载荷中省略 `allowedDocumentNames` 属性会授予用户访问所有文档的权限。这适用于需要不受限制地访问文档的用户。
+
+```typescript
+import jsonwebtoken from 'jsonwebtoken'
+
+const data = { sub: 'your_local_user_identifier' }
+
+const jwt = jsonwebtoken.sign(data, 'your_secret')
+```
+
+### 限制访问特定文档 [#limit-access-to-specific-documents]
+
+要限制用户只能访问指定文档，请在 JWT 载荷的 `allowedDocumentNames` 数组中列出这些文档的名称。这可确保用户只能访问所列的文档。
+
+```typescript
+import jsonwebtoken from 'jsonwebtoken'
+
+const data = {
+  sub: 'your_local_user_identifier',
+  allowedDocumentNames: ['user-specific-document-1', 'user-specific-document-2'],
+}
+
+const jwt = jsonwebtoken.sign(data, 'your_secret')
+```
+
+### 禁止访问所有文档 [#block-access-to-all-documents]
+
+要禁止用户访问任何文档，请在 JWT 载荷中为 `allowedDocumentNames` 提供一个空数组。这样会阻止用户访问所有文档，但通过 `readonlyDocumentNames` 授权的文档除外。
+
+```typescript
+import jsonwebtoken from 'jsonwebtoken'
+
+const data = {
+  sub: 'your_local_user_identifier',
+  allowedDocumentNames: [],
+}
+
+const jwt = jsonwebtoken.sign(data, 'your_secret')
+```
+
+## 设置只读访问权限 [#set-read-only-access]
+
+要让用户只能查看文档而无法编辑，JWT 配置中的 `readonlyDocumentNames` 属性至关重要。如果需要与团队成员共享信息以供审阅或参考，同时又要保持原始文档的完整性，这项功能就很有用。
+
+在 `readonlyDocumentNames` 数组中指定文档名称，即可授予用户对这些文档的只读访问权限。用户可以打开并阅读文档，但无法修改内容。这样，相关人员能查阅所需信息，敏感或关键信息也能保持不变。
+
+在此示例中，我们为 `annual-report-2024` 和 `policy-document-v3` 两份文档授予只读访问权限。持有此 JWT 的用户可以查看这些文档，但无法进行任何编辑。
+
+```typescript
+import jsonwebtoken from 'jsonwebtoken'
+
+const data = {
+  sub: 'your_local_user_identifier',
+  allowedDocumentNames: ['annual-report-2024', 'policy-document-v3'], // or [] ; if you omit "allowedDocumentNames", the user has read-write to all documents, except the ones mentioned in readonlyDocumentNames (as mentioned above!),
+  readonlyDocumentNames: ['annual-report-2024', 'policy-document-v3'],
+}
+
+const jwt = jsonwebtoken.sign(data, 'your_secret')
+```
+
+在 JWT 策略中加入 `readonlyDocumentNames` 属性，可以确保只有经过授权的编辑才能生效，从而提高文档安全性，维护关键文档的完整性。
+
+## 在只读模式下允许评论 [#allow-commenting-while-on-read-only-access]
+
+如果希望禁止编辑文档但仍允许评论，可以在 JWT 中添加 `commentDocumentNames`。
+
+```typescript
+import jsonwebtoken from 'jsonwebtoken'
+
+const data = {
+  sub: 'your_local_user_identifier',
+  allowedDocumentNames: [], // no write access to any doc
+  readonlyDocumentNames: ['annual-report-2024', 'policy-document-v3'], // read access
+  commentDocumentNames: ['annual-report-2024', 'policy-document-v3'], // plus comments access
+}
+
+const jwt = jsonwebtoken.sign(data, 'your_secret')
+```
+
+## 使用通配符授权 [#authorize-with-wildcards]
+
+JWT 中的通配符提供了动态管理文档访问权限的方式，让您可以按特定条件批量授权，无需逐个列出文档。这种方法特别适用于按项目或团队等属性对文档分组的场景。
+
+### 管理特定项目的文档 [#manage-project-specific-documents]
+
+对于同时参与多个项目的团队，务必确保成员只能访问与当前项目相关的文档。将项目标识符与通配符结合使用可以简化访问权限管理。
+
+```typescript
+import jsonwebtoken from 'jsonwebtoken'
+
+const data = {
+  sub: 'your_local_user_identifier',
+  allowedDocumentNames: ['project-alpha/*', 'project-beta/*'],
+}
+
+const jwt = jsonwebtoken.sign(data, 'your_secret')
+```
+
+在此示例中，用户可以访问“project-alpha”和“project-beta”下的所有文档，这样在向这些项目添加新文档时更容易管理权限。
+
+## 在服务端集成 JWT [#integrate-jwt-server-side]
+
+JWT 即 JSON Web Token，是一种紧凑、可安全用于 URL 的格式，用于表示需要在双方之间传递的声明。JWT 中的信息会使用密码算法进行数字签名，以确保令牌签发后声明无法被篡改。借助数字签名，JWT 可用于在 Web 应用中可靠地安全交换信息，并提供身份验证和信息交换的方法。
+
+### 创建用于测试的静态 JWT [#create-a-static-jwt-for-testing]
+
+测试时，您可能不想为了生成 JWT 而搭建完整的后端系统。这种情况下，使用 http://jwtbuilder.jamiekurtz.com/ 等在线工具可以快速解决问题。这些工具允许您输入所需的载荷并用密钥签名，从而创建 JWT。
+
+使用这些工具时，请确保将“Key”字段替换为[协作设置](https://collab.tiptap.dev/apps/settings)页面中的密钥。您无需更改其他信息。
+
+请记住，由于暴露密钥存在安全风险，此方法仅建议用于测试。
+
+### 在服务端生成 JWT [#generate-jwts-server-side]
+
+对于生产环境的应用，为了保障安全，必须在服务端生成 JWT。在客户端代码中暴露密钥会危及应用安全。以下示例使用 NodeJS 在服务端创建 JWT：
+
+```bash
+npm install jsonwebtoken
+```
+
+```typescript
+import jsonwebtoken from 'jsonwebtoken'
+
+const payload = {
+  // The payload contains claims like the user ID, which can be used to identify the user and their permissions.
+  sub: 'your_local_user_identifier',
+}
+
+// The 'sign' method creates the JWT, with the payload and your secret key as inputs.
+const jwt = jsonwebtoken.sign(payload, 'your_secret_key_here')
+// The resulting JWT is used for authentication in API requests, ensuring secure access.
+// Important: Never expose your secret key in client-side code!
+```
+
+应将此 JWT 放入身份验证提供程序的 `token` 字段中，随 API 请求一同发送，以保障用户会话和数据访问的安全。
+
+要在应用中完整集成 JWT，请考虑设置专用服务器或 API 端点，例如 `GET /getCollabToken`。该端点会根据安全存储在服务器上的密钥以及用户特定信息（如文档访问权限）动态生成 JWT。
+
+此设置既能提高安全性，也为协作应用管理用户会话和权限提供了可扩展的方案。
+
+请确保将密钥作为环境变量存储在服务器上，或直接在服务器代码中定义。请勿从客户端发送密钥。
+
+[此处](https://github.com/ueberdosis/tiptap-collab-replit/tree/main/src)提供了完整的服务器/API 示例。

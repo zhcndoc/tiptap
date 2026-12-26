@@ -1,0 +1,125 @@
+---
+title: 打印
+description: 只打印页面，略过外围应用界面，保留页面颜色，并在浏览器或服务器上创建 PDF。
+keywords:
+  - print
+  - PDF export
+  - print preview
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 打印 | Tiptap Pages 文档
+  description: 只打印页面，略过外围应用界面，保留页面颜色，并在浏览器或服务器上创建 PDF。
+  category: 页面
+---
+
+<Intro>
+打印文档或将其保存为 PDF，分页效果与屏幕上相同。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationPrint" caption={<>在此演示中，将一节设为横向，然后打印并查看预览。</>} />
+
+## 打印按钮 [#print-button]
+
+要打开浏览器的打印对话框，请在按钮中调用：
+
+```ts
+window.print()
+```
+
+即使是长文档，浏览器也会打印所有页面。打印时会忽略缩放设置和其他用户的光标。
+
+浏览器会按每页各自的纸张大小打印。Safari 对所有页面使用同一种纸张大小，因此它会旋转或缩小与第一页尺寸不同的页面。请提醒 Safari 用户在打印对话框中选择文档的纸张大小。否则，当 Safari 将 A4 文档打印到 Letter 纸张上时，会在页面之间插入空白页。
+
+## 仅打印文档 [#print-without-the-app]
+
+浏览器也会打印工具栏和侧边栏。如果页面位于高度固定的滚动区域中，浏览器还会截掉前一两页之后的所有内容。以下 CSS 可同时避免这两个问题：
+
+```css
+@media print {
+  body {
+    margin: 0;
+  }
+
+  .toolbar,
+  .sidebar {
+    display: none;
+  }
+
+  .app,
+  .pages-scroller {
+    display: block;
+    height: auto;
+    overflow: visible;
+    padding: 0;
+  }
+}
+```
+
+请替换为您自己的类名。`.pages-scroller` 表示滚动页面的元素，`.app` 表示其外层设置了高度或内边距的各个元素。
+
+## 颜色 [#colors]
+
+为了节省墨水，浏览器会省略背景颜色，包括[纸张颜色](/docs/pages/layout/page-colors)。要打印这些颜色，请添加以下 CSS，并将 `.my-editor` 替换为编辑器外层元素的类名：
+
+```css
+.my-editor {
+  print-color-adjust: exact;
+}
+```
+
+## 长文档的加载指示器 [#spinner-for-long-documents]
+
+长文档打开后，Pages 还需要一段时间来测量文本。在此期间打印仍能得到完整文档，但打印操作会让浏览器标签页短暂无响应。
+
+要在禁用的按钮上显示加载指示器，请先使用 `whenMeasured()` 等待测量完成，再开始打印：
+
+```ts
+async function printDocument(button: HTMLButtonElement) {
+  let hasPrinted = false
+  // The user can also print with Cmd+P or Ctrl+P during the wait
+  window.addEventListener('beforeprint', () => (hasPrinted = true), { once: true })
+
+  button.disabled = true
+  const isMeasured = await editor.storage.pagination?.engine?.whenMeasured()
+  button.disabled = false
+
+  // The print dialog blocks the tab, so let the browser remove the spinner first
+  await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)))
+
+  // isMeasured is false when the editor was closed in the meantime
+  if (isMeasured && !hasPrinted) {
+    window.print()
+  }
+}
+```
+
+## 在服务器上生成 PDF [#pdf-on-a-server]
+
+要生成分页效果与编辑器一致的 PDF，请在无界面的 Chromium 浏览器中打开应用。此示例使用 [Playwright](https://playwright.dev)：
+
+```ts
+import { chromium } from 'playwright'
+
+const browser = await chromium.launch()
+
+try {
+  const page = await browser.newPage()
+
+  // Also waits for the images
+  await page.goto('https://example.com/leases/42/print', { waitUntil: 'networkidle' })
+  await page.waitForSelector('.tiptap-pagination-page')
+  await page.pdf({ path: 'lease-42.pdf', preferCSSPageSize: true, printBackground: true })
+} finally {
+  await browser.close()
+}
+```
+
+使用 `preferCSSPageSize` 时，Chromium 会采用文档的纸张大小，使用 `printBackground` 时，它会打印背景颜色。Puppeteer 也提供相同的两个选项。
+
+在打开的页面中，请等到文档和网页字体都加载完成后再创建编辑器。否则，生成的 PDF 可能为空或分页位置不正确。若有字体稍后才加载，请调用 [`engine.refresh()`](/docs/pages/guides/long-documents#final-page-count)。
+
+即将推出的 Conversion v3 也可以在 Tiptap 的服务器上创建 PDF，这样您就无需自行运行浏览器。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/layout/printing-and-pdf/README.md. Change it there: the next sync overwrites edits made here. */}

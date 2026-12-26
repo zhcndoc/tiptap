@@ -1,0 +1,181 @@
+---
+title: Pages 中的表格
+description: 在每页重复显示表头行、将一行保留在同一页、调整宽表格，以及在工具栏中添加表格开关。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: Pages 中的表格 | Tiptap Pages 文档
+  description: 在每页重复显示表头行、将一行保留在同一页、调整宽表格，以及在工具栏中添加表格开关。
+  category: 页面
+---
+
+<Intro>
+在每页重复显示长表格的表头行，并选择哪些行允许跨两页拆分。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationTables" caption={<>在此演示中，点击较长的表格行，然后在“May break”和“Kept whole”之间切换。</>} />
+
+## 重复显示表头行 [#repeat-the-header-row]
+
+将 [Table 扩展](/docs/editor/extensions/nodes/table)添加到编辑器。下表的长度超过一页：
+
+```ts
+import { pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+import { TableKit } from '@tiptap/extension-table'
+import StarterKit from '@tiptap/starter-kit'
+
+const extensions = [StarterKit, TableKit, Pagination.configure({ setup: pageSetup('A4') })]
+
+const rows = '<tr><td>Kitchen, cold water</td><td>214 m³</td></tr>'.repeat(60)
+const content = `<table><tr><th>Meter</th><th>Reading</th></tr>${rows}</table>`
+```
+
+要在每页顶部显示其表头行，请将光标放入表格并调用：
+
+```ts
+editor.chain().focus().setRepeatHeaderRow(true).run()
+```
+
+Pages 只会重复表格顶部全部由表头单元格（`<th>`）组成的行。用户在表格所在的第一页编辑这些行，Pages 会在其他页面显示相应更改。
+
+## 将一行保留在同一页 [#keep-a-row-on-one-page]
+
+如果页面剩余空间放不下一行，Pages 会拆分它。要改为将光标所在的行移到下一页，请调用：
+
+```ts
+editor.chain().focus().setRowBreakAcrossPages(false).run()
+```
+
+如果某行高于一页，Pages 仍会将它拆分。
+
+如果表格由您生成，请在每行上设置相应属性。重复显示表头则是表格自身的属性：
+
+```html
+<table data-tt-repeat-header-row="true">
+  <tr>
+    <th>Meter</th>
+    <th>Reading</th>
+  </tr>
+  <tr data-tt-break-across-pages="false">
+    <td>Kitchen, cold water</td>
+    <td>214 m³</td>
+  </tr>
+</table>
+```
+
+在 JSON 中，它们分别是 `table` 上的 `repeatHeaderRow: true` 和 `tableRow` 上的 `breakAcrossPages: false`。
+
+## 工具栏中的开关 [#switches-in-a-toolbar]
+
+要用复选框显示这两个设置，请在 `onChange` 中读取它们，光标移动时也会触发该回调。在原生 JavaScript 中，`repeatHeader` 和 `keepRow` 是应用中的两个复选框。其他选项与[第一个编辑器](/docs/pages/install#first-editor)相同：
+
+```ts tab="Vanilla"
+const editor = createPaginationEditor({
+  element,
+  extensions,
+  content,
+  onChange: editor => {
+    const table = editor.storage.pagination.engine?.getTableContext()
+    const isInTable = editor.can().setRepeatHeaderRow(true)
+
+    repeatHeader.disabled = !isInTable
+    repeatHeader.checked = table?.repeatHeaderRow === true
+    keepRow.disabled = !isInTable
+    keepRow.checked = table?.breakAcrossPages === false
+  },
+})
+
+repeatHeader.addEventListener('change', () => {
+  editor.chain().focus().setRepeatHeaderRow(repeatHeader.checked).run()
+})
+
+keepRow.addEventListener('change', () => {
+  editor.chain().focus().setRowBreakAcrossPages(!keepRow.checked).run()
+})
+```
+
+```tsx tab="React"
+import { PaginationContent, usePaginationEditor } from '@tiptap-pro/extension-pagination-react'
+import { useState } from 'react'
+
+export function Report() {
+  const [table, setTable] = useState({ isActive: false, repeatsHeader: false, keepsRow: false })
+
+  const { editor } = usePaginationEditor({
+    extensions,
+    content,
+    onChange: editor => {
+      const context = editor.storage.pagination.engine?.getTableContext()
+
+      setTable({
+        isActive: editor.can().setRepeatHeaderRow(true),
+        repeatsHeader: context?.repeatHeaderRow === true,
+        keepsRow: context?.breakAcrossPages === false,
+      })
+    },
+  })
+
+  return (
+    <>
+      <label>
+        <input
+          type="checkbox"
+          disabled={!table.isActive}
+          checked={table.repeatsHeader}
+          onChange={event => editor?.chain().focus().setRepeatHeaderRow(event.target.checked).run()}
+        />
+        Repeat header row
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          disabled={!table.isActive}
+          checked={table.keepsRow}
+          onChange={event =>
+            editor?.chain().focus().setRowBreakAcrossPages(!event.target.checked).run()
+          }
+        />
+        Keep row on one page
+      </label>
+      <PaginationContent editor={editor} />
+    </>
+  )
+}
+```
+
+在表格外以及页眉或页脚中，这两个复选框均被禁用。
+
+## 宽表格被截断 [#wide-tables-are-cut-off]
+
+Pages 不会缩小表格。如果各列的总宽度超出文本区域，表格就会延伸到右页边距中，Pages 会在纸张边缘将其截断。
+
+要允许用户通过拖动缩小列宽，请启用 `resizable`：
+
+```ts
+TableKit.configure({ table: { resizable: true } })
+```
+
+对于加载的表格，一行中各个 `colwidth` 值之和不得超过文本区域的宽度。对于使用默认页边距的 A4 纸，约为 600 像素。需要更多空间时，请使用[横向页面](/docs/pages/layout/page-format#landscape)。
+
+## 删除选中的单元格 [#delete-selected-cells]
+
+当用户在一页或两页中拖动选中完整单元格时，不同的删除方式会产生不同效果：
+
+- **Backspace 或 Delete** 清空单元格。如果选中了所有单元格，则移除整张表格。
+- **剪切**会清空单元格并保留表格，即使选中所有单元格也是如此。
+- **输入文本**会清空单元格，并将文本放入用户结束拖动时所在的单元格。
+
+通过代码调用 `deleteSelection()` 会清空单元格并始终保留表格。要移除表格，请调用 `deleteTable()`。
+
+## 在指定行拆分表格 [#split-a-table-at-a-row]
+
+要让某行从新的一页开始，请将光标放入该行并插入分页符：
+
+```ts
+editor.chain().focus().insertPageBreak().run()
+```
+
+分页符会将表格拆分为两张表，第二张表没有表头行。在共享文档中提供此功能前，请阅读[还会发生哪些变化](/docs/pages/layout/breaks)。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/extension-behavior/tables/README.md. Change it there: the next sync overwrites edits made here. */}

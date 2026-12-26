@@ -1,0 +1,53 @@
+---
+title: '格式'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '格式 | Tiptap 图表文档'
+  description: '每个图表都以一种格式存储其源，由其格式属性命名。'
+  category: 图表
+---
+
+每张示意图都以一种格式存储源码，由 `format` 属性指定，并由相应格式的示意图渲染器绘制。示例使用按[流程图快速入门](/docs/diagrams/flow-diagrams/overview#quick-start)配置的 `editor`。有关粘贴的文本会变成什么，请参阅[粘贴](/docs/diagrams/data/pasting)。
+
+## 格式 [#the-formats]
+
+| `format`    | 来源                       | 渲染器                                                               |
+| ----------- | ---------------------------- | ---------------------------------------------------------------------- |
+| `'mermaid'` | Mermaid文本                 | mermaid.js 或 Pele，请参阅 [Mermaid 流程图](/docs/diagrams/flow-diagrams/formats#mermaid-diagrams)          |
+| `'drawio'`  | draw.io XML                  | Draw.io 图表渲染器，请参阅[draw.io 图](/docs/diagrams/flow-diagrams/formats#drawio-diagrams) |
+| `'bpmn'`    | BPMN 2.0 XML 及其布局 | BPMN 图渲染器，请参见 [BPMN 图](/docs/diagrams/flow-diagrams/formats#bpmn-diagrams)         |
+| 另一个 id  | 按原样存储              | A 图列出它的渲染器，请参阅[其他格式](/docs/diagrams/flow-diagrams/formats#other-formats)  |
+
+## Mermaid 流程图 [#mermaid-diagrams]
+
+带有 `format: 'mermaid'` 的示意图会按原样保存 Mermaid 文本，但不包含 `%%{…}%%` 指令和 frontmatter（参阅[源码是数据](/docs/diagrams/flow-diagrams/overview#source-is-data)）。第一行指定 [Mermaid 类型](/docs/diagrams/flow-diagrams/overview#mermaid-kinds)：
+
+```ts
+editor.commands.insertFlowDiagram({ source: 'flowchart LR\n  A --> B', title: 'Order process' })
+```
+
+要绘制它，请注册 [`mermaidDiagramRenderer`](/docs/diagrams/renderers/mermaid#diagrams) 或 [`peleDiagramRenderer`](/docs/diagrams/renderers/pele)。[与 mermaid.js 对比](/docs/diagrams/renderers/pele#next-to-mermaidjs)介绍了两者的区别。如果两个渲染器都未注册，仍会插入示意图，并显示 [`unavailable`](/docs/diagrams/api-reference/options#unavailable) 的返回值，默认为“此处无法绘制该示意图。”
+
+## draw.io 图表 [#drawio-diagrams]
+
+带有 `format: 'drawio'` 的示意图保存 draw.io XML，由 [draw.io 示意图渲染器](/docs/diagrams/renderers/drawio)绘制。用户可以通过您构建的 iframe 在 draw.io 编辑器中修改它。除非您自行托管了副本，否则编辑器会从 `embed.diagrams.net` 加载。相应页面提供了演示和[源码规则](/docs/diagrams/renderers/drawio#what-a-drawio-source-is)。`drawioXml` 是您的 XML 字符串：
+
+```ts
+editor.commands.insertFlowDiagram({ source: drawioXml, format: 'drawio', title: 'Order process' })
+```
+
+## BPMN 图 [#bpmn-diagrams]
+
+带有 `format: 'bpmn'` 的图保存 BPMN 2.0 XML 及其布局，按书面形式存储。 [BPMN 图渲染器](/docs/diagrams/renderers/bpmn) 绘制它并连接 bpmn-js 建模器，因此您可以更改它。它的页面有一个演示和源规则。
+
+相应页面提供了演示和源码规则。`bpmnXml` 是您的 XML 字符串：
+
+```ts
+editor.commands.insertFlowDiagram({ source: bpmnXml, format: 'bpmn', title: 'Payment check' })
+```
+
+## 其他格式 [#other-formats]
+
+您自己的图表渲染器可以绘制自己的格式。 id规则、大小限制以及没有渲染器绘制它时会发生什么都在[您自己的](/docs/diagrams/renderers/custom-diagrams#a-format-of-your-own)格式。

@@ -1,0 +1,93 @@
+---
+title: 脚注
+description: 为 Tiptap 编辑器添加脚注和尾注，支持自动编号、章节、Markdown 和共享文档。
+keywords:
+  - footnote
+  - endnote
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 脚注 | Tiptap Footnotes 文档
+  description: 为 Tiptap 编辑器添加脚注和尾注，支持自动编号、章节、Markdown 和共享文档。
+  category: 脚注
+---
+
+<Intro>
+Footnotes 扩展为 Tiptap 编辑器添加脚注和尾注。用户可以为文本添加来源和备注，编辑器会自动为注释编号。[安装 Footnotes](/docs/footnotes/install) 以构建第一个编辑器。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/Footnotes" caption={<>在此演示中，插入一条脚注和一条尾注，然后将其中一种转换为另一种，并更改编号格式。</>} />
+
+<Callout title="正在从 Pages v1 迁移？" type="info">
+如果应用使用 `@tiptap-pro/extension-pages` 的脚注或尾注，请先了解[发生了哪些变化](/docs/pages/migrate)。
+</Callout>
+
+## 功能一览 [#what-you-get]
+
+做决定前，请先查看[限制](/docs/footnotes/limitations)。
+
+- **注释：** [插入、转换和删除](/docs/footnotes/notes)脚注与尾注。
+- **编号：** 使用[自选格式](/docs/footnotes/notes/numbering)，在整份文档中连续编号或[按章编号](/docs/footnotes/notes/chapters)。
+- **写作：** 使用 [Word 快捷键](/docs/footnotes/keyboard-shortcuts)、[悬停预览](/docs/footnotes/guides/hover-preview)，以及自定义[对话框](/docs/footnotes/guides/note-dialog)或[弹出框](/docs/footnotes/guides/edit-in-popover)编写和编辑注释。
+- **文件：** 支持[从 Word 粘贴](/docs/footnotes/guides/paste-from-word)的注释以及 [Markdown 中的注释](/docs/footnotes/guides/markdown)。即将推出的 Conversion v3 还将支持打开和保存 [Word 文件](/docs/footnotes/guides/word-files)。
+- **共享文档和服务器：** [多人共用一份文档](/docs/footnotes/guides/collaboration)，以及[不使用浏览器](/docs/footnotes/guides/on-a-server)处理注释。
+
+编辑器会在文档末尾或相应章节末尾显示所有注释。要在各页底部放置脚注，请添加按页显示文档的 [Pages](/docs/pages/extension-behavior/footnotes) 扩展。
+
+## 初步了解 [#first-look]
+
+Footnotes 目前处于[试点计划](https://tiptap.dev/contact-sales?form=pilot-program)阶段。加入并[配置私有注册表](/docs/footnotes/install)后，请安装软件包：
+
+```bash
+npm install @tiptap-pro/extension-footnotes @tiptap-pro/extension-number-formats @tiptap/core @tiptap/pm @tiptap/starter-kit
+```
+
+然后将 `Footnotes` 添加到扩展中，并加载用于绘制编号的样式：
+
+```ts
+import { Editor } from '@tiptap/core'
+import { Footnotes, mountFootnoteStyles } from '@tiptap-pro/extension-footnotes'
+import StarterKit from '@tiptap/starter-kit'
+
+mountFootnoteStyles(document)
+
+const editor = new Editor({
+  element: document.body.appendChild(document.createElement('div')),
+  extensions: [StarterKit, Footnotes.configure({ defaultPlacement: 'footnote' })],
+  content: '<p>The bridge opened in 1893.</p>',
+})
+```
+
+要在光标处插入脚注，请通过按钮执行以下调用：
+
+```ts
+editor.chain().focus().insertFootnote().run()
+```
+
+[完整示例](/docs/footnotes/install#first-editor)包含按钮，也提供了 React 版本。
+
+## 编辑器中有哪些变化 [#what-changes-in-your-editor]
+
+与之前一样，[保存注释](/docs/footnotes/guides/document)时将其随文档一起存储。请为打开文档的每个编辑器添加 Footnotes。如果编辑器没有 Footnotes，它会将带注释的 JSON 打开为空文档。
+
+## 常见任务 [#common-tasks]
+
+| 目标                                               | 前往                                                                                              |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| 通过代码插入带文本的注释            | [插入带文本的注释](/docs/footnotes/notes#insert-a-note-with-its-text)                       |
+| 将脚注转换为尾注                     | [转换注释](/docs/footnotes/notes#convert-a-note)                                                 |
+| 为注释构建工具栏                        | [工具栏](/docs/footnotes/notes/navigation#toolbar)                                                           |
+| 点击跳转到注释                      | [点击编号](/docs/footnotes/notes/navigation#click-on-a-number)                                       |
+| 用 \* 或 † 标记注释                         | [为单条注释指定符号](/docs/footnotes/notes/numbering#a-symbol-for-one-note)                                |
+| 更改文本大小或注释上方的分隔线 | [大小、颜色和分隔线](/docs/footnotes/guides/styling#size-color-and-line)                                    |
+| 每页从 1 开始为脚注编号              | [Pages 中的编号](/docs/pages/extension-behavior/footnotes#numbers) |
+| 查询选项或命令                   | [选项](/docs/footnotes/api-reference/options)、[命令](/docs/footnotes/api-reference/commands)                     |
+
+## 术语 [#terms]
+
+- **脚注和尾注：** 两种注释。每种注释都有独立的列表和编号。
+- **引用标记：** 正文中指向注释的小数字。
+- **[编号分隔符](/docs/footnotes/notes/chapters)：** 注释新章节的起点。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-footnotes/docs/README.md. Change it there: the next sync overwrites edits made here. */}

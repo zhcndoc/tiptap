@@ -1,0 +1,36 @@
+---
+title: Style Tiptap UI Components
+meta:
+  title: 设置 Tiptap UI 组件的样式
+  description: 在 React 项目中找到编辑器的共享样式，并在框架的全局样式表中导入它们。
+  category: UI Components
+---
+
+## 添加样式 [#add-styles]
+
+组件会导入自己的样式。条目使用共享样式时，CLI 还会在项目的样式别名所指的目录下安装相应文件。`_variables.scss` 为颜色、圆角半径和过渡时长定义了 CSS 自定义属性。`_keyframe-animations.scss` 定义了控件使用的动画。
+
+CLI 会查找现有的全局样式表，并在其中添加共享样式的导入语句。如果应用使用其他入口，请在应用加载的样式表中添加导入语句。请使用相对于该文件的路径。
+
+| 框架 | CLI 检查的全局样式表 |
+| --- | --- |
+| Next.js App Router | `app/globals.css` 或 `app/globals.scss`，如果应用位于 `src/` 下，则在该目录下查找 |
+| Next.js Pages Router | `styles/globals.css` 或 `styles/globals.scss`，如果应用位于 `src/` 下，则在该目录下查找 |
+| Vite 和 React Router | `src/index.css`, `src/main.css`, `src/App.css` |
+| Astro | `src/styles/main.css`, `src/styles/global.css` |
+| Laravel | `resources/css/app.css` |
+
+例如，如果 `app/` 和 `styles/` 在同一父目录下，请在 `app/globals.css` 顶部添加以下导入语句。
+
+```css
+@import '../styles/_variables.scss';
+@import '../styles/_keyframe-animations.scss';
+```
+
+在包含 `src/index.css` 和 `src/styles/` 的 Vite 项目中，两条导入语句都使用 `./styles/`。
+
+## Sass 和 Bun [#sass-and-bun]
+
+如果条目声明了 Sass 依赖项，CLI 会安装它。如果手动复制 SCSS 文件，请在项目中使用 `pnpm add -D sass` 或包管理器的等效命令安装 Sass。
+
+项目中同时包含 `bun.lock` 和 `bunfig.toml` 时，CLI 会在安装时将组件的 SCSS 编译为 CSS，并更新导入语句。在自定义入口中添加导入语句时，请使用生成的 `.css` 文件名。

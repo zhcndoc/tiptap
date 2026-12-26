@@ -1,0 +1,214 @@
+---
+title: 图像节点 Pro
+meta:
+  title: 图像节点 Pro | Tiptap UI 组件
+  description: 为你的 Tiptap 编辑器添加可调整大小的图像，支持可编辑说明、键盘导航、对齐控制和浮动工具栏。
+  category: UI 组件
+component:
+  name: 图像节点 Pro
+  description: 增强型图像节点组件，支持可编辑说明、键盘安全导航、调整大小、对齐控制和浮动工具栏。
+  type: node-component
+  isFree: false
+  isCloud: false
+  isOpen: false
+  isNew: false
+  icon: ImageIcon
+tags:
+  - type: start
+---
+
+
+适用于 Tiptap 编辑器的增强型图片节点组件。支持拖动调整大小、编辑图片说明、键盘安全导航、浮动工具栏控件、图片对齐选项、下载功能、响应式样式以及无障碍交互模式。
+
+<CodeDemo isScrollable src="https://template.tiptap.dev/preview/tiptap-node/image-node-pro" />
+
+## 安装 [#installation]
+
+通过 Tiptap CLI 添加该组件：
+
+```bash
+npx @tiptap/cli@latest add image-node-pro floating-element toolbar
+```
+
+<Callout title="源代码在哪里？" type="info">
+  上方的预览是一个实时演示。该命令会安装 Image Node Pro，以及下方示例中使用的 `FloatingElement` 和 `Toolbar` 包装器。Tiptap UI Components 会作为可编辑的源文件复制到你的项目中（位于 `@/components/…` 下），而不是作为 npm 包安装。这就是导入路径会解析到你自己的代码库中的文件， 而不是 `node_modules` 中模块的原因。
+</Callout>
+
+### 更新现有安装 [#update-an-existing-installation]
+
+UI Components 会被复制到你的项目中，因此现有安装不会自动更新。 要获取完整的图像、浮动元素和工具栏修复，请启用覆盖选项重新安装：
+
+```bash
+npx @tiptap/cli@latest add image-node-pro floating-element toolbar -o
+```
+
+<Callout title="请先检查本地自定义内容" type="warning">
+  `-o` 标志会覆盖已安装的组件文件。在运行更新之前，请提交或检查本地自定义内容。
+</Callout>
+
+## 用法 [#usage]
+
+```tsx
+'use client'
+
+import { EditorContent, EditorContext, useEditor } from '@tiptap/react'
+import { StarterKit } from '@tiptap/starter-kit'
+import { Image } from '@/components/tiptap-node/image-node/image-node-extension'
+import { ImageNodeFloating } from '@/components/tiptap-node/image-node/image-node-floating'
+import { Toolbar, ToolbarGroup } from '@/components/tiptap-ui-primitive/toolbar'
+import { FloatingElement } from '@/components/tiptap-ui-utils/floating-element'
+
+import '@/components/tiptap-node/image-node/image-node.scss'
+
+export default function ImageEditor() {
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [StarterKit, Image],
+    content: '<img src="https://template.tiptap.dev/images/tiptap-ui-placeholder-image.jpg" alt="Image" data-align="center" />',
+  })
+
+  return (
+    <EditorContext.Provider value={{ editor }}>
+      <EditorContent editor={editor} />
+
+      <FloatingElement>
+        <Toolbar variant="floating">
+          <ToolbarGroup>
+            <ImageNodeFloating />
+          </ToolbarGroup>
+        </Toolbar>
+      </FloatingElement>
+    </EditorContext.Provider>
+  )
+}
+```
+
+这里需要使用 `EditorContext.Provider`，因为 `ImageNodeFloating` 渲染的操作会从上下文中读取编辑器。`FloatingElement` 会相对于选中的图像定位控件，而 `Toolbar` 则提供无障碍工具栏交互模型。
+
+## 功能 [#features]
+
+- 拖动调整大小：将鼠标悬停在图像上，拖动任一侧的控制柄来设置其宽度
+- 可编辑的图像说明
+- 带对齐控制的浮动工具栏
+- 图像下载功能
+- 删除节点按钮
+- 对齐选项（左对齐、居中、右对齐）
+- 序列化无说明和带说明的图像时，保留已配置的 HTML 属性
+- 增强的无障碍支持
+- 响应式图像尺寸
+- 选区高亮
+- 在节点前后插入内容后，保持稳定的图像选中状态
+- 在无说明图像周围以及进入或离开可见说明时支持键盘导航
+- 对图像删除和调整大小提供可预测的撤销边界
+- 适用于只读模式的说明和调整大小控件
+
+### 选中和说明行为 [#selection-and-caption-behavior]
+
+Image Node Pro 会在周围内容发生变化时跟踪其文档位置，因此在图像前插入或编辑块后，点击图像仍会创建节点选中状态。无说明图像在键盘导航时表现得像原子块：插入符会跳过其隐藏的说明内容，而不会进入不可见的文本位置。可见说明仍然可以编辑和导航。
+
+当焦点离开图像或按下 `Escape` 时，空说明会关闭。已有内容的说明会保持可见，包括在只读编辑器中。图像删除和调整大小的提交使用独立的撤销边界，因此第一次撤销会恢复被删除的图像或之前的尺寸，而不会同时撤销最近的说明编辑。
+
+### 键盘行为 [#keyboard-behavior]
+
+| 按键                                               | 行为                                                                                                                              |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight` | 在无说明图像周围移动时不会进入隐藏的说明内容，并可在可见说明的边界处进入或离开说明。      |
+| `Enter`                                           | 离开选中的图像或说明，并移动到图像之后已有的段落或新建的段落中。                                       |
+| `Shift+Enter`, `Mod+Enter`                        | 当编辑器模式支持硬换行时，在编辑说明的过程中插入硬换行。                                              |
+| `Backspace`, `Delete`                             | 在说明内部正常编辑文本。在图像边界处，先选中图像；再次按下该按键会删除选中的图像。 |
+| `Escape`                                          | 返回图像节点选中状态，并在说明为空时关闭说明。                                                                |
+| `Mod+A`                                           | 在非空说明中，先选中说明内容，然后逐步扩展到整个文档。                                        |
+
+浮动图像工具栏使用水平循环焦点。按 `Tab` 进入工具栏，使用 `ArrowLeft`、 `ArrowRight`、`Home` 和 `End` 在控件之间移动，然后按 `Enter`（或在按钮上使用原生的 `Space`）激活当前聚焦的控件。按 `Tab` 和 `Shift+Tab` 会离开工具栏，而不是将焦点限制在其中。
+
+### HTML 输入和输出 [#html-input-and-output]
+
+无说明图像会序列化为 `<img>` 元素。带有可见说明或已有内容说明的图像会序列化为包含一个 `<img>` 和一个 `<figcaption>` 的 `<figure>`。在两种形式中，已配置的 `HTMLAttributes` 都会应用到序列化后的 `<img>` 上。
+
+解析 HTML 时，正数的 `width` 和 `height` 值会统一转为数字，忽略无效、为零或为负的尺寸。`allowBase64` 选项对独立图像和 figure 内的图像同样生效。仅当 figure 恰好包含一个有效的 `<img>` 直接子元素时，才会将其视为一张带题注的图像。包含多张图像的 figure 不会合并为一个节点，符合条件的图像会保持独立。
+
+## 扩展 [#extensions]
+
+### `Image`（增强版） [#image-enhanced]
+
+扩展 Tiptap 的 Image 扩展，支持内联标题内容、figure 解析与序列化、 对齐属性、隔离式键盘行为，以及经过跟踪的可调整大小的 React 节点视图。
+
+#### 使用示例 [#usage-1]
+
+```tsx
+import { Image } from '@/components/tiptap-node/image-node/image-node-extension'
+
+export const imageExtensions = [Image]
+```
+
+在编辑器的 `extensions` 数组中，将 `imageExtensions` 与 StarterKit 一起传入。
+
+## 浮动工具栏组件 [#floating-toolbar-components]
+
+`ImageNodeFloating` 渲染图片操作组。当它挂载在 `FloatingElement` 和 `Toolbar` 内部时，选中图片后会显示这些控件。
+
+### `<ImageNodeFloating />` [#lessimagenodefloating-greater]
+
+组合了针对选中图片的对齐、标题、下载、替换和删除操作。
+
+### `<DeleteNodeButton />` [#lessdeletenodebutton-greater]
+
+从编辑器中移除选中的图片节点。
+
+### `<ImageDownloadButton />` [#lessimagedownloadbutton-greater]
+
+将图片下载到用户设备。
+
+### `<ImageAlignButton />` [#lessimagealignbutton-greater]
+
+控制图片对齐，支持左对齐、居中、右对齐选项。
+
+### `<ImageCaptionButton />` [#lessimagecaptionbutton-greater]
+
+显示或隐藏选中图片的可编辑标题。
+
+### `<ImageUploadButton />` [#lessimageuploadbutton-greater]
+
+当编辑器架构包含 `imageUpload` 扩展时，替换选中的图片。如果该扩展不可用，替换 操作将保持隐藏。
+
+## 工作原理 [#how-it-works]
+
+图片节点系统通过多个集成层次实现：
+
+1. **增强显示**：在基础 Tiptap Image 扩展之上增加了额外样式和响应式行为
+2. **浮动工具栏**：在选中图片时提供上下文相关的控制项
+3. **调整大小**：悬停图片任一侧的拖拽手柄可交互式设置宽度
+4. **对齐系统**：通过左对齐、居中和右对齐选项管理图片位置
+5. **节点管理**：通过工具栏操作处理图片删除和下载功能
+6. **状态集成**：与 Tiptap 的节点系统和命令架构无缝集成
+
+按照上述方式挂载 `FloatingElement`、`Toolbar` 和 `ImageNodeFloating` 后，选中图片会打开浮动工具栏，其中包含对齐、标题、下载、可选的替换和删除控件。
+
+## 需求 [#requirements]
+
+### 依赖 [#dependencies]
+
+- `@tiptap/core` - 核心类型和 HTML 属性工具
+- `@tiptap/extension-image` - 核心图像扩展
+- `@tiptap/pm` - ProseMirror 模型、选择、事务和历史记录工具
+- `@tiptap/react` - React 集成
+- `sass` - SCSS 编译器开发依赖
+- `sass-embedded` - Embedded Sass 开发依赖
+
+### 相关组件 [#referenced-components]
+
+`image-node-pro` 注册表项目会自动安装以下直接注册表依赖：
+
+- `image-node`（节点组件和样式）
+- `use-tiptap-editor`（钩子）
+- `tiptap-utils`（库）
+- `delete-node-button`（组件）
+- `image-download-button`（组件）
+- `image-align-button`（组件）
+- `image-caption-button`（组件）
+- `image-upload-button`（组件）
+- `refresh-ccw-icon`（图标）
+- `separator`（基础组件）
+- `styles`（共享样式）
+
+快速开始安装命令会单独添加 `floating-element` 和 `toolbar`，因为它们负责组合 Image Node Pro 周围的上下文工具栏，而不是由图像节点本身导入。

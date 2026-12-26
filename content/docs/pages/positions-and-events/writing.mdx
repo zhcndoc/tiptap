@@ -1,0 +1,199 @@
+---
+title: 写入文档
+description: 在指定位置插入文本，通过 NodeView、表格菜单、服务器或 AI 更改文档，并查明编辑未生效的原因。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 写入文档 | Tiptap Pages 文档
+  description: 在指定位置插入文本，通过 NodeView、表格菜单、服务器或 AI 更改文档，并查明编辑未生效的原因。
+  category: 页面
+---
+
+<Intro>
+通过代码更改文档，让编辑器在正确的位置应用编辑。使用位置前，请检查它是[文档中的位置还是分页视图中的位置](/docs/pages/positions-and-events)，因为同一个数字对应两个不同的地方。
+</Intro>
+
+## 调用接受哪种位置 [#which-position-a-call-takes]
+
+| 调用                                                                                      | 接受的位置所属范围 |
+| ----------------------------------------------------------------------------------------- | ------------------- |
+| Tiptap 自带的命令，例如 `insertContentAt()`、`setTextSelection()` 和 `command()`  | 分页视图           |
+| 使用来自 `editor.state.tr` 的事务调用 `editor.view.dispatch()`                        | 分页视图           |
+| 引擎的方法，例如 `dispatchSourceTransaction()`，但 `sourceNodeOfView()` 除外 | 文档        |
+| Table 等其他扩展的命令以及自定义命令                             | 文档        |
+
+来自 `editor.state` 和 NodeView 中 `getPos()` 的位置属于分页视图。在 `engine.getSourceState().doc` 中找到的位置属于文档。
+
+扩展可以提供自己版本的 Tiptap 命令，例如 [Markdown 扩展](/docs/pages/install/existing-editor#markdown)中的 `insertContentAt()`。此类命令仍然接受分页视图中的位置。
+
+扩展也可以让命令改在分页视图上运行。有关此类命令以及命令传给插件的位置，请参阅[分页视图中的命令](/docs/pages/extension-behavior/custom-nodes/commands-on-pages)。
+
+## 在指定位置插入 [#insert-at-a-position]
+
+要在标题后插入段落，请在文档中找到标题，然后通过引擎发送更改：
+
+```ts
+import type { Node } from '@tiptap/pm/model'
+
+function endOfHeading(doc: Node, text: string): number | null {
+  let end: number | null = null
+
+  doc.descendants((node, position) => {
+    if (end === null && node.type.name === 'heading' && node.textContent === text) {
+      end = position + node.nodeSize
+    }
+  })
+
+  return end
+}
+
+const { engine } = editor.storage.pagination
+
+if (engine) {
+  const { doc, schema, tr } = engine.getSourceState()
+  const position = endOfHeading(doc, 'Payment')
+
+  if (position !== null) {
+    const paragraph = schema.nodeFromJSON({
+      type: 'paragraph',
+      content: [{ type: 'text', text: 'The rent is due on the first day of each month.' }],
+    })
+
+    engine.dispatchSourceTransaction(tr.insert(position, paragraph))
+  }
+}
+```
+
+此处请勿在 `editor.state.doc` 中查找位置，也不要将文档中的位置传给 `insertContentAt()`。否则，编辑器可能会更改错误的位置。
+
+## 来自服务器或 AI [#from-a-server-or-ai]
+
+要添加内容且不在用户的撤销历史中添加步骤，请使用 `applySourceTransaction()`。此处，`/api/summary` 以 Tiptap JSON 格式返回一个段落，函数会将它插入“Summary”标题下方。此函数使用了上例中的 `endOfHeading()`：
+
+```ts
+import type { Editor } from '@tiptap/core'
+
+async function addSummary(editor: Editor) {
+  const response = await fetch('/api/summary', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(editor.getJSON()),
+  })
+
+  if (!response.ok) {
+    throw new Error('The server returned no summary')
+  }
+
+  const summary = await response.json()
+
+  // The user may have left the page during the wait
+  if (editor.isDestroyed) {
+    return
+  }
+
+  const { engine } = editor.storage.pagination
+
+  if (!engine) {
+    return
+  }
+
+  // Find the position after the wait, because the user may have typed
+  const { doc, schema, tr } = engine.getSourceState()
+  const position = endOfHeading(doc, 'Summary')
+
+  if (position !== null) {
+    engine.applySourceTransaction(tr.insert(position, schema.nodeFromJSON(summary)))
+  }
+}
+```
+
+## 通过 NodeView [#from-a-nodeview]
+
+在 React NodeView 中，`updateAttributes()` 和 `deleteNode()` 照常工作，即使节点跨两页拆分也是如此。
+
+在不使用 React 的 NodeView 中，或要进行其他更改时，请使用 `sourceNodeOfView()` 将 `getPos()` 返回的位置转换为文档中的位置。如果节点跨页拆分，而您直接在 `getPos()` 返回的位置写入更改，编辑器可能会丢弃更改，且不发出警告。
+
+以下函数将合同的某项条款标记为已批准：
+
+```ts
+import type { Editor } from '@tiptap/core'
+
+function approveClause(editor: Editor, getPos: () => number | undefined) {
+  const { engine } = editor.storage.pagination
+  const positionInPages = getPos()
+
+  if (!engine || positionInPages === undefined) {
+    return
+  }
+
+  const clause = engine.sourceNodeOfView(positionInPages)
+
+  if (clause) {
+    const { tr } = engine.getSourceState()
+
+    engine.dispatchSourceTransaction(tr.setNodeAttribute(clause.pos, 'status', 'approved'))
+  }
+}
+```
+
+## 表格菜单 [#table-menu]
+
+使用 Table 扩展的命令构建菜单。这些命令会更改整个表格，即使它延续到下一页也是如此：
+
+```ts
+addRowButton.disabled = !editor.can().addRowAfter()
+
+addRowButton.addEventListener('click', () => {
+  editor.chain().focus().addRowAfter().run()
+})
+```
+
+在 `onTransaction` 中更新 `disabled`。
+
+要运行 `@tiptap/pm/tables` 中的函数或签名为 `(state, dispatch) => boolean` 的自定义函数，请用 `onSourceDocument()` 包装它。否则，该函数只能读取表格在单页上的部分：
+
+```ts
+import type { Command } from '@tiptap/pm/state'
+import { isInTable, moveTableRow, selectedRect } from '@tiptap/pm/tables'
+
+const moveRowUp: Command = (state, dispatch) => {
+  if (!isInTable(state)) {
+    return false
+  }
+
+  const { top } = selectedRect(state)
+
+  return top > 0 && moveTableRow({ from: top, to: top - 1 })(state, dispatch)
+}
+
+editor.chain().focus().onSourceDocument(moveRowUp).run()
+```
+
+## 在一个步骤中进行多项更改 [#several-changes-in-one-step]
+
+要让用户一次撤销多个命令，请在 `editor.chain()` 中将它们组合起来。作用于文档的命令和作用于分页视图的命令可以放在同一条调用链中。
+
+您也可以在 `editor.commands.command()` 的回调中组合它们。执行作用于文档的命令后，请写入 `props.tr`，避免写入之前读取的 `tr`。写入旧事务时，编辑器会丢弃更改，调用会返回 `false`。
+
+要依次尝试命令直到有一个成功，请在调用链中调用 `first()`，例如 `editor.chain().first(...).run()`。在 `editor.commands.first()` 中，即使调用返回 `true`，`insertContent()` 也可能没有写入任何内容。
+
+## 编辑未生效 [#an-edit-does-nothing]
+
+命令可能返回了 `false`，[命令](/docs/pages/api-reference/commands)中列出了原因。否则，请在浏览器控制台中查找以 `[pagination]` 开头的警告。如果 Pages 无法将分页视图中的编辑同步应用到文档中，就会拒绝此次编辑。
+
+要读取最近一次编辑被拒绝的原因，请调用：
+
+```ts
+editor.storage.pagination.engine?.getDiagnostics().lastRefusedReason
+```
+
+要修正此次编辑，请按照[在指定位置插入](#insert-at-a-position)中的方式，在 `engine.getSourceState()` 上构建编辑操作。
+
+以下调用也无法生效：
+
+- **通过按钮调用 `updateAttributes()`**，且光标位于节点延续到下一页的部分时。请在[自定义命令](/docs/pages/extension-behavior/custom-nodes#let-the-user-choose)中调用它。
+- **带有 `applyPasteRules` 的 `insertContent()`**，它会插入文本，但不会设置格式。请在扩展通过 `addCommands()` 添加的命令中调用它。
+- **粘贴规则中的 Pages 命令**，例如 `insertPageBreak()`。请改为通过 `commands.insertContentAt(range, { type: 'pageBreak' })` 插入节点。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/positions-and-events/writing.md. Change it there: the next sync overwrites edits made here. */}

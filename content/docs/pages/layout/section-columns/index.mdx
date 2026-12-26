@@ -1,0 +1,110 @@
+---
+title: 节内分栏
+description: 让文本在两栏或多栏之间接续排版，自定义栏宽、间距和分隔线，并恢复为单栏。
+keywords:
+  - newspaper columns
+  - multi-column
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 节内分栏 | Tiptap Pages 文档
+  description: 让文本在两栏或多栏之间接续排版，自定义栏宽、间距和分隔线，并恢复为单栏。
+  category: 页面
+---
+
+<Intro>
+像报纸一样，让一段文字分两栏或多栏连续排版。填满一栏后，Pages 会在下一栏接着排版。若要将多个块并排放置，供用户逐个填写，请改用即将推出的 [Columns 扩展](/docs/pages/extension-behavior/columns)。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationSectionColumns" caption={<>在此演示中，选中几个段落，将它们分为两栏并添加分隔线。</>} />
+
+## 两栏 [#two-columns]
+
+要将选中的段落排成两栏，请调用：
+
+```ts
+editor.chain().focus().setSectionColumns({ count: 2, gaps: null, rule: false, widths: null }).run()
+```
+
+命令需要全部四个[字段](#fields-of-the-columns)。`null` 表示使用默认的半英寸间距，各栏等宽。
+
+命令会让选中的段落在同一页内单独成[节](/docs/pages/layout/sections)，之后的文本仍保留原来的分栏。如果未选中内容，命令会为光标所在的整节设置分栏。
+
+在文档末尾，Pages 会先将第一栏填到页底，再开始下一栏。要让各栏等长，请将光标放在末尾并调用 `insertSectionBreak('continuous')`。
+
+## 栏宽、间距和分隔线 [#widths-gap-and-line]
+
+要调整光标所在位置的分栏，请使用以下函数。它会保留未传入的字段，但如果传入新的 `count`，各栏会恢复等宽：
+
+```ts
+import { cmToPixels } from '@tiptap-pro/extension-pagination'
+import type { PageColumns } from '@tiptap-pro/extension-pagination'
+
+function changeColumns(columns: Partial<PageColumns>) {
+  const { engine } = editor.storage.pagination
+
+  if (engine) {
+    editor.commands.setSectionSetup(engine.getActiveSectionIndex(), { columns })
+  }
+}
+
+// The first column is half as wide as the second
+changeColumns({ widths: [1, 2] })
+
+// 2 cm between the columns
+changeColumns({ gaps: [cmToPixels(2)] })
+
+// A line in every gap
+changeColumns({ rule: true })
+```
+
+如果分为三栏，请传入三个宽度和两个间距。数量不符时不会发生任何更改。
+
+## 下一栏 [#next-column]
+
+要让文本从下一栏顶部接着排版，请将光标放到需要换栏的位置并调用：
+
+```ts
+editor.chain().focus().insertColumnBreak().run()
+```
+
+在最后一栏中，分栏符会将文本移至下一页。Mac 上的快捷键为 Cmd+Shift+Enter，其他平台为 Ctrl+Shift+Enter。与输入文字一样，插入分栏符也会替换选中的文本。用户在分栏符紧后方按 Backspace 时，编辑器会移除该分栏符。
+
+在表格、代码块、页眉或页脚中，此命令不会添加任何内容，并会返回 `false`。在其他一些位置，此命令会添加分栏符，但 Pages 会[忽略它](/docs/pages/layout/breaks#a-break-has-no-effect)。
+
+## 恢复单栏 [#back-to-one-column]
+
+要将光标所在的节恢复为单栏，请调用[栏宽、间距和分隔线](#widths-gap-and-line)中的函数：
+
+```ts
+changeColumns({ count: 1 })
+```
+
+要在光标处结束分栏，并在同一页中继续单栏排版，请先开始新的一节：
+
+```ts
+const { engine } = editor.storage.pagination
+
+// Without pages, only the break would be added
+if (
+  engine?.getSetup() &&
+  editor.state.selection.empty &&
+  editor.commands.insertSectionBreak('continuous')
+) {
+  changeColumns({ count: 1 })
+}
+```
+
+## 分栏字段 [#fields-of-the-columns]
+
+| 字段    | 类型               | 描述                                                                                          |
+| -------- | ------------------ | ---------------------------------------------------------------------------------------------------- |
+| `count`  | `number`           | 栏数，最多为 64。命令会拒绝页面容纳不下的栏数                      |
+| `widths` | `number[] \| null` | 每栏用一个数字表示其所占比例。`null` 使各栏等宽                                           |
+| `gaps`   | `number[] \| null` | 相邻两栏之间的间距，以像素为单位。若栏宽过窄，Pages 会缩小间距 |
+| `rule`   | `boolean`          | 是否在每处间隔中绘制分隔线                                                                  |
+
+每栏宽度至少为 1.27 厘米。要更改此值，请设置 [`minColumnWidth` 选项](/docs/pages/api-reference/options)。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/layout/section-columns/README.md. Change it there: the next sync overwrites edits made here. */}

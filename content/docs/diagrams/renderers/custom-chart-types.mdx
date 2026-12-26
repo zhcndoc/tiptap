@@ -1,0 +1,99 @@
+---
+title: '注册您自己的图表类型'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '注册您自己的图表类型 | Tiptap 图表文档'
+  description: '注册自己的图表类型，例如瀑布图。'
+  category: 图表
+---
+
+图表类型是图表存储在 `spec.type` 中的 ID，例如 `bar`。要添加自己的类型，请通过 `chartTypes` 选项注册，并将它列在绘制该类型的渲染器的 `types` 中。
+
+## 快速入门 [#quick-start]
+
+以下代码添加一张由自定义渲染器绘制的弦图。`chordSvg(input)` 表示由您编写的代码，用于将 `chartLinks(input.data)` 绘制成独立的 SVG 标记：
+
+```ts
+import { Diagrams, type ChartRenderer, type ChartRenderInput } from '@tiptap-pro/extension-diagrams'
+import { echartsRenderer } from '@tiptap-pro/extension-diagrams/echarts'
+
+const chordRenderer: ChartRenderer = {
+  id: 'chord',
+  label: 'Chord',
+  types: ['chord'],
+  mount(target, input) {
+    const draw = (next: ChartRenderInput) => {
+      const svg = new DOMParser().parseFromString(chordSvg(next), 'image/svg+xml').documentElement
+      target.replaceChildren(target.ownerDocument.importNode(svg, true))
+    }
+    draw(input)
+    return { update: draw, destroy: () => target.replaceChildren() }
+  },
+  async toSVG(input) {
+    return chordSvg(input)
+  },
+}
+
+Diagrams.configure({
+  renderers: [echartsRenderer(), chordRenderer],
+  chartTypes: [
+    {
+      id: 'chord',
+      label: 'Chord',
+      shape: 'graph',
+      word: 'image',
+      description: 'Flows between groups drawn around a circle: from, to and how much.',
+    },
+  ],
+})
+```
+
+渲染器的其余内容请参阅[成员](/docs/diagrams/renderers/custom#members)。
+
+## 图表类型的字段 [#fields-of-a-chart-type]
+
+`chartTypes` 接受由以下对象构成的数组，默认为 `[]`：
+
+| 字段         | 类型                                                                        | 描述                                                                                      |
+| ------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `id`          | `string`                                                                    | 存储在 `spec.type` 中：最多 64 个字符，可以是字母、数字、`_` 和 `-`。其他 ID 会被略过             |
+| `label`       | `string`                                                                    | 用于菜单                                                                                       |
+| `shape`       | `'cartesian' \| 'radial' \| 'single' \| 'hierarchy' \| 'matrix' \| 'graph'` | 数据布局，也用于[快速输入框](/docs/diagrams/data/quick-input)中的示例数据行        |
+| `word`        | `'chart' \| 'table' \| 'image'`                                             | 必填。在 Word 中的形式。请使用 `'image'`，参阅 [Word 图表和表格](/docs/diagrams/renderers/custom-chart-types#word-charts-and-tables) |
+| `description` | `string`                                                                    | 可选。提供给 AI 模型的一句话说明                                                           |
+
+`shape` 的数据布局：
+
+| `shape`     | 列和行                                       | 内置类型示例 |
+| ----------- | ------------------------------------------------------ | --------------------------- |
+| `cartesian` | 一列标签和一个或多个系列                  | line, bar, radar, combo     |
+| `radial`    | 一列标签和一个系列，表示整体的各个部分    | pie, funnel                 |
+| `single`    | 单个值                                              | gauge                       |
+| `hierarchy` | 用路径作为标签，例如 `A / B`，每个叶节点对应一个值 | treemap, tree               |
+| `matrix`    | 网格中的词语，例如谁负责哪项工作                 | matrix                      |
+| `graph`     | 来源列、目标列和每个连接的值  | sankey, network             |
+
+如果没有编辑器注册某个类型，文档仍会保留它，并按 `cartesian` 读取。
+
+### Word 图表和表格 [#word-charts-and-tables]
+
+只有内置类型支持 Word 图表和表格。自定义类型在 Word 中会变成图片，即使设置 `word: 'chart'` 或 `'table'` 也是如此，参阅[导出](/docs/diagrams/export)。
+
+## 注册类型出现的地方 [#where-a-registered-type-appears]
+
+已注册的类型与内置类型一样，会在以下位置提供：
+
+- 在用来输入图表行的[快速输入框](/docs/diagrams/data/quick-input)中键入 `:::` 后，
+- 通过 [`setDiagramInputType`](/docs/diagrams/data/quick-input#setdiagraminputtype) 命令，
+- 通过[工具](/docs/diagrams/guides/ai)和 [`editor.storage.diagrams.describeCapabilities()`](/docs/diagrams/api-reference/storage) 向 AI 模型提供，包括 `id`、`label`、`shape` 和 `description`。如果条目使用内置 ID，就会替换相应类型的定义，例如它的标签。
+
+## 像内置类型一样读取行 [#reading-rows-like-the-built-in-types]
+
+`@tiptap-pro/extension-diagrams` 中的这些函数会像内置类型一样读取 `input.data`：
+
+| 函数               | 读取行的方式与此类型相同 | 返回值                                                                               |
+| ---------------------- | --------------- | ------------------------------------------------------------------------------------- |
+| `chartHierarchy(data)` | `hierarchy`     | 根据 `Europe / Germany` 这样的路径生成的 `{ name, path, value, total, children }` 树 |
+| `chartLinks(data)`     | `graph`         | `{ nodes, links }`，每行表示两端不同的一个连接，值默认为 1        |

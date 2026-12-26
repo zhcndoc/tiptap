@@ -1,0 +1,87 @@
+---
+title: '粘贴'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '粘贴 | Tiptap 图表文档'
+  description: '当您将 Mermaid、draw.io XML 或 BPMN XML 粘贴到文档中时，扩展程序会将文本转换为图表或流程图。'
+  category: 图表
+---
+
+用户将 Mermaid、draw.io XML 或 BPMN XML 粘贴到文档中时，扩展会将文本转换为图表或示意图。粘贴到选中图表的数据行则会成为它的新数据。[第一张图表](/docs/diagrams/getting-started/install#a-first-chart)中的编辑器无需额外配置就能实现这些功能。
+
+<HeaderDemo viewer view="preview" isLarge path="/Extensions/DiagramsPasteDetection" isPro />
+
+## 粘贴的文本将变为 [#what-pasted-text-becomes]
+
+Mermaid 是一种用文本描述图表和示意图的语言。粘贴的文本会转换为：
+
+| 粘贴的文本                                                                       | 转换结果                                                                                                                                |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 符合[图表语法](/docs/diagrams/data/chart-syntax)的数据行，或至少包含两列的 CSV | 不生成图表，粘贴效果与未使用此扩展时相同。可通过 [`insertFromText`](/docs/diagrams/data/pasting#insertfromtext) 或快速输入框将它们转换为图表 |
+| `pie` 或 `sankey-beta` 等 Mermaid 图表                                   | 图表（[`importMermaidChart`](/docs/diagrams/charts/overview#importmermaidchart)）                                                               |
+| 其他任何 Mermaid 类型                                                            | 示意图（[格式](/docs/diagrams/flow-diagrams/formats#mermaid-diagrams)）                                                                         |
+| draw.io XML 或 BPMN XML                                                           | 示意图（[格式](/docs/diagrams/flow-diagrams/formats)）                                                                                          |
+| 选中图表时从电子表格复制的数据行                                | 该图表的新数据，参阅[粘贴到选中的图表](/docs/diagrams/data/pasting#onto-a-selected-chart)                                                             |
+| 将任意内容粘贴进代码块                                                       | 原样保留文本                                                                                                                    |
+
+## 如何读取粘贴的文本 [#how-pasted-text-is-read]
+
+扩展能够识别粘贴的纯 Mermaid 文本、包在 ` ```mermaid ` 围栏中的内容，或语言为 `mermaid` 的代码块。纯 Mermaid 文本需要在首行写明类型（例如 `flowchart`），并且必须包含多行，这样以“pie”开头的句子仍会保留为普通句子。
+
+包含已保存流程图源码的代码块可通过 [`convertCodeBlockToDiagram`](/docs/diagrams/flow-diagrams/overview#convertcodeblocktodiagram) 或 [Mod-Enter](/docs/diagrams/data/quick-input#mod-enter-in-a-code-block) 转换为流程图。
+
+## 检测您自己的字段中的文本 [#detecting-text-in-a-field-of-your-own]
+
+要了解编辑器之外您自己的字段中的文本将变成什么，请调用 `detectDiagramInput`。
+
+### detectDiagramInput
+
+`detectDiagramInput(text, options?)` 返回 `{ kind, source }` 或 `null`。
+
+```ts
+import { detectDiagramInput } from '@tiptap-pro/extension-diagrams'
+
+const detected = detectDiagramInput(text)
+if (detected?.kind === 'mermaid-diagram')
+  editor.commands.insertFlowDiagram({ source: detected.source })
+```
+
+| `kind`              | 文本                                                                                               | 要调用的命令                                                |
+| ------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `'mermaid-chart'`   | 至少包含一行数据的 Mermaid 图表，例如 `pie` 或 `sankey-beta`                             | `importMermaidChart({ source })`                               |
+| `'mermaid-diagram'` | 其他任何[Mermaid 类型](/docs/diagrams/flow-diagrams/overview#mermaid-kinds)，占多行或位于围栏内 | `insertFlowDiagram({ source })`                                |
+| `'drawio'`          | `<mxfile>` 或 `<mxGraphModel>`                                                                  | `insertFlowDiagram({ source, format: 'drawio' })`              |
+| `'bpmn'`            | BPMN 2.0 `<definitions>`                                                                           | `insertFlowDiagram({ source, format: 'bpmn' })`                |
+| `'chart-syntax'`    | 带有分隔符的图表语法或 CSV 数据行，至少包含两列，不接受单列  | `insertChartFrom({ format: 'chart-syntax', content: source })` |
+
+- `source` 是去掉首尾空白和 ` ```mermaid ` 围栏的文本。
+- 一个句子、一个单独的 Mermaid 关键字和无法读取的 XML 返回 `null`。
+- 如果设置 `delimiters` 或 `decimalSeparator` 选项，请传递与第二个参数相同的值：`detectDiagramInput(text, { delimiters, decimalSeparator })`。
+- `insertFromText` 适用于所有 `kind`。粘贴适用于除 `'chart-syntax'` 之外的所有类型。
+
+## 到选定的图表上 [#onto-a-selected-chart]
+
+电子表格应用会将数据行复制为用制表符分隔的文本行。粘贴的内容需要有表头、至少一行数据，并且每一行都含有制表符，才会被视为数据行。以逗号分隔的文本或单行文本会照常粘贴，即使粘贴到选中的图表也是如此。
+
+- **选中图表时**，粘贴的行会替换其数据并保留图表规格，调用 [`updateChartFromGrid`](/docs/diagrams/data/overview#updatechartfromgrid)。
+- **当所选图表为只读时**，粘贴不会发生任何变化。
+- **在其他地方**，行将像没有扩展名一样粘贴。
+
+## 命令 [#commands]
+
+### insertFromText
+
+从文本插入图表或流程图。该命令使用 `detectDiagramInput` 识别文本，并采用编辑器的 `delimiters` 和 `decimalSeparator` 设置。与粘贴不同，它也能根据行数据创建图表。
+
+```ts
+editor.commands.insertFromText({ text: 'Month | Sales\nJan | 2\nFeb | 3' })
+```
+
+| 选项 | 类型     | 默认值       | 描述                     |
+| ------ | -------- | ------------- | ------------------------------- |
+| `text` | `string` | 必填      | 要粘贴的原始文本 |
+| `pos`  | `number` | 选区 | 插入位置       |
+
+文本既不是图表数据也不是流程图源码时，返回 `false`。

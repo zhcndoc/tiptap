@@ -1,0 +1,405 @@
+---
+title: 导出自定义样式到 .docx
+tags:
+  - type: start
+  - type: beta
+meta:
+    title: 导出样式 | Tiptap 转换
+    description: 了解如何在我们的文档中将 Tiptap JSON 中的自定义样式导出到 DOCX。
+    category: 转换
+---
+
+
+## 要求 [#requirements]
+
+<Accordions>
+    <Accordion title="1. 启用试用或订阅">
+        在您的账户中开始[免费试用](https://cloud.tiptap.dev/v2?trial=true)或[订阅 Start 套餐](https://cloud.tiptap.dev/v2/billing)。
+    </Accordion>
+    <Accordion title="2. 从私有注册表安装">
+        要安装此前端扩展，请按照[设置指南](/docs/v2/guides/pro-extensions)在 Tiptap 的私有 npm 注册表中完成身份验证。
+    </Accordion>
+</Accordions>
+
+在导出为 `DOCX` 时，您可以定义将应用于导出文档的自定义样式。这在您想要跨文档保持一致的外观和感觉时非常有用。
+
+```ts
+// Import the ExportDocx extension
+import { ExportDocx } from '@tiptap-pro/extension-export-docx'
+
+const editor = new Editor({
+  extensions: [
+    // Other extensions ...
+    ExportDocx.configure({
+      onCompleteExport: (result: string | Buffer<ArrayBufferLike> | Blob | Stream) => {}, // required
+      styleOverrides: { // Style overrides
+        paragraphStyles: [
+          // Heading 1 style override
+          {
+            id: 'Heading1',
+            name: 'Heading 1',
+            basedOn: 'Normal',
+            next: 'Normal',
+            quickFormat: true,
+            run: {
+              font: 'Aptos',
+              size: pointsToHalfPoints(16),
+              bold: true,
+              color: 'FF0000',
+            },
+            paragraph: {
+              spacing: {
+                before: pointsToTwips(12),
+                after: pointsToTwips(6),
+                line: lineHeightToDocx(1.15),
+              },
+            },
+          },
+        ]
+      }
+    }),
+    // Other extensions ...
+  ],
+  // Other editor settings ...
+})
+```
+
+
+在上面的示例中 ☝️，我们导出了一份带有自定义 `Heading 1` 样式的文档。该样式基于 `Normal` 样式，使用红色和 `Aptos` 字体。段前间距设为 `12pt`，段后间距设为 `6pt`。行高设为 `1.15`。
+
+你还可以为其他元素创建自定义样式，如 `Heading 2`、`Heading 3`、`List Bullet`、`List Number` 等。`paragraphStyles` 数组接受具有以下属性的对象数组：
+
+### 段落样式对象 [#paragraph-style-object]
+
+`paragraphStyle` 对象接受以下属性：
+
+| 属性      | 类型    | 描述                                                       |
+|---------------|---------|-------------------------------------------------------------------|
+| `id`          | `string`  | 样式的唯一标识符。                                  |
+| `name`        | `string`  | 样式的显示名称。                                        |
+| `basedOn`     | `string`  | 此样式所基于的基础样式（例如 `Normal`）。      |
+| `next`        | `string`  | 应用于后续段落的样式。                    |
+| `quickFormat` | `boolean` | 如果为 `true`，该样式会出现在快速格式菜单中。            |
+| `run`         | `object`  | 定义文本格式（字体、大小、颜色、加粗等）。          |
+| `paragraph`   | `object`  | 定义段落格式（间距、对齐、边框等）。 |
+
+### Run 样式属性 [#run-style-properties]
+
+来自 `paragraphStyle` 的 `run` 对象接受以下属性：
+
+| 属性              | 类型           | 描述                                                             |
+|-----------------------|----------------|-------------------------------------------------------------------------|
+| `font`                | `string`         | 文本的字体族。                                               |
+| `size`                | `number`         | 以半磅为单位的字体大小（例如，16 磅 = 32）。                        |
+| `bold`                | `boolean`        | 设置为 `true` 以将文本加粗。                                    |
+| `italics`             | `boolean`        | 设置为 `true` 以显示斜体文本。                                          |
+| `color`               | `string`         | 十六进制格式的文本颜色（例如，`FF0000` 表示红色。无需 #）。      |
+| `kern`                | `number`         | 以磅为单位调整字符之间的间距。                       |
+| `effect`              |                | 可应用的特殊文本效果。                               |
+| `emphasisMark`        | `string`         | 显示在文本上方或下方的强调标记。（如 `dot`）            |
+| `smallCaps`           | `boolean`        | 设置为 `true` 以小型大写显示文本。                        |
+| `allCaps`             | `boolean`        | 设置为 `true` 以全大写显示文本。                         |
+| `strike`              | `boolean`        | 设置为 `true` 以应用单删除线。                          |
+| `doubleStrike`        | `boolean`        | 设置为 `true` 以应用双删除线。                          |
+| `subScript`           | `boolean`        | 设置为 `true` 以显示下标文本。                                       |
+| `superScript`         | `boolean`        | 设置为 `true` 以显示上标文本。                                     |
+| `highlight`           |                | 高亮颜色（预定义值）。                                    |
+| `characterSpacing`    | `number`         | 以 TWIP 为单位调整字符之间的间距（……我们知道，TWIP 对吧？     |
+| `shading`             | `object`              | 为文本应用背景底纹。                                 |
+| `shading` → `type`    | `ShadingType`         | 底纹类型（`clear`、`solid`、`horizontalStripe` 等）。          |
+| `shading` → `fill`    | `string`         | 十六进制格式的底纹填充颜色（例如，红色为 `FF0000`）。          |
+| `shading` → `color`   | `string`         | 十六进制格式的底纹颜色（例如，红色为 `FF0000`）。               |
+| `scale`               | `number`         | 调整文本宽度（按百分比）。                        |
+| `underline`           | `object` | 下划线样式，指定 `color` 和 `type` 等属性，或者使用空对象表示简单下划线。  |
+| `underline` → `color` | `string`         | 十六进制格式的下划线颜色（例如，`FF0000` 表示红色。无需 #）。 |
+| `underline` → `type`  | `UnderlineType`         | 下划线类型（`single`、`double` 或 `thick`）                      |
+
+有关更高级的样式选项和详细用法，你可以参考我们包中暴露的 `IRunStylePropertiesOptions` 类型，或参考 [docx 文档](https://docx.js.org/#/usage/styling-with-js)。
+
+### 段落样式属性 [#paragraph-style-properties]
+
+来自 `paragraphStyle` 的 `paragraph` 对象接受以下属性：
+
+| 属性                  | 类型    | 描述                                                              |
+|---------------------------|---------|--------------------------------------------------------------------------|
+| `spacing`                 | `object`  | 控制间距：如 `before`、`after` 和 `line` 等属性。         |
+| `alignment`               | `string`  | 设置段落对齐方式（`left`、`center`、`right` 或 `justify`）。      |
+| `border`                  | `object`  | 定义段落周围的边框（上、下、左、右）。         |
+| `shading`                 | `object`  | 为段落应用背景底纹。                             |
+| `indent`                  | `object`  | 指定缩进（首行、悬挂、左、右）。                |
+| `contextualSpacing`       | `boolean` | 如果为 `true`，会减少相同样式段落之间的间距。         |
+| `keepNext`                | `boolean` | 保持此段落与下一段在同一页。                       |
+| `keepLines`               | `boolean` | 保持段落的所有行在同一页上。              |
+| `outlineLevel`            | `number`  | 设置用于文档组织的大纲级别（通常为 1–9）。        |
+| `thematicBreak`           | `number`  | 设置为 `true` 时添加水平分隔线。                         |
+| `rightTabStop`            | `number`  | 以 twip 为单位设置右制表位的位置。                        |
+| `leftTabStop`             | `number`  | 以 twip 为单位设置左制表位的位置。                         |
+| `numbering`               | `object`  | 控制编号设置（例如，引用、级别、自定义格式）。 |
+| `numbering` → `reference` | `string`       | 编号样式引用 ID。                                        |
+| `numbering` → `level`     | `number`        | 编号层级中的级别（从 0 开始）。                          |
+| `spacing`                 | `object`        | 控制段落的间距。                                   |
+| `spacing` → `before`      | `number`        | 段前间距。                                              |
+| `spacing` → `after`       | `number`        | 段后间距。                                               |
+| `spacing` → `line`        | `number`        | 段内行距。                                       |
+| `spacing` → `lineRule`    | `LineRuleType`       | 定义行距的计算方式。                              |
+
+有关更高级的样式选项和详细用法，你可以参考我们包中暴露的 `IParagraphStylePropertiesOptions` 类型，或参考 [docx 文档](https://docx.js.org/#/usage/styling-with-js)。
+
+## Tiptap 的默认导出样式 [#tiptaps-export-default-styles]
+
+Tiptap 为导出的文档提供了合理的默认样式，但你可以通过提供自己的自定义样式来覆盖这些样式。这使你可以在整个文档中创建一致的外观和感觉。
+
+```ts
+{
+  paragraphStyles: [
+    // Normal style (default for most paragraphs)
+    {
+      id: 'Normal',
+      name: 'Normal',
+      run: {
+        font: 'Aptos',
+        size: pointsToHalfPoints(11),
+      },
+      paragraph: {
+        spacing: {
+          before: 0,
+          after: pointsToTwips(10),
+          line: lineHeightToDocx(1.15),
+        },
+      },
+    },
+    // List Paragraph style (used for bullets and numbering)
+    {
+      id: 'ListParagraph',
+      name: 'List Paragraph',
+      basedOn: 'Normal',
+      quickFormat: true,
+      run: {
+        font: 'Aptos',
+        size: pointsToHalfPoints(11),
+      },
+      paragraph: {
+        spacing: {
+          before: 0,
+          after: pointsToTwips(2),
+          line: lineHeightToDocx(1),
+        },
+      },
+    },
+    // Heading 1 style
+    {
+      id: 'Heading1',
+      name: 'Heading 1',
+      basedOn: 'Normal',
+      next: 'Normal',
+      quickFormat: true,
+      run: {
+        font: 'Aptos Light',
+        size: pointsToHalfPoints(16),
+        bold: true,
+        color: '2E74B5',
+      },
+      paragraph: {
+        spacing: {
+          before: pointsToTwips(12),
+          after: pointsToTwips(6),
+          line: lineHeightToDocx(1.15),
+        },
+      },
+    },
+    // Heading 2 style
+    {
+      id: 'Heading2',
+      name: 'Heading 2',
+      basedOn: 'Normal',
+      next: 'Normal',
+      quickFormat: true,
+      run: {
+        font: 'Aptos Light',
+        size: pointsToHalfPoints(14),
+        bold: true,
+        color: '2E74B5',
+      },
+      paragraph: {
+        spacing: {
+          before: pointsToTwips(12),
+          after: pointsToTwips(6),
+          line: lineHeightToDocx(1.15),
+        },
+      },
+    },
+    // Heading 3 style
+    {
+      id: 'Heading3',
+      name: 'Heading 3',
+      basedOn: 'Normal',
+      next: 'Normal',
+      quickFormat: true,
+      run: {
+        font: 'Aptos',
+        size: pointsToHalfPoints(13),
+        bold: true,
+        color: '2E74B5',
+      },
+      paragraph: {
+        spacing: {
+          before: pointsToTwips(12),
+          after: pointsToTwips(6),
+          line: lineHeightToDocx(1.15),
+        },
+      },
+    },
+    // Heading 4 style
+    {
+      id: 'Heading4',
+      name: 'Heading 4',
+      basedOn: 'Normal',
+      next: 'Normal',
+      quickFormat: true,
+      run: {
+        font: 'Aptos',
+        size: pointsToHalfPoints(12),
+        bold: true,
+        color: '2E74B5',
+      },
+      paragraph: {
+        spacing: {
+          before: pointsToTwips(12),
+          after: pointsToTwips(6),
+          line: lineHeightToDocx(1.15),
+        },
+      },
+    },
+    // Heading 5 style
+    {
+      id: 'Heading5',
+      name: 'Heading 5',
+      basedOn: 'Normal',
+      next: 'Normal',
+      quickFormat: true,
+      run: {
+        font: 'Aptos',
+        size: pointsToHalfPoints(11),
+        bold: true,
+        color: '2E74B5',
+      },
+      paragraph: {
+        spacing: {
+          before: pointsToTwips(12),
+          after: pointsToTwips(6),
+          line: lineHeightToDocx(1.15),
+        },
+      },
+    },
+    // Title style
+    {
+      id: 'Title',
+      name: 'Title',
+      basedOn: 'Normal',
+      next: 'Normal',
+      quickFormat: true,
+      run: {
+        font: 'Aptos Light',
+        size: pointsToHalfPoints(22),
+        bold: true,
+        color: '000000',
+      },
+      paragraph: {
+        alignment: AlignmentType.CENTER,
+        spacing: {
+          before: 0,
+          after: 0,
+          line: lineHeightToDocx(1.15),
+        },
+      },
+    },
+    // Subtitle style
+    {
+      id: 'Subtitle',
+      name: 'Subtitle',
+      basedOn: 'Normal',
+      next: 'Normal',
+      quickFormat: true,
+      run: {
+        font: 'Aptos Light',
+        size: pointsToHalfPoints(16),
+        italics: true,
+        color: '666666',
+      },
+      paragraph: {
+        alignment: AlignmentType.CENTER,
+        spacing: {
+          before: 0,
+          after: 0,
+          line: lineHeightToDocx(1.15),
+        },
+      },
+    },
+    // Quote style (typically for indented, italic text)
+    {
+      id: 'Quote',
+      name: 'Quote',
+      basedOn: 'Normal',
+      quickFormat: true,
+      run: {
+        font: 'Aptos',
+        italics: true,
+      },
+      paragraph: {
+        alignment: AlignmentType.CENTER,
+        spacing: {
+          before: pointsToTwips(10),
+          after: pointsToTwips(10),
+          line: lineHeightToDocx(1.15),
+        },
+      },
+    },
+    // Intense Quote style (more pronounced indentation)
+    {
+      id: 'IntenseQuote',
+      name: 'Intense Quote',
+      basedOn: 'Normal',
+      quickFormat: true,
+      run: {
+        font: 'Aptos',
+        italics: true,
+        color: '444444',
+      },
+      paragraph: {
+        alignment: AlignmentType.CENTER,
+        spacing: {
+          before: pointsToTwips(10),
+          after: pointsToTwips(10),
+          line: lineHeightToDocx(1.15),
+        },
+      },
+    },
+    // No Spacing style (no extra space before or after paragraphs)
+    {
+      id: 'NoSpacing',
+      name: 'No Spacing',
+      basedOn: 'Normal',
+      quickFormat: true,
+      paragraph: {
+        spacing: {
+          before: 0,
+          after: 0,
+          line: lineHeightToDocx(1),
+        },
+      },
+    },
+    // Hyperlink style
+    {
+      id: 'Hyperlink',
+      name: 'Hyperlink',
+      basedOn: 'Normal',
+      run: {
+        color: '0563C1',
+        underline: {
+          type: 'single',
+        },
+      },
+    },
+  ],
+}
+```

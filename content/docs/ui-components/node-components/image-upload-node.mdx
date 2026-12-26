@@ -1,0 +1,110 @@
+---
+title: 图片上传节点
+meta:
+  title: 图像上传节点 | Tiptap UI 组件
+  description: 集成一个节点 UI 组件，可以在您的 Tiptap 编辑器中添加图像上传功能。更多内容请参见文档！
+  category: UI 组件
+component:
+  name: 图像上传节点
+  description: 通过节点 UI 组件上传图像
+  type: node-component
+  isFree: true
+  isCloud: false
+  isOpen: true
+  isNew: false
+  icon: ImageUp
+tags:
+  - type: mit
+---
+
+
+一个可以在 Tiptap 编辑器中直接上传图像的节点，提供拖放界面和进度跟踪。
+
+<CodeDemo isScrollable src="https://template.tiptap.dev/preview/tiptap-node/image-upload-node" />
+
+## 安装 [#installation]
+
+你可以通过 Tiptap CLI 添加该节点组件
+
+```bash
+npx @tiptap/cli@latest add image-upload-node
+```
+
+## 使用 [#usage]
+
+示例使用 StarterKit 和 `@tiptap/extension-image`。使用示例前，请先在项目中安装图像扩展。
+
+```tsx
+'use client'
+
+import * as React from 'react'
+import { useEditor, EditorContent } from '@tiptap/react'
+import { ImageUploadNode } from '@/components/tiptap-node/image-upload-node'
+import { Image } from '@tiptap/extension-image'
+import { StarterKit } from '@tiptap/starter-kit'
+import { MAX_FILE_SIZE, handleImageUpload } from '@/lib/tiptap-utils'
+
+import '@/components/tiptap-node/image-upload-node/image-upload-node.scss'
+
+export default function EditorWithImageUpload() {
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [
+      StarterKit,
+      Image,
+      ImageUploadNode.configure({
+        accept: 'image/*',
+        maxSize: MAX_FILE_SIZE,
+        limit: 3,
+        upload: handleImageUpload,
+        onError: (error) => console.error('Upload failed:', error),
+      }),
+    ],
+    content: '<p>Try uploading an image!</p>',
+  })
+
+  React.useEffect(() => {
+    if (!editor) {
+      return
+    }
+
+    editor.chain().focus().setImageUploadNode().run()
+  }, [editor])
+
+  return <EditorContent editor={editor} />
+}
+```
+
+内置的 `handleImageUpload` 会模拟进度并返回占位 URL。请提供自己的 `upload` 函数，将文件发送到存储服务并返回其 URL。
+
+## 选项 [#options]
+
+| 名称      | 类型                                                                                | 默认值    | 描述                                  |
+| --------- | ----------------------------------------------------------------------------------- | ---------- | -------------------------------------------- |
+| accept    | string                                                                              | 'image/\*' | 可接受的上传文件类型             |
+| limit     | number                                                                              | 1          | 可上传文件的最大数量 |
+| maxSize   | number                                                                              | 0          | 文件的最大大小（以字节为单位，0 表示无限制） |
+| upload    | `(file: File, onProgress?: (event: { progress: number }) => void, abortSignal?: AbortSignal) => Promise<string>` | undefined  | 处理上传过程的函数        |
+| onError   | (error: Error) => void                                                              | undefined  | 上传错误的回调                   |
+| onSuccess | (url: string) => void                                                               | undefined  | 上传成功后的回调              |
+
+## 特性 [#features]
+
+- 拖放文件上传
+- 文件大小验证
+- 上传进度跟踪
+- 文件类型过滤
+- 可中止的上传
+- 上传过程中的视觉反馈
+- 上传后与图像节点的无缝替换
+
+## 需求 [#requirements]
+
+使用的参考组件
+
+- `close-icon`（图标）
+
+开源功能(这些扩展为必需)：
+
+- `@tiptap/react`
+- [`@tiptap/extension-image`](/docs/editor/extensions/nodes/image)（推荐以实现完整功能）

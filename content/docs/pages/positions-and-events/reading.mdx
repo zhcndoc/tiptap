@@ -1,0 +1,197 @@
+---
+title: 读取页面信息
+description: 显示“第 3 页，共 12 页”，跳转到页面或标题，查找评论所在的页，并获取某一页的文本。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 读取页面信息 | Tiptap Pages 文档
+  description: 显示“第 3 页，共 12 页”，跳转到页面或标题，查找评论所在的页，并获取某一页的文本。
+  category: 页面
+---
+
+<Intro>
+在状态栏中显示当前页、跳转到标题或获取某一页的文本。
+</Intro>
+
+## 当前页和总页数 [#current-page-and-page-count]
+
+以下函数会为光标所在页返回“第 3 页，共 12 页”这样的文本。它会查询引擎，即 Pages 中负责文档排版的部分：
+
+```ts
+import type { Editor } from '@tiptap/core'
+
+function pageStatus(editor: Editor) {
+  const { engine } = editor.storage.pagination
+
+  return engine ? `Page ${engine.getActivePageIndex() + 1} of ${engine.getPageCount()}` : ''
+}
+```
+
+请在 `onChange` 中调用它，文本、页面或光标发生变化时都会触发该事件。`statusElement` 是应用中的一个元素：
+
+```ts tab="Vanilla"
+const editor = createPaginationEditor({
+  element,
+  extensions,
+  content,
+  onChange: editor => {
+    statusElement.textContent = pageStatus(editor)
+  },
+})
+```
+
+```tsx tab="React"
+const [status, setStatus] = useState('')
+
+const { editor } = usePaginationEditor({
+  extensions,
+  content,
+  onChange: editor => setStatus(pageStatus(editor)),
+})
+```
+
+在长文档中，总页数最初是估算值。要在确定总页数之前隐藏它，请参阅[最终页数](/docs/pages/guides/long-documents#final-page-count)。
+
+## 跳转到页面或标题 [#jump-to-a-page-or-heading]
+
+要滚动到第 3 页并将光标放在那里，请传入从 0 开始计数的页面索引：
+
+```ts
+editor.storage.pagination.engine?.revealPage(2)
+```
+
+要构建大纲，请收集标题，并在用户点击时跳转到相应标题：
+
+```ts
+import type { Editor } from '@tiptap/core'
+import { SECTION_BREAK_NODE_NAME } from '@tiptap-pro/extension-pagination'
+
+function readHeadings(editor: Editor) {
+  const headings: { text: string; position: number }[] = []
+
+  editor.storage.pagination.engine?.getSourceState().doc.descendants((node, position) => {
+    if (node.type.name === 'heading') {
+      headings.push({ text: node.textContent, position })
+    }
+
+    // A section break also holds the headings in its headers and footers
+    return node.type.name !== SECTION_BREAK_NODE_NAME
+  })
+
+  return headings
+}
+
+function goToHeading(editor: Editor, position: number) {
+  const { engine } = editor.storage.pagination
+
+  // The jump does nothing while a header or footer is open
+  engine?.closeFurniture()
+  // The text starts one position after the heading itself
+  engine?.revealSourcePosition(position + 1)
+}
+```
+
+请在 `onUpdate` 中重新读取标题，因为编辑会改变其后文本的位置。
+
+## 评论所在页 [#page-of-a-comment]
+
+要在每条评论旁显示页码，请将评论所对应文本的位置传给 `pageLabelAt()`。`threads` 是[评论扩展](/docs/comments/core-concepts/manage-threads)中的 `getThreads({ editor, provider })` 返回的值：
+
+```ts
+import { pageLabelAt } from '@tiptap-pro/extension-pagination'
+
+const comments = threads.map(thread => ({
+  id: thread.id,
+  // A comment whose text was deleted has no range
+  page: thread.ranges[0] ? pageLabelAt(editor.state.doc, thread.ranges[0].from) : null,
+}))
+```
+
+请在 `onChange` 中运行它，因为编辑可能会让评论移到另一页。
+
+评论的位置是分页视图中的位置，因此请同时传入 `editor.state.doc`。对于文档中的位置，例如通过 `readHeadings()` 获取的位置，请改为传入 `engine.getSourceState().doc`。
+
+## 单页文本 [#text-of-one-page]
+
+要获取某页的文本及其脚注，例如用于生成摘要，请从 `editor.state.doc` 中读取：
+
+```ts
+import type { Editor } from '@tiptap/core'
+import {
+  isPageNode,
+  PAGE_NOTES_NODE_NAME,
+  SECTION_BREAK_NODE_NAME,
+} from '@tiptap-pro/extension-pagination'
+
+function textOfPage(editor: Editor, pageIndex: number) {
+  const page = editor.state.doc.maybeChild(pageIndex)
+  const blocks: string[] = []
+
+  // Without pages, the first child is a block of text
+  if (!page || !isPageNode(page)) {
+    return ''
+  }
+
+  page.descendants((node, _position, parent) => {
+    if (node.isTextblock) {
+      blocks.push(node.textBetween(0, node.content.size, '', ' '))
+    }
+
+    // The last page also holds a hidden list of all footnotes
+    const isHiddenNotes =
+      node.type.name === 'footnoteCollection' &&
+      node.attrs.placement === 'footnote' &&
+      parent?.type.name !== PAGE_NOTES_NODE_NAME
+
+    // A section break holds the hidden text of its headers and footers
+    return node.type.name !== SECTION_BREAK_NODE_NAME && !isHiddenNotes
+  })
+
+  return blocks.join('\n')
+}
+```
+
+## 在工具栏中显示节、页眉和页脚 [#section-header-and-footer-in-a-toolbar]
+
+要显示用户所在的位置，也请在 `onChange` 中调用以下函数。它会返回“第 2 节，页眉”这样的文本：
+
+```ts
+import type { Editor } from '@tiptap/core'
+
+function locationStatus(editor: Editor) {
+  const { engine } = editor.storage.pagination
+
+  if (!engine) {
+    return ''
+  }
+
+  const section = `Section ${engine.getActiveSectionIndex() + 1}`
+  // null while the cursor is in the text
+  const open = engine.getFurnitureTarget()
+
+  return open ? `${section}, ${open.zone}` : section
+}
+```
+
+## 光标所在的块 [#block-with-the-cursor]
+
+如果块菜单返回的是页面而非段落，说明菜单从光标向上遍历时越过了段落，到达了渲染页面的节点。要找到该块，请跳过 `isPageNode(node)` 为 `true` 的节点。
+
+## 页面字段 [#fields-of-a-page]
+
+`engine.getPageMap()` 会为每页返回以下字段。发生更改后请再次调用它。编辑器处于[无分页](/docs/pages/layout/page-format#pageless)模式时不显示页面，列表为空。`pageAt()` 等用于搜索此列表的函数可在[引擎和函数](/docs/pages/api-reference/engine-and-functions)中找到。
+
+| 字段                                  | 类型                      | 描述                                                                                 |
+| -------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------- |
+| `pageIndex`                            | `number`                  | 在文档中的位置，从 0 开始计数                                                       |
+| `pageNumber`                           | `number`                  | 页码，可以在节内重新开始编号                                      |
+| `pageLabel`                            | `string`                  | 与打印效果一致的页码，例如 `'iv'`                                                  |
+| `sectionIndex`                         | `number`                  | 页面起始位置所在的节，从 0 开始计数                                                  |
+| `sectionIndices`                       | `readonly number[]`       | 页面上的所有节                                                                    |
+| `ranges`                               | `readonly { from, to }[]` | 本页包含的文档部分。引擎将所有脚注计为最后一页的一部分 |
+| `from`, `to`                           | `number`                  | 本页的首尾位置。两者之间的文本可能位于其他页面           |
+| `blockIndices`                         | `readonly number[]`       | 全部或部分位于本页的顶层块                                              |
+| `startsInsideBlock`, `endsInsideBlock` | `boolean`                 | 页面是否在块的中间开始或结束                                    |
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/positions-and-events/reading.md. Change it there: the next sync overwrites edits made here. */}

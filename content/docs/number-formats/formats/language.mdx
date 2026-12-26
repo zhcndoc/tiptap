@@ -1,0 +1,129 @@
+---
+title: 添加语言
+description: 使用英语和德语之外的语言（如瑞典语）拼写数字，并了解哪些语言适用。
+keywords:
+  - defineNumberLanguage
+  - French
+  - Spanish
+  - translation
+  - locale
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 添加语言 | Tiptap Number Formats 文档
+  description: 使用英语和德语之外的语言（如瑞典语）拼写数字，并了解哪些语言适用。
+  category: 编号格式
+---
+
+<Intro>
+用内置的英语和德语之外的语言拼写数字，例如“four”或“fourth”。只需列出一次这种语言的词语，Number Formats 就会用它们构造最大为 999,999 的所有数字。
+</Intro>
+
+## 先检查您的语言 [#check-your-language-first]
+
+Number Formats 按几条固定规则拼接词语，这些规则并不适用于所有语言：
+
+- 每个整十数和个位数都以相同方式连接，例如 twenty-one 和 twenty-two。
+- 百和千之前都有表示一的词，例如 one hundred。
+- 表示百和千的词不变形。
+- 在“twenty-first”中，只有最后一个词变形。
+- 不同语法性别使用同一种形式。
+
+对于以下语言，按这些规则输出的部分数字会有误：
+
+| 语言        | 出错的情况                                                         |
+| --------------- | --------------------------------------------------------------------- |
+| 瑞典语         | 1,000 会变为“etttusen”                                       |
+| 荷兰语           | 22 等需要分音符的数字（例如“tweeëntwintig”），以及 100 |
+| 葡萄牙语      | 100，以及从 21 开始两个词都变形的序数                |
+| 法语          | 21（比较“vingt et un”和“vingt-deux”），以及 71 到 99                  |
+| 西班牙语         | 21 到 29 写成一个词，与“treinta y uno”不同                 |
+| 意大利语         | 21 和 28 会省略一个元音，此外还有 23 和 100                             |
+| 英式英语 | 101，因为无法在“one hundred and one”中加入“and”       |
+
+如果您的数字都小于出错的数值，可以定义该语言。否则，请[列出所需的词语](#list-the-words-you-need)。
+
+## 定义语言 [#define-the-language]
+
+此示例添加瑞典语。开头的空字符串让每个词的索引与它对应的数字相同，因此 `units[1]` 是“ett”，`tens[2]` 是“tjugo”：
+
+```ts title="number-languages.ts"
+import { defineNumberLanguage } from '@tiptap-pro/extension-number-formats'
+
+defineNumberLanguage('sv', {
+  units: [
+    '',
+    ...'ett två tre fyra fem sex sju åtta nio tio elva tolv'.split(' '),
+    ...'tretton fjorton femton sexton sjutton arton nitton'.split(' '),
+  ],
+  tens: ['', '', ...'tjugo trettio fyrtio femtio sextio sjuttio åttio nittio'.split(' ')],
+  tensAndUnits: { order: 'tensFirst', join: '' },
+  hundred: 'hundra',
+  thousand: 'tusen',
+  join: '',
+  ordinal: {
+    words: {
+      ett: 'första',
+      två: 'andra',
+      tre: 'tredje',
+      fyra: 'fjärde',
+      fem: 'femte',
+      sex: 'sjätte',
+      sju: 'sjunde',
+      åtta: 'åttonde',
+      elva: 'elfte',
+      tolv: 'tolfte',
+    },
+    endings: [['o', 'onde']],
+    suffix: 'de',
+  },
+  ordinalNumber: {
+    suffix: ':e',
+    byLastDigit: { 1: ':a', 2: ':a' },
+    exceptLastTwoDigits: [11, 12],
+  },
+})
+```
+
+[语言字段](/docs/number-formats/api-reference/languages)解释了每个字段。请在打开文档的每个应用和服务器上，在创建编辑器前调用此函数。文档只存储 `sv` 标签。如果应用或服务器没有定义该语言，就会使用数字代替词语。
+
+## 使用并检查 [#use-and-check-it]
+
+要为文档设置语言，请添加 [`NumberFormats` 扩展](/docs/number-formats/formats/store)并调用 `setNumberLanguage()`：
+
+```ts
+editor.commands.setNumberLanguage('sv')
+```
+
+然后选取几个数字，对照该语言使用者的习惯进行检查：
+
+```ts
+import { formatNumber } from '@tiptap-pro/extension-number-formats'
+
+const language = { language: 'sv' }
+
+formatNumber(21, 'cardinalText', language) // 'tjugoett'
+formatNumber(21, 'ordinalText', language) // 'tjugoförsta'
+formatNumber(21, 'ordinal', language) // '21:a'
+```
+
+## 列出所需的词语 [#list-the-words-you-need]
+
+如果规则不适用，请直接用词语定义一种格式。下面的格式用于给西班牙语合同中的条款编号：
+
+```ts
+import { defineNumberFormat } from '@tiptap-pro/extension-number-formats'
+
+defineNumberFormat('clausula', {
+  system: 'fixed',
+  symbols: [
+    ...'Primera Segunda Tercera Cuarta Quinta'.split(' '),
+    ...'Sexta Séptima Octava Novena Décima'.split(' '),
+  ],
+})
+```
+
+用完最后一个词后，该格式会改为输出数字，因此请根据文档需要列出足够多的词语。[定义自己的格式](/docs/number-formats/formats/define)介绍了如何使用它。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-number-formats/docs/formats/language.md. Change it there: the next sync overwrites edits made here. */}

@@ -1,0 +1,35 @@
+---
+title: '引用节点'
+description: '为整个节点关联来源并跳转到节点引用。'
+meta:
+  title: '引用节点 | Tiptap Smart Citations 文档'
+  description: '为整个节点关联来源并跳转到节点引用。'
+  category: Smart Citations
+---
+
+
+节点引用将来源关联到整个节点，例如图片或段落。
+
+## 试用图片引用 [#try-an-image-citation]
+
+选中图片并点击**添加引用**。编辑**现场照片来源**，然后点击**应用来源更改**，将图片引用标记为待审阅。
+
+<CodeDemo isPro viewer view="preview" path="/Extensions/SmartCitationsNodes" />
+
+## 在代码中引用节点 [#cite-a-node-in-code]
+
+对节点选区使用 `createCitation` 即可引用整个节点。在[安装示例](/docs/citations/getting-started/install)中，位置 `0` 就在第一段之前。
+
+```ts
+editor.chain().setNodeSelection(0).createCitation({ sourceId: 'manual' }).run()
+```
+
+要在不改变选区的情况下引用该段落，请直接传入它的位置。
+
+```ts
+editor.commands.createCitation({ sourceId: 'manual', position: 0 })
+```
+
+一个节点可以带有多条引用。查询会返回 `kind: 'node'` 和覆盖整个节点的范围。使用 `setNodeSelection(range.from)` 跳转到它。对于 `kind: 'inline'`，请使用 `setTextSelection(range)`。
+
+当来源发生变化或缺失时，节点引用需要审阅。编辑节点会更新署名信息，包括对其文本或属性的更改。Smart Citations、Comments 和 Tracked Changes 的元数据不算编辑。自定义节点必须渲染提供的 HTML 属性，才能在导出的 HTML 中保留引用。

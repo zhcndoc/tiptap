@@ -1,0 +1,197 @@
+---
+title: 悬停预览注释
+description: 当指针悬停在注释编号上时，显示注释及其格式和链接。
+keywords:
+  - tooltip
+  - popup
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 悬停预览注释 | Tiptap Footnotes 文档
+  description: 当指针悬停在注释编号上时，显示注释及其格式和链接。
+  category: 脚注
+---
+
+<Intro>
+在编号旁显示注释文本，让用户无需离开当前句子就能阅读。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/FootnotesHover" caption={<>在此演示中，将指针移到编号上。然后选择“Edit in place”，在卡片中修改注释。</>} />
+
+## 添加预览 [#add-the-preview]
+
+将预览功能放入自定义扩展中，即可用于任意 Tiptap 编辑器：
+
+{/* steps */}
+1. **创建扩展。** 它在编号下方显示预览，空间不足时则显示在上方：
+
+   ```ts title="note-preview.ts"
+   import { type Editor, Extension } from '@tiptap/core'
+   import { DOMSerializer } from '@tiptap/pm/model'
+   import { Plugin } from '@tiptap/pm/state'
+   import type { EditorView } from '@tiptap/pm/view'
+   import { footnoteAt } from '@tiptap-pro/extension-footnotes'
+
+   // Milliseconds to move the pointer from the number into the preview
+   const HIDE_DELAY = 200
+
+   const readDocument = (editor: Editor) => editor.state.doc
+
+   function createPreview(editor: Editor, view: EditorView) {
+     const preview = document.createElement('div')
+     const listeners = new AbortController()
+     const { signal } = listeners
+     let footnoteId = ''
+     let timer = 0
+
+     preview.className = 'note-preview'
+     preview.hidden = true
+     document.body.append(preview)
+
+     const keep = () => clearTimeout(timer)
+     const hide = () => {
+       keep()
+       preview.hidden = true
+     }
+     const hideSoon = () => {
+       keep()
+       timer = window.setTimeout(hide, HIDE_DELAY)
+     }
+
+     const showNote = () => {
+       const note = footnoteAt(readDocument(editor), footnoteId)?.node
+
+       if (!note) {
+         hide()
+         return
+       }
+
+       const serializer = DOMSerializer.fromSchema(note.type.schema)
+
+       preview.replaceChildren(serializer.serializeFragment(note.content))
+       preview.hidden = false
+     }
+
+     const onPointer = ({ target }: MouseEvent) => {
+       const number =
+         target instanceof Element ? target.closest('[data-tt-footnotes-reference]') : null
+
+       if (!number) {
+         return
+       }
+
+       keep()
+       footnoteId = number.getAttribute('data-tt-footnotes-reference') ?? ''
+       showNote()
+
+       const { left, top, bottom } = number.getBoundingClientRect()
+       const { offsetWidth, offsetHeight } = preview
+       const fitsBelow = bottom + offsetHeight < window.innerHeight
+
+       preview.style.left = `${Math.min(left, window.innerWidth - offsetWidth)}px`
+       preview.style.top = `${fitsBelow ? bottom : top - offsetHeight}px`
+     }
+
+     const onKey = ({ key }: KeyboardEvent) => {
+       if (key === 'Escape') {
+         hide()
+       }
+     }
+
+     // A long note scrolls inside the preview
+     const onScroll = ({ target }: Event) => {
+       if (target !== preview) {
+         hide()
+       }
+     }
+
+     view.dom.addEventListener('mouseover', onPointer, { signal })
+     view.dom.addEventListener('mouseout', hideSoon, { signal })
+     view.dom.addEventListener('mousedown', hide, { signal })
+     preview.addEventListener('mouseenter', keep, { signal })
+     preview.addEventListener('mouseleave', hideSoon, { signal })
+     document.addEventListener('keydown', onKey, { signal })
+     document.addEventListener('scroll', onScroll, { capture: true, signal })
+
+     return {
+       // The note can change or be deleted while the preview is open
+       update: () => {
+         if (!preview.hidden) {
+           showNote()
+         }
+       },
+       destroy: () => {
+         listeners.abort()
+         keep()
+         preview.remove()
+       },
+     }
+   }
+
+   export const NotePreview = Extension.create({
+     name: 'notePreview',
+
+     addProseMirrorPlugins() {
+       return [new Plugin({ view: view => createPreview(this.editor, view) })]
+     },
+   })
+   ```
+
+2. **添加样式。** 预览需要 `position: fixed` 才能显示在编号旁边：
+
+   ```css title="note-preview.css"
+   .note-preview {
+     position: fixed;
+     z-index: 10;
+     max-width: 20rem;
+     max-height: 50vh;
+     overflow: auto;
+     padding: 0.5rem 0.75rem;
+     border: 1px solid #ccc;
+     border-radius: 0.5rem;
+     background: white;
+     color: #222;
+     font-size: 0.875rem;
+   }
+
+   .note-preview p {
+     margin: 0;
+   }
+   ```
+
+3. **将扩展添加到[编辑器](/docs/footnotes/install#first-editor)。** React 中的做法相同：
+
+   ```ts
+   import { Footnotes } from '@tiptap-pro/extension-footnotes'
+   import StarterKit from '@tiptap/starter-kit'
+
+   import { NotePreview } from './note-preview'
+
+   const extensions = [
+     StarterKit,
+     Footnotes.configure({ defaultPlacement: 'footnote' }),
+     NotePreview,
+   ]
+   ```
+
+用户可以将指针移入预览中点击链接，或滚动查看较长的注释。按 Escape、点击编号或滚动页面时，预览会关闭。
+
+## 与 Pages 配合使用 [#with-pages]
+
+使用 [Pages](/docs/pages/extension-behavior/footnotes) 时，Pages 可能会将较长注释的后半部分放到下一页。此时预览只会显示第一部分。如需显示整条注释，请替换 `note-preview.ts` 中的 `readDocument`：
+
+```ts
+const readDocument = (editor: Editor) =>
+  editor.storage.pagination.engine?.getSourceState().doc ?? editor.state.doc
+```
+
+## 没有鼠标时 [#without-a-mouse]
+
+只有用户将鼠标指针移到编号上时，预览才会打开。对于触摸屏和键盘用户，请添加用于[跳转到注释并返回](/docs/footnotes/notes/navigation#toolbar)的按钮。
+
+## 编辑注释 [#edit-the-note]
+
+要让用户在不跳转的情况下修改注释，请[在弹出框中打开注释](/docs/footnotes/guides/edit-in-popover)。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-footnotes/docs/guides/hover-preview.md. Change it there: the next sync overwrites edits made here. */}

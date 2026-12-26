@@ -1,0 +1,143 @@
+---
+title: NodeLayout 参考
+description: 查询 defineNodeLayout 布局规则中的每个字段、类型和默认值。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: NodeLayout 参考 | Tiptap Pages 文档
+  description: 查询 defineNodeLayout 布局规则中的每个字段、类型和默认值。
+  category: 页面
+---
+
+<Intro>
+`NodeLayout` 是传给 `defineNodeLayout()` 的布局规则。所有字段都可选。[布局规则](/docs/pages/extension-behavior/custom-nodes/layout-rules)通过示例介绍常用字段。
+</Intro>
+
+“按节点设置”一列为“是”的字段也接受接收节点并返回相应值的函数：
+
+```ts
+defineNodeLayout('callout', {
+  splitDepth: 'intoText',
+  keepTogether: node => node.attrs.keepOnOnePage === true,
+})
+```
+
+## 拆分和保持同页 [#splitting-and-staying-together]
+
+| 字段                | 类型                                        | 默认值              | 按节点设置 | 描述                                                                                                                           |
+| -------------------- | ------------------------------------------- | -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `splitDepth`         | `'none' \| 'betweenChildren' \| 'intoText'` | `'none'`             | 是      | 页面可以在节点内部的哪些位置结束                                                                                                  |
+| `keepTogether`       | `boolean`                                   | `false`              | 是      | 是否仅在节点高于一页时才拆分它。只适用于文档直接包含的块                                |
+| `keepWithNext`       | `boolean`                                   | `false`              | 是      | 是否将节点和下一块的第一行保留在同一页                                                            |
+| `startsPage`         | `boolean`                                   | `false`              | 是      | 节点是否另起一页。只适用于文档直接包含的块                                                          |
+| `repeatedLead`       | `number`                                    | `0`                  | 是      | 在节点延续到的每一页上重复显示前几个子节点                                                           |
+| `renderRepeatedLead` | `(options) => HTMLElement \| null`          | 外观与子节点相同 | 否       | 根据 `{ child, index, node }` 绘制重复的子节点。元素必须与该子节点等高                                       |
+| `viewContent`        | `string`                                    | 节点的 `content` | 否       | 当[节点的某一部分](/docs/pages/extension-behavior/custom-nodes/layout-rules#fixed-content-such-as-a-title)不符合 `content` 时，分页视图采用的内容表达式 |
+
+## 并排的子节点 [#children-side-by-side]
+
+| 字段               | 类型                           | 默认值     | 按节点设置 | 描述                                                                                                                                                                                  |
+| ------------------- | ------------------------------ | ----------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `parallelChildren`  | `boolean`                      | `false`     | 是      | 子节点是否并排放置，从而在相同高度拆分                                                                                                              |
+| `parallelCutNode`   | `boolean`                      | `false`     | 否       | 在设置了 `parallelChildren` 的节点及其子节点上都将它设为 `true`。否则，编辑器可能将文本放入错误的子节点，保存的文档也可能将该节点存为两个节点 |
+| `parallelCutRank`   | `'equal' \| 'lastResort'`      | `'equal'`   | 是      | `'lastResort'` 表示带有 `parallelChildren` 的节点仅在高于一页时才拆分                                                                                                      |
+| `parallelChildKeys` | `(string \| number \| null)[]` | 它们的顺序 | 是      | 每个子节点的键，用于在页面添加了自己的子节点时匹配同一子节点的各个部分                                                                                                     |
+| `childSpans`        | `NodeChildSpan[]`              | 无        | 是      | 跨越多个子节点的嵌套节点，参阅[跨行单元格](#cells-across-several-rows)                                                                                 |
+| `fragmentAdapter`   | `NodeFragmentAdapter`          | 无        | 否       | 构建在下一页需要额外子节点的节点的各个部分，并将它们重新合并。                                                                                                 |
+
+### 跨行单元格 [#cells-across-several-rows]
+
+在由多行构成的网格中，单元格可以跨越其所在行之后的多行。`childSpans` 指定这些单元格，让 Pages 在此类单元格中的文本尚未结束时不会在两行之间分页。请为每个这样的单元格返回一个对象：
+
+| 字段           | 描述                                                         |
+| --------------- | ------------------------------------------------------------------- |
+| `contentOffset` | 单元格的起始位置，从节点内容的起点开始计数 |
+| `fromChild`     | 该单元格覆盖的第一行，从 0 开始计数                       |
+| `toChild`       | 该单元格覆盖的最后一行之后的那一行                                |
+
+## 分隔符 [#breaks]
+
+| 字段           | 类型                         | 默认值 | 按节点设置 | 描述                                                                                                        |
+| --------------- | ---------------------------- | ------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
+| `forcedCut`     | `'page' \| 'region' \| null` | `null`  | 是      | 对于行内节点：在它之后结束当前页，设为 `'region'` 时则结束当前节中的该栏                                 |
+| `breakMarker`   | `boolean`                    | `false` | 是      | Pages 是否将该块的高度计为 0。请在 CSS 中隐藏该块，否则 Pages 会截断其下方的文本 |
+| `ignoresBreaks` | `boolean`                    | `false` | 是      | 节点内部的分页符和分栏符是否不生效                                                          |
+
+## 高度 [#height]
+
+如果节点高度的变化无法被 Pages 察觉，请使用这些字段。[分页视图中的节点视图](/docs/pages/extension-behavior/custom-nodes/nodeviews-on-pages)介绍了延后发生的高度变化。
+
+| 字段                      | 类型                 | 默认值 | 按节点设置 | 描述                                                                                                                     |
+| -------------------------- | -------------------- | ------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `measureAgainOn`           | `string[]`           | 无    | 否       | 触发后需要重新测量节点的 DOM 事件                                                                                |
+| `measureAgainOnAttributes` | `string[]`           | 无    | 否       | 改变节点可见内容多少的属性，例如 `open`                                                               |
+| `hiddenChildren`           | `(node) => number[]` | 无    | 否       | 返回未显示的子节点索引，以便估算高度时将其排除                                       |
+| `remeasuresDocument`       | `boolean`            | `false` | 是      | 此块的更改是否会影响其他块的外观，从而需要 Pages 重新测量所有文本                                     |
+| `labelAttribute`           | `string`             | 无    | 否       | 包含由 CSS 绘制的标签（如编号）的 DOM 属性。当标签宽度变化时，Pages 会重新测量它 |
+
+## 页眉、页脚和章节 [#headers-footers-and-chapters]
+
+| 字段            | 类型                             | 默认值 | 按节点设置 | 描述                                                                                                             |
+| ---------------- | -------------------------------- | ------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `pageText`       | `(node, page) => string \| null` | 无    | 否       | 返回页眉或页脚中某个节点在每页显示的文本。Pages 将它写入 `labelAttribute`，因此请同时设置两个字段    |
+| `bandOnly`       | `boolean`                        | `false` | 否       | 用于仅属于页眉或页脚的文本块。这样，命令就不会将它用于文档中的空行 |
+| `trailsDocument` | `boolean`                        | `false` | 否       | 用于存储在正文后的块，例如注释。编辑器会将用户输入的新文本放在它前面                         |
+| `chapterLevel`   | `number \| null`                 | `null`  | 是      | 从该节点开始的章节层级，参阅[章节](#chapters)                                            |
+
+`pageText` 的 `page` 包含以下字段：
+
+| 字段               | 描述                                              |
+| ------------------- | -------------------------------------------------------- |
+| `value`             | 页码                                          |
+| `label`             | 按该节的格式显示的页码，例如 `'iv'` |
+| `pageIndex`         | 页面在文档中的位置，从 0 开始计数 |
+| `pageCount`         | 文档总页数                      |
+| `sectionPageNumber` | 页面在所属节中的位置，从 1 开始计数  |
+| `sectionPageCount`  | 该节的页数                       |
+| `sectionIndex`      | 节的索引，从 0 开始计数                              |
+
+### 章节 [#chapters]
+
+对于 2-1 这样的页码，Pages 会[统计文档标题](/docs/pages/layout/page-numbers/chapter-numbers)。如需将自定义节点也算作一个章节，请为它指定 1 到 9 的层级：
+
+```ts
+defineNodeLayout('chapterTitle', { chapterLevel: 1 })
+```
+
+## 命令和编辑 [#commands-and-editing]
+
+[分页视图中的命令](/docs/pages/extension-behavior/custom-nodes/commands-on-pages)介绍了何时需要使用以下字段。
+
+| 字段             | 类型                                      | 默认值 | 按节点设置 | 描述                                                                                                            |
+| ----------------- | ----------------------------------------- | ------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `viewCommands`    | `string[]`                                | 无    | 否       | 在分页视图上而非文档上运行的本扩展命令                                               |
+| `sourceCommands`  | `string[]`                                | 无    | 否       | 在文档上运行的命令，即使扩展已在 `addViewCommands` 中列出它们                             |
+| `sourcePlugins`   | `() => Plugin[]`                          | 无    | 否       | 创建在文档上而非分页视图上运行的插件                                                          |
+| `isWellFormed`    | `boolean`                                 | `true`  | 是      | 节点结构有误（例如表格各行宽度不同）时返回 `false`。Pages 会拒绝破坏结构的编辑 |
+| `completeEdit`    | `(edit: NodeEdit) => Transaction \| null` | 无    | 否       | 当 `isWellFormed` 会拒绝编辑时，返回针对整个节点的编辑操作                                                |
+| `ignoredMutation` | `(mutation) => boolean`                   | 无    | 否       | 对于不应导致节点视图重绘的 DOM 更改，返回 `true`                                                         |
+
+## 选项和属性 [#options-and-attributes]
+
+如果要为非节点扩展配置选项，请将扩展名称传给 `defineNodeLayout()`。
+
+| 字段                 | 类型                                  | 默认值 | 按节点设置 | 描述                                                                        |
+| --------------------- | ------------------------------------- | ------- | -------- | ---------------------------------------------------------------------------------- |
+| `optionOverrides`     | `Record<string, unknown>`             | 无    | 否       | 为扩展设置的选项，取代应用传入的值                    |
+| `optionDefaults`      | `Record<string, unknown>`             | 无    | 否       | 值为 `null` 或 `undefined` 时设置的选项                            |
+| `viewOptionOverrides` | `Record<string, unknown>`             | 无    | 否       | 类似 `optionOverrides`，但仅用于分页视图                                         |
+| `viewOptionDefaults`  | `Record<string, (editor) => unknown>` | 无    | 否       | 类似 `optionDefaults`，但仅用于分页视图。`editor()` 返回编辑器或 `null` |
+| `viewAttributes`      | `Record<string, unknown>`             | 无    | 否       | 仅存在于分页视图中且不会保存的属性及其默认值      |
+
+## 仅读取一次的字段 [#fields-read-only-once]
+
+请在创建编辑器前调用 `defineNodeLayout()`。已创建的编辑器会忽略之后对以下字段所做的更改：
+
+- `viewContent`、`viewAttributes` 和 `parallelCutNode`
+- `optionOverrides`、`optionDefaults`、`viewOptionOverrides` 和 `viewOptionDefaults`
+- `viewCommands`、`sourceCommands`、`sourcePlugins`、`ignoredMutation` 和 `measureAgainOn`
+
+也请在创建编辑器前设置 `splitDepth` 和 `parallelChildren`。否则编辑后保存的文档可能将该节点存为两个节点。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/extension-behavior/custom-nodes/node-layout-reference.md. Change it there: the next sync overwrites edits made here. */}

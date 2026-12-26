@@ -1,0 +1,95 @@
+---
+title: 'Pele 渲染器'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 'Pele 渲染器 | Tiptap 图表文档'
+  description: '入口点 @tiptap-pro/extension-diagrams/pele 使用 Pele（Obsidian 的 Mermaid 渲染器）绘制 Mermaid 图。'
+  category: 图表
+---
+
+`@tiptap-pro/extension-diagrams/pele` 入口使用 Obsidian 开发的 Mermaid 渲染器 [Pele](https://pele.run) 绘制 Mermaid 示意图。它不绘制图表。
+
+<HeaderDemo viewer view="preview" isLarge path="/Extensions/DiagramsPele" isPro />
+
+Pele 在 Web Worker（无权访问当前页面的后台脚本）中绘制，因此无需 DOM 或沙盒 iframe。它的加载体积约为 mermaid.js 的五分之一。
+
+## 快速入门 [#quick-start]
+
+请准确安装 Pele 1.6.0，因为图表内编辑依赖此版本：
+
+```bash
+npm install pele@1.6.0
+```
+
+```ts
+import { Diagrams } from '@tiptap-pro/extension-diagrams'
+import { peleDiagramRenderer } from '@tiptap-pro/extension-diagrams/pele'
+import PeleWorker from '@tiptap-pro/extension-diagrams/pele-worker?worker'
+
+Diagrams.configure({
+  diagramRenderers: [peleDiagramRenderer({ worker: () => new PeleWorker() })],
+})
+```
+
+`/pele-worker` 入口就是 Worker。请使用打包工具处理 Worker 的方式加载它，在 Vite 中使用 `?worker`。该文件按包名导入 `pele`，因此必须使用打包工具构建，浏览器无法通过 `node_modules` 中该文件的普通 URL 加载它。Pele 及其处理 25 种 [Mermaid 类型](/docs/diagrams/flow-diagrams/overview#mermaid-kinds)的代码只在 Worker 中加载，不会包含在页面的打包产物中。页面使用的 `/pele` 入口导出类型列表 `PELE_DIAGRAM_KINDS` 和用于判断 Pele 能否绘制某份源码的 `peleDrawsDiagram(source)`。
+
+## 选项 [#options]
+
+| 选项   | 类型                   | 默认值            | 描述                                                  |
+| -------- | ---------------------- | ------------------ | ------------------------------------------------------------ |
+| `worker` | `() => PeleWorkerPort` | 必填           | 为第一张示意图以及在绘制失败后启动一个 `Worker` |
+| `id`     | `string`               | `'pele'`           | 指定渲染器名称                                           |
+| `label`  | `string`               | `'Mermaid (Pele)'` | 菜单中使用的名称                                          |
+
+## 紧邻 mermaid.js [#next-to-mermaidjs]
+
+该文档为两者存储相同的 Mermaid 源。仅绘图不同。将两者之一注册为 `mermaid` 格式，因为格式的第一个图表渲染器会绘制它。
+
+|                             | mermaid.js                                | Pele                                      |
+| --------------------------- | ----------------------------------------- | ----------------------------------------- |
+| 绘制环境                    | 沙盒 iframe                        | Web Worker                              |
+| gzip 压缩后的大小               | 约 980 kB                              | 约 205 kB，在 Worker 中               |
+| 类型                       | 列表中的所有类型                    | 相同                                  |
+| 边                       | 曲线                                    | 直线，直角转折                 |
+| journey                     | 时间线下方的表情                    | 用折线表示评分                          |
+| mindmap                     | 放射状                                    | 向两侧展开的树                      |
+| 在示意图中编辑文本 | 在所有包含文本的类型中双击 | 相同                                  |
+| 拖动形状             | 流程图                                | 相同                                  |
+| 服务端                 | 需要浏览器                           | 通过 `renderPeleDiagram` 在 Node.js 中运行 |
+
+## 它如何绘制 [#how-it-draws]
+
+与 mermaid.js 一样，Pele 将 `--tt-flow-diagram-*` 自定义属性中的颜色写入 SVG。编辑器像显示其他示意图一样在 `<img>` 中显示它。标签使用 SVG 文本，不含 `foreignObject`，因此导出 PNG、WebP 和 Word 时无需额外处理。
+
+- **链接和图像**源被丢弃。 `click … href` 和 `@{ img: … }` 不绘制任何内容。
+- **不解析的源**显示 Pele 消息的错误状态。
+- **失败的 Worker** 会拒绝等待它的每个图表。下图启动一个新的 Worker。
+
+## 在服务器上 [#on-a-server]
+
+`@tiptap-pro/extension-diagrams/pele-render` 入口无需网页即可在 Node.js 或自定义 Worker 中绘图。`renderPeleDiagram` 同步执行，无法解析源码时会抛出异常：
+
+```ts
+import { defaultDiagramTheme } from '@tiptap-pro/extension-diagrams/core'
+import { renderPeleDiagram } from '@tiptap-pro/extension-diagrams/pele-render'
+
+const { svg, width, height } = renderPeleDiagram({
+  format: 'mermaid',
+  source: 'flowchart LR\n  A --> B',
+  theme: defaultDiagramTheme,
+})
+```
+
+在没有画布的情况下，文本宽度来自 Pele 的内置字体指标。因此，图表可以比浏览器中的图表宽或窄几个像素。
+
+对于 Word 图片，请使用 resvg 等光栅化工具将 SVG 转换为 PNG。同一入口的 `toPeleVariables(theme)` 返回 Pele 的 SVG 在相应主题下使用的 CSS 变量。
+
+## 在图表中编辑 [#editing-in-the-diagram]
+
+用户可以像编辑 mermaid.js 绘制的示意图一样编辑 Pele 绘制的示意图。`peleDiagramRenderer` 已包含 `peleDiagramEditing`，无需额外添加。参阅[在示意图中编辑](/docs/diagrams/renderers/custom-diagrams#editing-in-the-diagram)。
+
+- **双击**将打开与 mermaid.js 相同的文本。请参阅[双击编辑](/docs/diagrams/flow-diagrams/editing#what-a-double-click-edits)。
+- **拖动流程图中的形状**时存储的偏移量与 mermaid.js 相同。移动过的形状的边会从一个边界直连到另一个边界，箭头随之转动，文本位于中间。
+- **移动形状的边缘**在边界之间绘制为直线。他们的箭头随着他们转动，他们的文字位于中间。

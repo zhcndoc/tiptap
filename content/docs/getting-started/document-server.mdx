@@ -1,0 +1,335 @@
+---
+title: Document Server 快速入门
+keywords: [collaboration server, realtime collaboration, multiplayer editor]
+meta:
+  title: Document Server 快速入门 | Tiptap 中文文档
+  description: 设置 Tiptap Document Server 并连接编辑器。Document Server 用于存储文档，实时协作、评论、版本和 REST API 均依赖它。
+  category: 协作
+---
+
+import {
+  FileClockIcon,
+  MessageSquareIcon,
+  ServerIcon,
+  WebhookIcon,
+} from 'lucide-react'
+import { Step, Steps } from 'fumadocs-ui/components/steps'
+import { Tab, Tabs } from '@/components/synced-tabs'
+
+<Intro>
+将编辑器连接到 Document Server，以使用 Tiptap 内置的实时协作、版本历史和评论等功能。
+</Intro>
+
+Document Server 存储您的文档，并提供在服务端编辑文档的 API。它既可以作为云服务使用，也可以自行托管（本地部署）。
+
+本指南使用云服务。您需要一个编辑器，例如[编辑器快速入门](/docs/getting-started/editor)中的编辑器。
+
+<Steps>
+<Step>
+
+## 创建账户并启动服务器 [#create-an-account-and-start-the-server]
+
+1. [创建 Tiptap 账户](https://cloud.tiptap.dev/register)并开始[免费试用](https://cloud.tiptap.dev/v2?trial=true)。如果已有[付费套餐](https://cloud.tiptap.dev/v2/billing)，则无需试用。
+2. 打开[控制台](https://cloud.tiptap.dev/)并点击 `Add environment`。输入名称并选择离用户最近的区域。保存时服务器会启动。
+3. 打开[配置页面](https://cloud.tiptap.dev/v2/configuration/document-server)并复制 **Document Server ID**。编辑器需要使用它来查找服务器。
+
+</Step>
+<Step>
+
+## 安装软件包 [#install-the-packages]
+
+编辑器通过 Tiptap 私有注册表中的一个软件包连接到服务器。npm 安装该软件包时需要令牌。请从控制台的 [Pro Extensions](https://cloud.tiptap.dev/v2/features/pro-extensions) 中复制令牌，在终端将它设为 `TIPTAP_PRO_TOKEN`：
+
+```bash
+export TIPTAP_PRO_TOKEN=your-token
+```
+
+然后在 `package.json` 旁创建以下文件：
+
+```ini title=".npmrc"
+@tiptap-pro:registry=https://registry.tiptap.dev/
+//registry.tiptap.dev/:_authToken=${TIPTAP_PRO_TOKEN}
+```
+
+现在安装软件包：
+
+```bash
+npm install @tiptap-pro/provider @tiptap/extension-collaboration @tiptap/y-tiptap yjs y-protocols jose
+```
+
+如果 npm 返回 `E403`，说明令牌缺失或有误。如果 npm 返回 `E404`，说明找不到 `.npmrc` 文件。[注册表指南](/docs/guides/pro-extensions)介绍了 Yarn、pnpm 和 CI 的配置方法。
+
+</Step>
+<Step>
+
+## 创建测试令牌 [#create-a-test-token]
+
+编辑器向服务器出示 JWT，这是一种指明用户可以打开哪些文档的已签名令牌。在生产环境中，令牌由后端签发。本指南中，您将通过一个小脚本自行签发令牌。
+
+在[控制台](https://cloud.tiptap.dev/)中，打开您所创建环境的 `Authentication`：
+
+1. 复制**环境 ID**。
+2. 在 `Secrets` 下点击 `Add Secret` 并复制**私钥**。控制台只会显示一次。
+
+将两项添加到 `package.json` 旁的 `.env.local` 文件中。如果文件不存在，请创建它。私钥包含多行，因此请用引号将其括起来，包括 `BEGIN` 和 `END` 行：
+
+```sh title=".env.local"
+TIPTAP_ENVIRONMENT_ID=your-environment-id
+TIPTAP_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----
+your-private-key
+-----END PRIVATE KEY-----"
+```
+
+请勿将此文件提交到 Git，也不要在前端代码中使用私钥，因为任何持有私钥的人都可以为您的文档签发令牌。
+
+然后在同一文件夹中创建脚本：
+
+```js title="create-token.mjs"
+import { importPKCS8, SignJWT } from 'jose'
+
+const privateKey = await importPKCS8(process.env.TIPTAP_PRIVATE_KEY, 'ES256')
+
+const token = await new SignJWT({
+  // Allows reading and editing this one document
+  permissions: [{ action: 'Documents:Write', resource: 'my-first-document' }],
+})
+  .setProtectedHeader({ alg: 'ES256' })
+  .setIssuer(process.env.TIPTAP_ENVIRONMENT_ID)
+  .setAudience('Documents')
+  .setIssuedAt()
+  .setExpirationTime('1d')
+  .sign(privateKey)
+
+console.log(token)
+```
+
+运行脚本并复制它输出的 JWT：
+
+```bash
+node --env-file=.env.local create-token.mjs
+```
+
+</Step>
+<Step>
+
+## 连接编辑器 [#connect-the-editor]
+
+用以下代码替换编辑器，并填入 Document Server ID 和 JWT。provider 会在服务器上打开 `name` 指向的文档。Collaboration 扩展将文档存储在 Yjs 的 `Y.Doc` 中，Yjs 是用于合并多人更改的库：
+
+<Tabs groupId="framework" persist items={['React', 'Vue', 'Next.js', 'JavaScript']}>
+<Tab value="React">
+
+```tsx title="src/Tiptap.tsx"
+import { useEffect } from 'react'
+import { EditorContent, useEditor } from '@tiptap/react'
+import Collaboration from '@tiptap/extension-collaboration'
+import StarterKit from '@tiptap/starter-kit'
+import { TiptapCollabProvider } from '@tiptap-pro/provider'
+import * as Y from 'yjs'
+
+// Holds the document and merges everyone's changes
+const doc = new Y.Doc()
+
+export default function Tiptap() {
+  const editor = useEditor({
+    extensions: [
+      // Collaboration brings its own undo history
+      StarterKit.configure({ undoRedo: false }),
+      Collaboration.configure({ document: doc }),
+    ],
+  })
+
+  useEffect(() => {
+    const provider = new TiptapCollabProvider({
+      appId: 'YOUR_DOCUMENT_SERVER_ID',
+      token: 'YOUR_JWT',
+      name: 'my-first-document',
+      document: doc,
+    })
+
+    return () => provider.destroy()
+  }, [])
+
+  return <EditorContent editor={editor} />
+}
+```
+
+</Tab>
+<Tab value="Vue">
+
+```html title="src/components/Tiptap.vue"
+<script setup lang="ts">
+  import { onBeforeUnmount, onMounted } from 'vue'
+  import { EditorContent, useEditor } from '@tiptap/vue-3'
+  import Collaboration from '@tiptap/extension-collaboration'
+  import StarterKit from '@tiptap/starter-kit'
+  import { TiptapCollabProvider } from '@tiptap-pro/provider'
+  import * as Y from 'yjs'
+
+  // Holds the document and merges everyone's changes
+  const doc = new Y.Doc()
+  let provider: TiptapCollabProvider | undefined
+
+  const editor = useEditor({
+    extensions: [
+      // Collaboration brings its own undo history
+      StarterKit.configure({ undoRedo: false }),
+      Collaboration.configure({ document: doc }),
+    ],
+  })
+
+  onMounted(() => {
+    provider = new TiptapCollabProvider({
+      appId: 'YOUR_DOCUMENT_SERVER_ID',
+      token: 'YOUR_JWT',
+      name: 'my-first-document',
+      document: doc,
+    })
+  })
+
+  onBeforeUnmount(() => provider?.destroy())
+</script>
+
+<template>
+  <EditorContent :editor="editor" />
+</template>
+```
+
+</Tab>
+<Tab value="Next.js">
+
+```tsx title="components/Tiptap.tsx"
+'use client'
+
+import { useEffect } from 'react'
+import { EditorContent, useEditor } from '@tiptap/react'
+import Collaboration from '@tiptap/extension-collaboration'
+import StarterKit from '@tiptap/starter-kit'
+import { TiptapCollabProvider } from '@tiptap-pro/provider'
+import * as Y from 'yjs'
+
+// Holds the document and merges everyone's changes
+const doc = new Y.Doc()
+
+export default function Tiptap() {
+  const editor = useEditor({
+    extensions: [
+      // Collaboration brings its own undo history
+      StarterKit.configure({ undoRedo: false }),
+      Collaboration.configure({ document: doc }),
+    ],
+    immediatelyRender: false,
+  })
+
+  useEffect(() => {
+    const provider = new TiptapCollabProvider({
+      appId: 'YOUR_DOCUMENT_SERVER_ID',
+      token: 'YOUR_JWT',
+      name: 'my-first-document',
+      document: doc,
+    })
+
+    return () => provider.destroy()
+  }, [])
+
+  return <EditorContent editor={editor} />
+}
+```
+
+</Tab>
+<Tab value="JavaScript">
+
+```js title="src/main.js"
+import './style.css'
+import { Editor } from '@tiptap/core'
+import Collaboration from '@tiptap/extension-collaboration'
+import StarterKit from '@tiptap/starter-kit'
+import { TiptapCollabProvider } from '@tiptap-pro/provider'
+import * as Y from 'yjs'
+
+// Holds the document and merges everyone's changes
+const doc = new Y.Doc()
+
+new Editor({
+  element: document.querySelector('#editor'),
+  extensions: [
+    // Collaboration brings its own undo history
+    StarterKit.configure({ undoRedo: false }),
+    Collaboration.configure({ document: doc }),
+  ],
+})
+
+new TiptapCollabProvider({
+  appId: 'YOUR_DOCUMENT_SERVER_ID',
+  token: 'YOUR_JWT',
+  name: 'my-first-document',
+  document: doc,
+})
+```
+
+</Tab>
+</Tabs>
+
+代码不再设置 `content`，因为编辑器会从服务器加载文本。服务器上的新文档为空，因此您也不会再看到“Hello World!”。了解如何[设置新文档的初始内容](/docs/collaboration/getting-started/install#initialize-content-properly)。
+
+</Step>
+<Step>
+
+## 查看运行效果 [#see-it-work]
+
+1. 运行 `npm run dev`，打开输出的地址，然后输入一句话。等几秒钟再重新加载页面。文本仍然存在，因为服务器已将它保存。
+2. 在第二个窗口中打开同一地址。在一个窗口中输入时，文本也会出现在另一个窗口中。
+
+如果文本没有出现在另一个窗口中，请检查 Document Server ID 和 JWT。JWT 一天后过期。要获取新的 JWT，请再次运行脚本，将新的 JWT 粘贴到代码中。
+
+</Step>
+<Step>
+
+## 为生产环境设置身份验证 [#set-up-authentication-for-production]
+
+上线之前，请替换测试令牌。后端为每位用户生成 JWT，指定该用户可以读取、编辑或评论哪些文档。设置方法请参阅[身份验证指南](/docs/collaboration/getting-started/authenticate)。
+
+</Step>
+</Steps>
+
+## 现在可以做什么 [#what-you-can-do-now]
+
+由于服务器存储了文档，您可以添加以下功能。具体可用的功能取决于您的[套餐](https://tiptap.dev/pricing)：
+
+<Cards>
+  <FeatureCard
+    icon={<MessageSquareIcon className="text-fd-primary" />}
+    title="评论"
+    actions={[{ label: '添加评论', href: '/docs/comments/getting-started/overview' }]}
+  >
+    让用户直接在文档中讨论某个段落。
+  </FeatureCard>
+  <FeatureCard
+    icon={<FileClockIcon className="text-fd-primary" />}
+    title="版本"
+    actions={[{ label: '保存版本', href: '/docs/collaboration/documents/snapshot' }]}
+  >
+    保存文档的各个版本，并恢复到较早的版本。
+  </FeatureCard>
+  <FeatureCard
+    icon={<ServerIcon className="text-fd-primary" />}
+    title="REST API"
+    actions={[{ label: '使用 API', href: '/docs/collaboration/documents/rest-api' }]}
+  >
+    通过后端创建、读取和修改文档。
+  </FeatureCard>
+  <FeatureCard
+    icon={<WebhookIcon className="text-fd-primary" />}
+    title="Webhooks"
+    actions={[{ label: '设置 webhook', href: '/docs/collaboration/core-concepts/webhooks' }]}
+  >
+    文档更改时让服务器通知后端。
+  </FeatureCard>
+</Cards>
+
+<FeatureCard
+  title="需要在本地部署 Document Server 吗？"
+  actions={[{ label: '联系我们的团队', href: 'https://tiptap.dev/contact-sales' }]}
+>
+  使用 Enterprise 套餐时，您可以在自己的服务器上运行 Document Server，让文档留在自己的基础设施中。我们的团队会帮助您规划部署。
+</FeatureCard>

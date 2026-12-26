@@ -1,0 +1,113 @@
+---
+title: HTML 实用工具
+meta:
+  title: HTML 实用工具 | Tiptap 编辑器文档
+  description: 使用 Tiptap 的 HTML 实用工具将 JSON 渲染为 HTML，并在没有编辑器实例的情况下将 HTML 转换为 JSON。更多内容请见文档！
+  category: 编辑器
+tags:
+  - type: image
+    src: https://img.shields.io/npm/v/@tiptap/html.svg?label=version
+    url: https://www.npmjs.com/package/@tiptap/html
+    label: 版本
+  - type: image
+    src: https://img.shields.io/npm/dm/@tiptap/html.svg?label=version
+    url: https://npmcharts.com/compare/@tiptap/html
+    label: 下载量
+---
+
+
+HTML 工具无需编辑器实例即可将 JSON 内容渲染为 HTML，也能从 HTML 生成 JSON，适合在服务端使用。只需提供 JSON 或 HTML 字符串和一个扩展列表。
+
+## 从 JSON 生成 HTML [#generating-html-from-json]
+
+给定一个表示 ProseMirror 文档的 JSON 对象，`generateHTML` 函数会返回表示该 JSON 内容的 `string` 对象。此函数接受两个参数：JSON 对象和扩展列表。
+
+```js
+/* 仅限浏览器使用 - 请参见下面的服务器端兼容包 */
+import { generateHTML } from '@tiptap/core'
+
+// 从 JSON 生成 HTML
+generateHTML(
+  {
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text: '仅在浏览器上' }] }],
+  },
+  [
+    Document,
+    Paragraph,
+    Text,
+    Bold,
+    // 其他扩展 …
+  ],
+)
+// `<p>仅在浏览器上</p>`
+
+/* 服务器或浏览器使用 - 请参见上面浏览器专用兼容包 (更少的 JS) */
+import { generateHTML } from '@tiptap/html'
+
+// 从 JSON 生成 HTML
+generateHTML(
+  {
+    type: 'doc',
+    content: [
+      { type: 'paragraph', content: [{ type: 'text', text: '在服务器上，或在浏览器上' }] },
+    ],
+  },
+  [
+    Document,
+    Paragraph,
+    Text,
+    Bold,
+    // 其他扩展 …
+  ],
+)
+// `<p>在服务器上，或在浏览器上</p>`
+```
+
+<Callout title="注意" type="warning">
+  有两个可用的 `generateHTML` 导出版本，分别来自 `@tiptap/core` 和 `@tiptap/html`。前者只能在浏览器中使用，后者则可以在服务器或浏览器中使用。请根据使用场景选择正确的版本。服务端使用虚拟 DOM 生成 HTML，因此如果不需要服务端功能，使用 `@tiptap/core` 可以减少发布的代码量。
+</Callout>
+
+<CodeDemo path="/GuideContent/GenerateHTML" />
+
+## 从 HTML 生成 JSON [#generating-json-from-html]
+
+给定一个 HTML 字符串，`generateJSON` 函数会返回一个 JSON 对象，将 HTML 内容表示为 ProseMirror 文档。此函数接受两个参数：HTML 字符串和扩展列表。
+
+```js
+/* 仅限浏览器使用 - 请参见下面的服务器端兼容包 */
+import { generateJSON } from '@tiptap/core'
+
+// 从 HTML 生成 JSON
+generateJSON(`<p>仅在浏览器上</p>`, [
+  Document,
+  Paragraph,
+  Text,
+  Bold,
+  // 其他扩展 …
+])
+// { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '仅在浏览器上' }] }] }
+
+/* 服务器或浏览器使用 - 请参见上面浏览器专用兼容包 (更少的 JS) */
+import { generateJSON } from '@tiptap/html'
+
+// 从 HTML 生成 JSON
+generateJSON(`<p>在服务器上，或在浏览器上</p>`, [
+  Document,
+  Paragraph,
+  Text,
+  Bold,
+  // 其他扩展 …
+])
+// { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '在服务器上，或在浏览器上' }] }] }
+```
+
+<Callout title="注意" type="warning">
+  有两个可用的 `generateJSON` 导出版本，分别来自 `@tiptap/core` 和 `@tiptap/html`。前者只能在浏览器中使用，后者则可以在服务器或浏览器中使用。请根据使用场景选择正确的版本。服务端使用虚拟 DOM 生成 HTML，因此如果不需要服务端功能，使用 `@tiptap/core` 可以减少发布的代码量。
+</Callout>
+
+<CodeDemo path="/GuideContent/GenerateJSON" />
+
+## 源代码 [#source-code]
+
+[packages/html/](https://github.com/ueberdosis/tiptap/blob/main/packages/html/)

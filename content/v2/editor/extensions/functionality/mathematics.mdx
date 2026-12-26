@@ -1,0 +1,134 @@
+---
+title: 数学公式扩展
+extension:
+  name: Mathematics
+  link: https://github.com/ueberdosis/tiptap/tree/main/packages/extension-mathematics
+  description: 此扩展允许用户通过 LaTeX 编写和显示数学公式。
+  type: extension
+  icon: SquareDivide
+tags:
+  - type: image
+    src: https://img.shields.io/npm/v/@tiptap/extension-mathematics.svg?label=version
+    url: https://www.npmjs.com/package/@tiptap/extension-mathematics
+    label: 版本
+  - type: image
+    src: https://img.shields.io/npm/dm/@tiptap/extension-mathematics.svg
+    url: https://npmcharts.com/compare/@tiptap/extension-mathematics?minimal=true
+    label: 下载量
+meta:
+  title: 数学公式扩展 | Tiptap 编辑器文档
+  description: 此扩展支持用户使用 LaTeX 编写和查看数学公式。请参阅文档了解配置方法。
+  category: 编辑器
+---
+
+
+此扩展让您可以在编辑器中编写和显示复杂的数学公式或方程。请注意，当前版本仍处于非常基础的阶段。
+
+<CodeDemo path="/Extensions/Mathematics" />
+
+## 安装 [#install]
+
+```bash
+npm install @tiptap/extension-mathematics katex
+```
+
+### 其他设置 [#additional-setup]
+
+你可以自行设置渲染元素和编辑器输入区域的样式。
+
+**必须导入 KaTeX 样式。**
+
+```js
+import 'katex/dist/katex.min.css'
+```
+
+**以下类可用于选择数学装饰并设置其样式。示例请参阅本页末尾的演示代码。**
+
+```css
+/* Decoration containing the actual text */
+.Tiptap-mathematics-editor {
+  // …
+}
+
+/* Container of the KaTeX rendering */
+.Tiptap-mathematics-render {
+  // …
+}
+```
+
+### 控制何时渲染 LaTeX 装饰 [#control-when-to-render-latex-decorations]
+
+默认情况下，数学表达式不在代码块中时才会渲染其 LaTeX 装饰。要自定义此行为，可以为 `shouldRender` 选项传入一个函数。该函数应返回一个布尔值，表示是否应渲染 LaTeX 装饰。
+
+```js
+import Mathematics from '@tiptap/extension-mathematics'
+
+// [...]
+
+Mathematics.configure({
+  shouldRender: (state, pos, node) => {
+    const $pos = state.doc.resolve(pos)
+    return node.type.name === 'text' && $pos.parent.type.name !== 'codeBlock'
+  },
+})
+```
+
+您也可以导入默认的 `shouldRender` 函数来扩展默认行为：
+
+```js
+import Mathematics, { shouldRender } from '@tiptap/extension-mathematics'
+
+// [...]
+
+Mathematics.configure({
+  shouldRender: (state, pos, node) => {
+    // this will disable rendering for headings & code blocks
+    return shouldRender(state, pos, node) && node.type.name !== 'heading'
+  },
+})
+```
+
+## 设置 [#settings]
+
+### regex
+
+Tiptap 需要知道何时应将文本视为数学表达式。为此，我们可以用正则表达式模式定义简写形式。例如，使用 TeX 简写 `$ … $`（参见下面的默认值）。匹配的内容会应用装饰，不会存储为单独的节点或标记！
+
+默认值：`/\$([^\$]*)\$/gi`
+
+### katexOptions
+
+此扩展使用第三方库 [KaTeX](https://katex.org) 进行数学排版。要调整它的行为，可以向其传入 KaTeX 选项。[在此](https://katex.org/docs/options.html)查看全部选项。
+
+默认值：`undefined`
+
+```js
+import Mathematics from '@tiptap/extension-mathematics'
+
+// [...]
+
+Mathematics.configure({
+  katexOptions: {
+    maxSize: 300,
+  },
+})
+```
+
+### shouldRender
+
+默认情况下，数学表达式不在代码块中时才会渲染其 LaTeX 装饰。要自定义此行为，可以为 `shouldRender` 选项传入一个函数。该函数应返回一个布尔值，表示是否应渲染 LaTeX 装饰。
+
+默认值：`() => true`
+
+```js
+import Mathematics from '@tiptap/extension-mathematics'
+
+// [...]
+
+Mathematics.configure({
+  shouldRender: (state, pos, node) => {
+    const $pos = state.doc.resolve(pos)
+    return node.type.name === 'text' && $pos.parent.type.name !== 'codeBlock'
+  },
+})
+```

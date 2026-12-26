@@ -1,0 +1,101 @@
+---
+title: 文档与分页视图
+description: 保存不含分页视图的文档，选择读写位置，并为保存、页数统计或分析选择合适的事件。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 文档与分页视图 | Tiptap Pages 文档
+  description: 保存不含分页视图的文档，选择读写位置，并为保存、页数统计或分析选择合适的事件。
+  category: 页面
+---
+
+<Intro>
+保存、读取和更改文档时，请将文档和分页视图区分开。Pages 编辑器会分别存储二者。
+</Intro>
+
+- **文档**是您要保存的内容，其中没有分页后的页面。代码中将它称为源文档（source），例如 `getSourceState()`。
+- **分页视图**是用户看到的页面。`editor.state` 包含分页视图。
+
+在光标处执行操作的代码（例如将文本加粗的工具栏按钮）与其他 Tiptap 编辑器中的行为相同。只有在代码保存文档、搜索文本或使用位置时才需要特别注意。
+
+## 保存 [#save]
+
+要保存文档，请存储 `editor.getJSON()` 或 `editor.getHTML()` 的返回值：
+
+```ts
+await fetch('/api/contracts/42', {
+  method: 'PUT',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(editor.getJSON()),
+})
+```
+
+要重新打开文档，请[将其作为 `content` 传入](/docs/pages/install#save-the-document)。切勿保存 `editor.state.doc`。它包含分页后的页面，编辑器无法将其重新打开。
+
+## 读取 [#read]
+
+要搜索文本或列出标题，请从引擎中读取文档。引擎是 Pages 中负责生成页面的部分：
+
+```ts
+const { engine } = editor.storage.pagination
+const headings: string[] = []
+
+engine?.getSourceState().doc.descendants(node => {
+  if (node.type.name === 'heading') {
+    headings.push(node.textContent)
+  }
+
+  // A section break also holds the headings in its headers and footers
+  return node.type.name !== 'sectionBreak'
+})
+```
+
+在 `editor.state.doc` 中，每一页都是一个节点，跨两页的段落会被拆成两个段落。在其中搜索时可能会漏掉文本，统计段落数时结果也可能偏高。
+
+出于同样的原因，同一处文本在文档和分页视图中的位置数值也不相同。
+
+请勿保存位置以便稍后再次查找文本，因为在文本前方编辑会使它移动。请改为标记文本，例如添加[评论](/docs/comments/getting-started/overview)。编辑导致文本移动时，编辑器会让标记随之移动。
+
+## 在哪里读写 [#where-to-read-and-write]
+
+| 任务                                         | 用途                                                       |
+| -------------------------------------------- | --------------------------------------------------------- |
+| 保存或发送文档                    | `editor.getJSON()` 或 `editor.getHTML()`                  |
+| 搜索文本，或在其中查找位置    | `engine.getSourceState().doc`                             |
+| 更改光标处的文本                | `editor.commands` 和 `editor.chain()`                    |
+| 更改指定位置的文本                | [接受此类位置的调用](/docs/pages/positions-and-events/writing) |
+| 显示当前页或总页数 | [引擎](/docs/pages/positions-and-events/reading)                                |
+| 在文本旁放置弹窗               | [屏幕上的位置](/docs/pages/positions-and-events/positions-on-screen)    |
+
+## 事件 [#events]
+
+根据用途选择事件：
+
+| 事件               | 用途                          | 触发时机                                                                  |
+| ------------------- | ----------------------------------- | --------------------------------------------------------------------------- |
+| `onUpdate`          | 保存、分析编辑操作       | 文档发生变化后                                                    |
+| `onChange`          | 页数统计、当前页    | 文档、页面或光标发生变化后，以及绘制页面时 |
+| `onSelectionUpdate` | 显示所选文本相关信息的面板     | 光标或选区移动后                                           |
+| `onTransaction`     | 工具栏按钮的激活状态 | 编辑、移动光标或执行命令后，以及文本移到另一页时    |
+
+请勿在 `onChange` 或 `onTransaction` 中保存或统计编辑次数，因为即使没有人修改文本，这些事件也会触发。
+
+在[共享文档](/docs/pages/guides/collaboration)中，加载文档时以及其他用户编辑后也会触发 `onUpdate`。如果每个浏览器都统计编辑次数以供分析，同一次编辑就会被重复计数。
+
+此示例会在浏览器中保存每次编辑，并在浏览器标签页上显示页数。请将它添加到 `createPaginationEditor()` 的选项中，在 React 中则添加到 `usePaginationEditor()` 的选项中：
+
+```ts
+onUpdate: ({ editor }) => {
+  localStorage.setItem('lease', JSON.stringify(editor.getJSON()))
+},
+onChange: editor => {
+  const { engine } = editor.storage.pagination
+
+  if (engine) {
+    document.title = `Lease (pages: ${engine.getPageCount()})`
+  }
+},
+```
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/positions-and-events/README.md. Change it there: the next sync overwrites edits made here. */}

@@ -1,0 +1,979 @@
+---
+title: 页面页眉和页脚
+meta:
+  title: 页面页眉和页脚 | Tiptap Pages 文档
+  description: 了解如何在 Tiptap Pages 扩展中调整页面页眉高度和页脚高度。
+  category: 页面
+full: true
+---
+
+
+页眉和页脚允许你在每一页的顶部和底部显示一致的内容。Pages 扩展支持静态文本、HTML 标记、通过占位符实现的动态页码、使用 JSONContent 的富文本格式、首页或奇偶页不同的页眉/页脚，以及通过双击页眉或页脚区域进行交互式编辑。
+
+<Callout title="Imported from DOCX" type="idea">
+  当你使用 [DOCX 导入扩展](/docs/conversion/import/docx/editor-extension#headers-and-footers) 导入 `.docx` 文件时，文档中的页眉和页脚会自动应用到 Pages，包括首页不同以及奇偶页不同的变体。无需额外配置。
+</Callout>
+
+<CodeDemo isPro path="/Extensions/PagesHeaderFooter" />
+
+## 内容类型 [#content-types]
+
+`PagesHeaderFooter` 类型接受 HTML 字符串或 Tiptap `JSONContent`，以支持丰富的格式：
+
+```typescript
+type PagesHeaderFooter = string | JSONContent
+```
+
+### HTML 字符串 [#html-strings]
+
+您可以在页眉和页脚中使用纯文本或 HTML 标记：
+
+```js
+Pages.configure({
+  header: 'My Document Title',
+  footer: '<strong>Confidential</strong> - Internal Use Only',
+})
+```
+
+### HTML 字符串中的空白 [#whitespace-in-html-strings]
+
+页眉和页脚 HTML 中的重复空格会被保留。`<p>Ref.   2026-09</p>` 在 `header` 和 `footer` 选项、`setHeader` 和 `setFooter` 以及内联编辑器中都会保持三个空格。以 JSON 提供的内容不会重新解析，因此也会保留其中的空格。打开和关闭内联编辑器不会改变存储的内容。
+
+如果希望恢复浏览器默认的空白规则，让连续空格折叠为一个空格，请传入自己的解析选项：
+
+```js
+Pages.configure({
+  header: '<p>Ref.   2026-09</p>',
+  headerFooterParseOptions: { preserveWhitespace: false },
+})
+```
+
+### 模板占位符 [#template-placeholders]
+
+使用 `{page}` 和 `{total}` 占位符实现动态页码。它们适用于 HTML 字符串和 JSONContent，并会在渲染时替换：
+
+```js
+Pages.configure({
+  header: 'Company Report',
+  footer: 'Page {page} of {total}',
+})
+```
+
+当文档通过 [`ExportDocx` 编辑器扩展](/docs/conversion/export/docx/editor-extension) 导出为 `.docx` 时，每个 `{page}` / `{total}` 都会转换为可在 Word 中实时使用的 `PAGE` / `NUMPAGES` 字段，因此 Word 会在打印或重新分页时重新计算这些数字。
+
+#### 重命名或禁用占位符 [#renaming-or-disabling-placeholders]
+
+使用 `placeholders` 选项可以重命名内置标记，或完全关闭替换。支持三种形式：
+
+```js
+// 将 {total} 重命名为 {pages}（保留 {page} 可用）
+Pages.configure({
+  placeholders: { total: 'pages' },
+  footer: 'Page {page} of {pages}',
+})
+
+// 重命名两个内置标记
+Pages.configure({
+  placeholders: { page: 'p', total: 'pages' },
+  footer: '{p} / {pages}',
+})
+
+// 禁用替换；{page} 和 {total} 将按字面文本渲染
+Pages.configure({
+  placeholders: false,
+  footer: 'Page {page} of {total}',
+})
+```
+
+当你重命名内置标记时，原始标记名将不再被识别。替换只会作用于页眉/页脚内容；正文中包含的 `{page}` / `{total}` 始终会按字面文本保留。
+
+<Callout title="DOCX import" type="info">
+  当 `importDocx` 将 Word 的 `PAGE` 和 `NUMPAGES` 字段转换为文本标记时，标记名称取决于您的页面配置：
+
+- **默认配置。** 导入不发送名称，因此字段返回为 `{page}` 和 `{numpages}`。 Pages 渲染 `{page}`，但 `{numpages}` 在编辑器和 `ExportDocx` 扩展的导出中保留文字文本。设置`placeholders: { total: 'numpages' }`进行渲染并导出。 REST DOCX 导出已将 `{numpages}` 视为总页数。
+- **重命名。** 导入会转发您的 `placeholders` 贴图，因此 `{ total: 'pages' }` 将 `NUMPAGES` 恢复为 `{pages}`，从而实时渲染并导出为实时字段。您遗漏的键将保留其导入默认值，因此重命名 `total` 以获取实时总页数。
+- **`placeholders: false`.** 导入将 Word 的缓存数字保留为纯文本。
+
+将 `placeholders: true` 传递到 `importDocx` 会强制进行转换，即使 Pages 设置了 `placeholders: false` 也是如此。当有页面重命名时，它会使用您的页面重命名，否则导入默认值。
+
+作为简单 `w:fldSimple` 字段写入的页码永远不会被转换，无论 `placeholders` 设置如何，并且导入会删除其缓存的页码。请参阅 [REST 导入页面 ](/docs/conversion/import/docx/rest-api#page-number-fields) 了解导入识别的字段布局，以及 [DOCX 导入 → 页码字段 ](/docs/conversion/import/docx/editor-extension#page-number-fields) 了解完整情况。
+
+</Callout>
+
+### JSONContent
+
+要使用丰富的格式，请使用 Tiptap 的 JSONContent 结构：
+
+```js
+Pages.configure({
+  header: {
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        content: [{ type: 'text', text: 'Document Title', marks: [{ type: 'bold' }] }],
+      },
+    ],
+  },
+})
+```
+
+## 配置与命令 [#configuration-vs-commands]
+
+设置编辑器的初始默认内容时，请使用 `Pages.configure()`。要在运行时动态更新内容，请使用 `setHeader()` 等编辑器命令。
+
+两种方式都可以设置内容：
+
+**使用 configure 的初始设置：**
+
+```js
+Pages.configure({
+  header: '我的文档标题',
+  footer: '第 {page} 页，共 {total} 页',
+})
+```
+
+**使用 commands 的运行时更新：**
+
+```js
+// 编辑器初始化后更新页眉
+editor.commands.setHeader('更新后的页眉')
+```
+
+## 页眉配置 [#header-configuration]
+
+### 默认页眉 [#default-header]
+
+`header` 选项设置每页页眉区域显示的内容。
+
+**初始配置：**
+
+```js
+Pages.configure({
+  headerHeight: 80, // 让页眉区域更高
+})
+```
+
+**编辑器命令：**
+
+```js
+editor.commands.setHeader('My New Header')
+// or with HTML
+editor.commands.setHeader('<em>Updated</em> Header')
+```
+
+### 页眉边距 [#header-margin]
+
+`headerTopMargin` 选项控制页面顶边到页眉内容起始位置的距离（以像素为单位）。如果未指定，则默认为上边距的 50%。
+
+**初始配置：**
+
+```js
+Pages.configure({
+  footer: 'Awesome Tiptap footer', // 字符串！
+})
+```
+
+**编辑器命令：**
+
+```js
+// 覆盖页眉上边距
+editor.commands.setHeaderTopMargin(40)
+
+// 清除覆盖并回退到当前格式的默认值
+//（该格式顶部边距的 50%）
+editor.commands.resetHeaderTopMargin()
+```
+
+<Callout title="输入校验" type="info">
+    `setHeaderTopMargin` 会拒绝负值和 `NaN`；在这些情况下，该命令会返回 `false` 并记录警告。
+</Callout>
+
+## 页脚配置 [#footer-configuration]
+
+### 默认页脚 [#default-footer]
+
+`footer` 选项设置每页页脚区域显示的内容。
+
+**初始配置：**
+
+```js
+Pages.configure({
+  footer: () => '<bold>Awesome Tiptap 页脚</bold>', // 返回 HTML 或字符串的函数！
+})
+```
+
+**编辑器命令：**
+
+```js
+editor.commands.setFooter('我的超棒页脚') // 字符串！
+// 或者
+editor.commands.setFooter((page, total) => `${page} / ${total}`) // 返回 HTML 或字符串的函数！
+```
+
+### 页脚边距 [#footer-margin]
+
+`footerBottomMargin` 选项控制页脚内容底部到页面底边的距离（以像素为单位）。如果未指定，则默认为下边距的 50%。
+
+**初始配置：**
+
+```js
+Pages.configure({
+  footer: (page, total) => `${page} / ${total}` // 示例，显示："1 / 10"
+})
+```
+
+**编辑器命令：**
+
+```js
+// 覆盖页脚下边距
+editor.commands.setFooterBottomMargin(40)
+
+// 清除覆盖并回退到当前格式的默认值
+//（该格式底部边距的 50%）
+editor.commands.resetFooterBottomMargin()
+```
+
+<Callout title="输入验证" type="info">
+    `setFooterBottomMargin` 会拒绝负值和 `NaN`；在这些情况下，该命令会返回 `false` 并记录警告。
+</Callout>
+
+## 清除页眉或页脚 [#clearing-a-header-or-footer]
+
+`unsetHeader` 和 `unsetFooter` 会清空插槽并释放其预留的页面空间。不传参数时清除默认插槽；传入 `'first'`、`'odd'` 或 `'even'` 可清除对应变体。
+
+```js
+editor.commands.unsetHeader()
+editor.commands.unsetFooter('first')
+```
+
+在协作中，被清除的插槽会像 `setHeader` 一样同步到每个已连接的客户端。DOCX 导入会对导入文件未携带的每个插槽使用这些命令。
+
+## 首页不同 [#different-first-page]
+
+为首页启用不同的页眉和/或页脚，类似于 Microsoft Word 的“首页不同”选项。
+
+<Callout title="注意" type="info">
+  `setDifferentFirstPage()` 命令可同时启用首页不同的页眉和页脚，行为类似 Microsoft Word。
+</Callout>
+
+<Callout title="首页空白槽位" type="info">
+  调用 `setDifferentFirstPage(true)` **不会**将默认页眉或页脚复制到首页插槽。与 Microsoft Word 一样，该插槽最初为空。要预填首页页眉或页脚，请在开启该选项后调用 `setHeaderFirstPage` / `setFooterFirstPage`，或在 `Pages.configure()` 中设置 `headerFirstPage` / `footerFirstPage`。
+</Callout>
+
+### 配置 [#configuration]
+
+```js
+Pages.configure({
+  header: '默认页眉',
+  footer: '第 {page} 页',
+  differentFirstPage: true,
+  headerFirstPage: '标题页',
+  footerFirstPage: '', // 首页无页脚
+})
+```
+
+### 命令 [#commands]
+
+```js
+// 启用首页不同（同时影响页眉和页脚）
+editor.commands.setDifferentFirstPage(true)
+
+// 设置首页页眉和页脚内容
+editor.commands.setHeaderFirstPage('欢迎使用我的文档')
+editor.commands.setFooterFirstPage('')
+```
+
+## 奇偶页不同 [#different-odd-and-even-pages]
+
+启用奇数页（1、3、5……）和偶数页（2、4、6……）不同的页眉和/或页脚，类似于微软 Word 的“奇偶页不同”选项。
+
+<Callout title="注意" type="info">
+  `setDifferentOddEven()` 命令可同时启用奇偶页不同的页眉和页脚，行为类似 Microsoft Word。
+</Callout>
+
+<Callout title="奇数槽在启用时继承默认值" type="info">
+  当你调用 `setDifferentOddEven(true)` 时，如果奇数槽为空，现有的默认页眉/页脚内容会被复制到 **奇数**槽中。这与 Microsoft Word 的连续性 行为一致：第 1、3、5……页会继续显示切换标志之前的内容，而 偶数槽会先保持为空，供你填入内容。如果你先关闭再重新开启该标志，之前输入到奇数槽中的内容会被保留（只有在奇数槽 为空时才会发生复制）。
+</Callout>
+
+### 配置 [#configuration-1]
+
+```js
+Pages.configure({
+  differentOddEven: true,
+  headerOdd: '章节标题 – 奇数页',
+  headerEven: '书名 – 偶数页',
+  footerOdd: '第 {page} 页',
+  footerEven: '第 {page} 页',
+})
+```
+
+### 命令 [#commands-1]
+
+```js
+// 启用奇偶页不同（同时影响页眉和页脚）
+editor.commands.setDifferentOddEven(true)
+
+// 设置奇数页和偶数页页眉
+editor.commands.setHeaderOdd('奇数页页眉')
+editor.commands.setHeaderEven('偶数页页眉')
+
+// 设置奇数页和偶数页页脚
+editor.commands.setFooterOdd('第 {page} 页')
+editor.commands.setFooterEven('第 {page} 页')
+```
+
+## 首页与奇偶页同时启用 [#combining-first-page-and-oddeven-pages]
+
+当同时启用 `differentFirstPage` 和 `differentOddEven` 时，首页页眉/页脚优先于奇偶页设置，同时页 1 使用首页设置。
+
+**优先顺序：**
+
+1. 首页（如果启用了 `differentFirstPage`）- 适用于第 1 页
+2. 奇偶页（如果启用了 `differentOddEven`）- 适用于第 2 页及之后
+3. 默认页眉/页脚 - 后备（仅在该区域未启用 `differentFirstPage` 和 `differentOddEven` 时使用）
+
+<Callout title="空的特定类型槽位会渲染为空" type="info">
+  当启用 `differentFirstPage` 或 `differentOddEven` 时，对应的槽位对其覆盖的页面具有 最高优先级，即使为空也是如此。例如，启用 `differentFirstPage: true` 且 `headerFirstPage` 为空时，第 1 页会渲染为空页眉（它 **不会** 静默回退到默认页眉）。这与 Microsoft Word 和 Google Docs 一致。只有当相关标志（`differentFirstPage` 或 `differentOddEven`）为 **关闭** 时，才会使用默认页眉/页脚作为后备。
+</Callout>
+
+```js
+Pages.configure({
+  header: 'Default Header', // 后备
+  differentFirstPage: true,
+  headerFirstPage: 'Title Page', // 第 1 页
+  differentOddEven: true,
+  headerOdd: 'Odd Page Header', // 第 3、5、7 页……
+  headerEven: 'Even Page Header', // 第 2、4、6 页……
+})
+```
+
+## 可编辑的页眉和页脚 [#editable-headers-and-footers]
+
+用户可以通过双击页眉或页脚直接编辑它们。这将打开一个功能完备的 Tiptap 编辑器，允许丰富文本编辑。
+
+### 自定义扩展 [#custom-extensions]
+
+页眉/页脚编辑器使用与你在主编辑器中配置的相同扩展。为了匹配 schema（这样相同的 mark、节点和表格行为都能在页眉和页脚中工作），请通过 `headerFooterExtensions` 传入 `ConvertKit` 和 `TableKit`：
+
+```ts
+import { ConvertKit } from '@tiptap-pro/extension-convert-kit'
+import { TableKit } from '@tiptap-pro/extension-pages-tablekit'
+
+Pages.configure({
+  header: 'My header',
+  headerFooterExtensions: [ConvertKit.configure({ table: false }), TableKit],
+})
+```
+
+任何 Tiptap 扩展都可以通过 `headerFooterExtensions` 选项添加到页眉/页脚编辑器中。与主编辑器的扩展栈保持一致，可以让文档及其页眉页脚之间的 schema、键盘快捷键和渲染效果保持统一。
+
+<Callout title="协作使用回调形式" type="info">
+  `headerFooterExtensions` 也接受一个 `(ctx) => Extensions` 回调，它会针对每个页眉/页脚子类型触发一次，并传入子编辑器应绑定到的 Y 字段名和 Y.Doc。配置协作功能时请使用这种形式。请参阅 [为 Pages 添加协作功能](/docs/pages/previous/guides/collaboration-with-pages)。
+</Callout>
+
+### 活动编辑器状态 [#active-editor-state]
+
+当用户双击页眉或页脚进行编辑时，扩展会通过存储暴露当前激活的编辑器。这使你能够构建与页眉/页脚编辑器配合使用的自定义工具栏。
+
+**存储属性：**
+
+- `activeEditor` – The Tiptap Editor instance for the currently open header or footer editor (or `null`)
+- `activeEditorType` – `'header'`, `'footer'`, or `null`
+- `activePageNumber` – The page number being edited (or `null`)
+- `headerEditorOn` / `headerEditorOff` – 订阅/取消订阅默认页眉编辑器上的事件（`null`，无协作）
+- `footerEditorOn` / `footerEditorOff` – 订阅/取消订阅默认页脚编辑器上的事件（`null`，无协作）
+
+该扩展还侦听来自页眉和页脚内部编辑器的 `focus` 事件，包括首页、奇数页和偶数页变体。当用户聚焦另一个打开的页眉或页脚编辑器时，`activeEditor`、`activeEditorType` 和 `activePageNumber` 将从活动叠加层刷新，并且主编辑器发出 `update`。焦点编辑器后面有一个工具栏，上面写着 `editor.storage.pages` on `update`。
+
+### 锁定页眉或页脚 [#locking-the-header-or-footer]
+
+将 `editableHeader` 或 `editableFooter` 设置为 `false`，即可在不提供双击编辑能力的情况下渲染页眉/页脚。锁定后，用户或代码都无法打开覆盖层：`cursor: pointer` 提示会被移除，`openHeaderEditor` / `openFooterEditor` 命令会返回 `false`，并且任何已打开的覆盖层都会关闭（从而恢复主编辑器的 `editable` 状态）。
+
+```ts
+Pages.configure({
+  header: 'Page {page} of {total}',
+  editableHeader: false, // 在编辑器创建时即锁定
+})
+```
+
+可在运行时通过 `setHeaderEditable` / `setFooterEditable` 切换：
+
+```ts
+editor.commands.setHeaderEditable(false) // 锁定
+editor.commands.setHeaderEditable(true) // 解锁
+
+editor.commands.setFooterEditable(false)
+editor.commands.setFooterEditable(true)
+```
+
+<Callout title="锁定不会隐藏内容" type="info">
+  锁定时页眉和页脚仍会正常渲染；只是移除了行内编辑能力。如果你想清除内容，请使用 `setHeader('')` / `setFooter('')`。
+</Callout>
+
+### 监听页眉/页脚编辑器事件 [#listening-to-headerfooter-editor-events]
+
+页眉和页脚有自己的编辑器。
+
+要显示正在编辑的页眉或页脚，请读取主编辑器的 `update` 事件上的存储。当焦点在页眉和页脚变体之间移动时（默认编辑器看不到），它也会触发：
+
+```tsx
+import { useEffect, useState } from 'react'
+
+function HeaderFooterStatus({ editor }) {
+  const [activeEditorType, setActiveEditorType] = useState(null)
+  const [activePageNumber, setActivePageNumber] = useState(null)
+
+  useEffect(() => {
+    if (!editor) return
+
+    const syncActiveEditorState = () => {
+      const { activeEditorType, activePageNumber } = editor.storage.pages
+      setActiveEditorType(activeEditorType)
+      setActivePageNumber(activePageNumber)
+    }
+
+    editor.on('update', syncActiveEditorState)
+
+    return () => {
+      editor.off('update', syncActiveEditorState)
+    }
+  }, [editor])
+
+  if (!activeEditorType || !activePageNumber) {
+    return <span>正在编辑文档</span>
+  }
+
+  return (
+    <span>
+      正在编辑第 {activePageNumber} 页的 {activeEditorType}
+    </span>
+  )
+}
+```
+
+启用协作时，可以使用 `headerEditorOn` 和 `footerEditorOn` 监听默认页眉或页脚编辑器及其 Tiptap 编辑器事件，例如 `focus`、`update`、`selectionUpdate`、`blur` 和 `transaction`。未启用协作时，这两个回调为 `null`。Pages 会在创建主编辑器时绑定回调，并在首次打开页眉或页脚时才创建对应编辑器。
+
+### 构建自定义工具栏 [#building-a-custom-toolbar]
+
+下面是一个 React 组件示例，它为主编辑器和页眉/页脚编辑器提供一个统一的工具栏：
+
+```tsx
+import { useEditor, useEditorState, EditorContent } from '@tiptap/react'
+import { useEffect, useState } from 'react'
+
+function DocumentEditor() {
+  const [headerFooterEditor, setHeaderFooterEditor] = useState(null)
+  const [activeEditorType, setActiveEditorType] = useState(null)
+  const [activePageNumber, setActivePageNumber] = useState(null)
+
+  const editor = useEditor({
+    extensions: [
+      ConvertKit.configure({ table: false }),
+      TableKit,
+      Pages.configure({
+        header: '文档页眉',
+        footer: '第 {page} 页',
+      }),
+    ],
+  })
+
+  // 监听页眉/页脚编辑器的激活变化
+  useEffect(() => {
+    if (!editor) return
+
+    const syncActiveHeaderFooterEditor = () => {
+      const { activeEditor, activeEditorType, activePageNumber } = editor.storage.pages
+      setHeaderFooterEditor(activeEditor)
+      setActiveEditorType(activeEditorType)
+      setActivePageNumber(activePageNumber)
+    }
+
+    editor.on('update', syncActiveHeaderFooterEditor)
+
+    return () => {
+      editor.off('update', syncActiveHeaderFooterEditor)
+    }
+  }, [editor])
+
+  // 使用激活的编辑器（页眉/页脚或主编辑器）
+  const activeEditor = activeEditorType ? headerFooterEditor : editor
+
+  const { isBoldActive } = useEditorState({
+    editor: activeEditor,
+    selector: ({ editor: e }) => ({
+      isBoldActive: e?.isActive('bold') ?? false,
+    }),
+  })
+
+  return (
+    <div>
+      <div className="toolbar">
+        <span>
+          编辑中：{' '}
+          {activeEditorType && activePageNumber
+            ? `${activeEditorType}（第 ${activePageNumber} 页）`
+            : '文档'}
+        </span>
+        <button
+          className={isBoldActive ? 'is-active' : ''}
+          onClick={() => activeEditor?.chain().focus().toggleBold().run()}
+        >
+          加粗
+        </button>
+      </div>
+      <EditorContent editor={editor} />
+    </div>
+  )
+}
+```
+
+### 自定义覆盖层工具栏 [#customizing-the-overlay-toolbar]
+
+可以通过两种方式添加控件，请根据控件所属位置进行选择。
+
+- 对于同样适用于文档正文的格式控件，请使用上面的模式，即跟随 `editor.storage.pages.activeEditor` 的外部工具栏。
+- 对于属于页眉或页脚覆盖层本身、应放在关闭按钮旁边的控件，请使用 `renderOverlayActions`。
+
+`renderOverlayActions` 会在每次构建覆盖层工具栏时运行：打开覆盖层、缩放比例变化以及页眉类型变化时都会运行。返回一个元素；如果需要清理钩子（例如卸载 React portal），请返回 `{ element, destroy }`。返回 `null` 则不渲染任何内容。
+
+```ts
+Pages.configure({
+  renderOverlayActions: ({ innerEditor }) => {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = 'Insert date'
+    button.onclick = () => {
+      innerEditor.chain().focus().insertContent(new Date().toLocaleDateString()).run()
+    }
+    return button
+  },
+})
+```
+
+上下文会提供父级 `editor`、正在编辑的 `innerEditor`、`kind`（`'header'` 或 `'footer'`）、`subType`（`'default'`、`'first'`、`'odd'` 或 `'even'`）、`pageNumber` 和 `close()`。
+
+请将状态保存在返回元素之外。每次重新构建都会销毁插槽并再次渲染。
+
+### 翻译覆盖层标签 [#translating-overlay-labels]
+
+每个覆盖层标签都通过 `overlayLabels` 处理。每个标签条目都是一个函数，因此可以使用任意 i18n 库。缺失的条目会保留英文默认值。`close` 是一个字符串，会成为每个关闭按钮的可访问名称和工具提示。
+
+```ts
+Pages.configure({
+  overlayLabels: {
+    header: ({ subType, pageNumber }) =>
+      subType === 'first' ? t('pages.header.first') : t('pages.header.page', { pageNumber }),
+    footer: ({ subType, pageNumber }) => t('pages.footer', { subType, pageNumber }),
+    footnotes: ({ pageNumber }) => t('pages.footnotes', { pageNumber }),
+    endnotes: () => t('pages.endnotes'),
+    close: t('common.close'),
+  },
+})
+```
+
+正文中的脚注和尾注标记从单独的选项 `noteReferenceLabel` 获取其屏幕阅读器名称。请参阅[屏幕阅读器名称](/docs/pages/previous/core-concepts/footnotes#screen-reader-names)。
+
+## Accessing header and footer content
+
+用户通过页眉或页脚编辑器修改内容后，内容会存储在扩展的存储区。这对于保存文档或导出为 DOCX 等格式非常有用。
+
+### HTML 内容 [#html-content]
+
+访问编辑后的 HTML 内容：
+
+```js
+// 默认页眉/页脚
+const headerHTML = editor.storage.pages.headerHTML
+const footerHTML = editor.storage.pages.footerHTML
+
+// 首页
+const headerFirstPageHTML = editor.storage.pages.headerFirstPageHTML
+const footerFirstPageHTML = editor.storage.pages.footerFirstPageHTML
+
+// 奇偶页
+const headerOddHTML = editor.storage.pages.headerOddHTML
+const headerEvenHTML = editor.storage.pages.headerEvenHTML
+const footerOddHTML = editor.storage.pages.footerOddHTML
+const footerEvenHTML = editor.storage.pages.footerEvenHTML
+```
+
+<Callout title="注意" type="info">
+  这些存储值在用户通过相应的页眉/页脚编辑器编辑内容之前均为 `null`。编辑之前，使用配置中的原始模板。
+</Callout>
+
+### 用于 DOCX 导出的 JSON 内容 [#json-content-for-docx-export]
+
+对于 DOCX 导出，使用 JSON 版本，它们提供结构化的 Tiptap 文档格式：
+
+```js
+// 默认页眉/页脚
+const headerJSON = editor.storage.pages.headerJSON
+const footerJSON = editor.storage.pages.footerJSON
+
+// 首页
+const headerFirstPageJSON = editor.storage.pages.headerFirstPageJSON
+const footerFirstPageJSON = editor.storage.pages.footerFirstPageJSON
+
+// 奇偶页
+const headerOddJSON = editor.storage.pages.headerOddJSON
+const headerEvenJSON = editor.storage.pages.headerEvenJSON
+const footerOddJSON = editor.storage.pages.footerOddJSON
+const footerEvenJSON = editor.storage.pages.footerEvenJSON
+```
+
+<Callout title="注意" type="info">
+  这些存储值在用户通过相应的页眉/页脚编辑器编辑内容之前均为 `null`。编辑之前，使用配置中的原始模板。
+</Callout>
+
+### 保存页眉和页脚内容 [#saving-header-and-footer-content]
+
+保存页眉和页脚内容是你的责任。保存文档时从存储区获取内容，加载时再恢复。
+
+**保存所有页眉和页脚内容：**
+
+```js
+function getHeaderFooterContent(editor) {
+  const { pages } = editor.storage
+
+  return {
+    // 默认页眉/页脚
+    headerHTML: pages.headerHTML,
+    headerJSON: pages.headerJSON,
+    footerHTML: pages.footerHTML,
+    footerJSON: pages.footerJSON,
+
+    // 首页
+    headerFirstPageHTML: pages.headerFirstPageHTML,
+    headerFirstPageJSON: pages.headerFirstPageJSON,
+    footerFirstPageHTML: pages.footerFirstPageHTML,
+    footerFirstPageJSON: pages.footerFirstPageJSON,
+
+    // 奇偶页
+    headerOddHTML: pages.headerOddHTML,
+    headerOddJSON: pages.headerOddJSON,
+    headerEvenHTML: pages.headerEvenHTML,
+    headerEvenJSON: pages.headerEvenJSON,
+    footerOddHTML: pages.footerOddHTML,
+    footerOddJSON: pages.footerOddJSON,
+    footerEvenHTML: pages.footerEvenHTML,
+    footerEvenJSON: pages.footerEvenJSON,
+  }
+}
+
+// 保存到后端
+const headerFooterData = getHeaderFooterContent(editor)
+await saveDocument({ content: editor.getJSON(), headerFooter: headerFooterData })
+```
+
+## 编程式打开和关闭编辑器 [#programmatically-opening-and-closing-editors]
+
+你可以通过编程方式打开和关闭页眉和页脚编辑器。这对于集成自定义 UI 元素、构建导航界面或响应用户操作非常有用。
+
+### 打开编辑器 [#opening-editors]
+
+使用 `openHeaderEditor` 和 `openFooterEditor` 命令为指定页面打开编辑器：
+
+```js
+// 打开第 1 页的页眉编辑器
+editor.commands.openHeaderEditor({ pageNumber: 1 })
+
+// 打开第 3 页的页脚编辑器
+editor.commands.openFooterEditor({ pageNumber: 3 })
+```
+
+这些命令在成功打开编辑器时返回 `true`，页面不存在时返回 `false`。
+
+<Callout title="注意" type="info">
+  打开一个编辑器时会自动关闭之前打开的任何页眉或页脚编辑器。主文档编辑器在页眉或页脚编辑器打开时不可编辑。
+</Callout>
+
+**使用场景：**
+
+- 构建页码导航 UI，让用户直接跳转编辑指定页的页眉或页脚
+- 在工具栏中创建“跳转到页眉/页脚”按钮
+- 实现用于打开页眉或页脚的键盘快捷键
+- 响应外部事件时编程打开编辑器
+
+**示例：页面导航组件**
+
+```tsx
+function PageNavigation({ editor }) {
+  const pageCount = editor.storage.pages.getPageCount?.() ?? 1
+
+  return (
+    <div>
+      {Array.from({ length: pageCount }, (_, i) => (
+        <div key={i + 1}>
+          <span>第 {i + 1} 页</span>
+          <button onClick={() => editor.commands.openHeaderEditor({ pageNumber: i + 1 })}>
+            编辑页眉
+          </button>
+          <button onClick={() => editor.commands.openFooterEditor({ pageNumber: i + 1 })}>
+            编辑页脚
+          </button>
+        </div>
+      ))}
+    </div>
+  )
+}
+```
+
+### 关闭编辑器 [#closing-editors]
+
+使用关闭命令关闭页眉或页脚编辑器：
+
+```js
+// 关闭当前打开的任何编辑器
+editor.commands.closeHeaderFooterEditors()
+
+// 关闭特定编辑器
+editor.commands.closeHeaderEditor()
+editor.commands.closeFooterEditor()
+```
+
+## 防止双击关闭编辑器 [#preventing-editor-close-on-double-click]
+
+默认情况下，在打开的页眉或页脚编辑器外双击会关闭编辑器。你可以使用回调选项防止此行为，这在有工具栏按钮或其他 UI 元素时很有用，避免用户双击时编辑器意外关闭。
+
+### 配置 [#configuration-2]
+
+提供三种回调选项：
+
+- `onDblClickHeaderFooterPreventClose` - 适用于页眉和页脚（回退）
+- `onDblClickHeaderPreventClose` - 仅适用于页眉（优先于回退）
+- `onDblClickFooterPreventClose` - 仅适用于页脚（优先于回退）
+
+每个回调函数接收 `MouseEvent`，返回 `true` 表示阻止关闭，`false` 允许关闭。
+
+**示例：点击工具栏时防止关闭**
+
+```js
+Pages.configure({
+  header: '我的页眉',
+  footer: '第 {page} 页',
+  onDblClickHeaderFooterPreventClose: (event) => {
+    // 如果点击在工具栏内，保持编辑器打开
+    const toolbar = document.querySelector('.my-toolbar')
+    return toolbar?.contains(event.target)
+  },
+})
+```
+
+**示例：对页眉和页脚采用不同行为**
+
+```js
+Pages.configure({
+  header: '我的页眉',
+  footer: '第 {page} 页',
+  // 双击页眉外部永不关闭
+  onDblClickHeaderPreventClose: () => true,
+  // 仍允许双击页脚外部关闭
+  onDblClickFooterPreventClose: () => false,
+})
+```
+
+## 重点强调颜色 [#accent-colors]
+
+可以自定义页眉和页脚编辑器覆盖层的视觉样式，调整强调色包括：
+
+- **光标颜色** — 编辑器中的文本光标颜色
+- **工具栏边框** — 编辑工具栏的顶部边框（页眉）或底部边框（页脚）
+- **标签背景** — “页眉” 或 “页脚” 标签背景色
+
+### 配置 [#configuration-3]
+
+在扩展配置时设置强调色：
+
+```js
+Pages.configure({
+  header: '我的页眉',
+  footer: '第 {page} 页',
+  // 同时设置页眉和页脚的颜色
+  accentColor: '#3b82f6',
+})
+```
+
+也可以分别设置页眉和页脚的强调色：
+
+```js
+Pages.configure({
+  header: '我的页眉',
+  footer: '第 {page} 页',
+  headerAccentColor: '#3b82f6', // 页眉的蓝色
+  footerAccentColor: '#10b981', // 页脚的绿色
+})
+```
+
+### 运行时更新 [#runtime-updates]
+
+使用命令动态修改强调色：
+
+```js
+// 同时更新页眉和页脚颜色
+editor.commands.setAccentColor('#8b5cf6')
+
+// 仅更新页眉颜色
+editor.commands.setHeaderAccentColor('#3b82f6')
+
+// 仅更新页脚颜色
+editor.commands.setFooterAccentColor('#ef4444')
+```
+
+<Callout title="CSS 颜色值" type="info">
+  强调色选项支持任何有效的 CSS 颜色值，包括十六进制（`#3b82f6`）、rgb（`rgb(59, 130, 246)`）、hsl（`hsl(217, 91%, 60%)`）、oklch 或 CSS 变量（`var(--primary-color)`）。
+</Callout>
+
+## 工具栏渐变 [#toolbar-gradient]
+
+当你打开页眉或页脚覆盖层时出现的编辑工具栏，在其标签和关闭按钮后方会有一个细微的白色渐变淡出效果。可以使用 `toolbarGradient` 选项将其禁用，从而获得平坦、无渐变的工具栏：
+
+```js
+Pages.configure({
+  header: '我的页眉',
+  footer: '第 {page} 页',
+  toolbarGradient: false, // 平坦工具栏；默认值为 true
+})
+```
+
+这是一个全局文档设置：它同样适用于页眉、页脚、[脚注](/docs/pages/previous/core-concepts/footnotes)和[尾注](/docs/pages/previous/core-concepts/endnotes)编辑工具栏，使它们保持视觉一致。
+
+## 覆盖背景和 z 索引 [#overlay-background-and-z-index]
+
+页眉、页脚、脚注和尾注覆盖层为白色，默认位于 `z-index: 1000`。有两个选项可以改变这一点：
+
+- `overlayBackgroundColor` 设置叠加层的背景及其工具栏淡入淡出的起始颜色。当您的页面有颜色时使用它，这样打开的叠加层就会与页面匹配，而不是显示白色框。
+- `overlayZIndex` 设置它们的堆叠顺序。当您自己的菜单或弹出窗口低于 1000 并且必须显示在打开的覆盖层上方时，请降低它。
+
+```js
+Pages.configure({
+  header: 'My Header',
+  footer: 'Page {page}',
+  overlayBackgroundColor: 'var(--page-color)',
+  overlayZIndex: 50,
+})
+```
+
+`overlayBackgroundColor` 接受任意 CSS 颜色，包括 CSS 变量。浮层会添加到编辑器外部的 `document.body` 或 [`overlayAppendTo`](#overlays-in-your-own-container) 元素中，因此请在浮层可以继承该变量的位置定义它，例如 `:root`。使用变量可以让打开的浮层在页面颜色发生变化时保持同步：
+
+```css
+:root {
+  --page-color: #fffbeb;
+  /* Pages also paints the pages with this color. */
+  --pages-page-background-color: var(--page-color);
+}
+```
+
+与 `toolbarGradient` 一样，这两个选项都适用于页眉、页脚、脚注和尾注覆盖。
+
+## 将浮层放入自定义容器 [#overlays-in-your-own-container]
+
+默认情况下，浮层会添加到 `document.body` 中，并随所属页面移动。当编辑器在自己的容器内滚动时，打开的浮层会位于您的布局之外。它可能遮住部分界面，例如编辑器上方的吸顶工具栏，并拦截对这些区域的点击。
+
+将 `overlayAppendTo` 设为该容器。这样，每个浮层打开时都会挂载到其中，随容器滚动并保持在容器内。
+
+```js
+Pages.configure({
+  header: 'My Header',
+  footer: 'Page {page}',
+  overlayAppendTo: () => document.querySelector('.editor-scroll-container'),
+  overlayZIndex: 5,
+})
+```
+
+```css
+.editor-scroll-container {
+  position: relative;
+  overflow: auto;
+}
+
+.editor-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+```
+
+- 传入元素或返回元素的函数。每次打开浮层时 Pages 都会调用该函数，因此它可以返回在创建编辑器后才存在的元素，例如 React ref 指向的元素。
+- 请为该元素指定 `static` 以外的定位方式，例如 `position: relative`。否则，浮层不会随其滚动，该元素也无法裁剪浮层。
+- 现在，浮层与界面的其他部分一起堆叠。请将 `overlayZIndex` 设为高于分页符的 z-index（2）且低于工具栏 z-index 的值。使用默认值 1000 时，打开的浮层仍会遮住同一容器中的工具栏。
+- 元素上的 CSS 和事件监听器也会作用于浮层编辑器。
+- 如果函数返回 `null`、元素不在文档中或元素位于编辑器内容内部，则浮层会添加到 `document.body` 中。
+
+`overlayAppendTo` 同时适用于页眉、页脚、脚注和尾注浮层。
+
+## Limitations
+
+### 页眉和页脚编辑器样式 [#header-and-footer-editor-styling]
+
+页眉/页脚编辑器使用内置样式。但是，您可以使用 `accentColor`、`headerAccentColor` 和 `footerAccentColor` 选项自定义强调色，并使用 `overlayBackgroundColor` 和 `overlayZIndex` 自定义叠加背景和堆叠顺序。
+
+### 协作功能 [#collaboration]
+
+页眉和页脚编辑器会与主文档一起参与协作。每个子类型（默认、首页、奇数页、偶数页）都会独立协作，`differentFirstPage` / `differentOddEven` 切换会在客户端之间同步，文档级页面几何信息（`pageFormat`、`pageGap`、`headerTopMargin`、`footerBottomMargin`）也会同步，因此远程调用 `setPageFormat` 或修改边距会在每个客户端上重新排版。要启用协作，请将 `headerFooterExtensions` 作为一个**回调**传入，为每个子编辑器附加 `Collaboration` 扩展；静态数组形式不会为子编辑器启用协作。完整设置流程请参见[为 Pages 添加协作](/docs/pages/previous/guides/collaboration-with-pages)。
+
+<Callout title="协作时省略页眉/页脚默认值" type="warning">
+  启用协作时，不要在 `Pages.configure()` 中传入 `header` / `footer` 默认值；当其他客户端清空内容后， 它们可能会重新出现。请不要保留这些默认值；如果你需要一个初始值，请在 provider 同步完成后， 通过 `editor.commands.setHeader(...)` 只设置一次。
+</Callout>
+
+## 完整选项参考 [#complete-options-reference]
+
+| Option                               | Type                             | Default              | Description                                                               |
+| ------------------------------------ | -------------------------------- | -------------------- | ------------------------------------------------------------------------- |
+| `header`                             | `string \| JSONContent`          | `''`                 | Default header content                                                    |
+| `footer`                             | `string \| JSONContent`          | `''`                 | Default footer content                                                    |
+| `headerTopMargin`                    | `number`                         | 50% of top margin    | Distance from page top to header content                                  |
+| `footerBottomMargin`                 | `number`                         | 50% of bottom margin | Distance from footer content to page bottom                               |
+| `differentFirstPage`                 | `boolean`                        | `false`              | Enable different first page header and footer                             |
+| `headerFirstPage`                    | `PagesHeaderFooter`              | `''`                 | First page header content                                                 |
+| `footerFirstPage`                    | `PagesHeaderFooter`              | `''`                 | First page footer content                                                 |
+| `differentOddEven`                   | `boolean`                        | `false`              | Enable different odd/even headers and footers                             |
+| `headerOdd`                          | `PagesHeaderFooter`              | `''`                 | Odd pages header content                                                  |
+| `headerEven`                         | `PagesHeaderFooter`              | `''`                 | Even pages header content                                                 |
+| `footerOdd`                          | `PagesHeaderFooter`              | `''`                 | Odd pages footer content                                                  |
+| `footerEven`                         | `PagesHeaderFooter`              | `''`                 | Even pages footer content                                                 |
+| `editableHeader`                     | `boolean`                        | `true`               | Whether double-clicking the header opens the inline editor               |
+| `editableFooter`                     | `boolean`                        | `true`               | Whether double-clicking the footer opens the inline editor               |
+| `headerFooterExtensions`             | `Extensions \| (ctx) => Extensions` | `ConvertKit`         | Extensions for the header/footer sub-editors. Pass a static array for non-collab; pass a callback to attach `Collaboration` per subtype. See [Adding collaboration to Pages](/docs/pages/previous/guides/collaboration-with-pages). |
+| `onDblClickHeaderFooterPreventClose` | `(event: MouseEvent) => boolean` | `undefined`          | Callback to prevent closing header/footer editors on double-click outside |
+| `onDblClickHeaderPreventClose`       | `(event: MouseEvent) => boolean` | `undefined`          | Callback to prevent closing header editor on double-click outside         |
+| `onDblClickFooterPreventClose`       | `(event: MouseEvent) => boolean` | `undefined`          | Callback to prevent closing footer editor on double-click outside         |
+| `accentColor`                        | `string`                         | `'#6366f1'`          | Accent color for header/footer editor overlays                            |
+| `headerAccentColor`                  | `string`                         | `accentColor` value  | Accent color for header editor overlay                                    |
+| `footerAccentColor`                  | `string`                         | `accentColor` value  | Accent color for footer editor overlay                                    |
+| `toolbarGradient`                    | `boolean`                        | `true`               | Show the white fade gradient behind the edit-overlay toolbars (header, footer, footnotes, endnotes). `false` for flat toolbars. |
+| `overlayBackgroundColor`             | `string`                         | `undefined`（白色）  | 页眉、页脚、脚注和尾注叠加层及其工具栏的背景淡入淡出。任何 CSS 颜色，也是 CSS 变量。请参阅[叠加背景和 z-index](/docs/pages/previous/core-concepts/page-header-footer#overlay-background-and-z-index)。 |
+| `overlayZIndex`                      | `number`                         | `undefined` (1000)   | 页眉、页脚、脚注和尾注覆盖的堆叠顺序。降低它可以在打开的覆盖层上方显示您自己的菜单。 |
+| `overlayAppendTo`                    | `HTMLElement \| (() => HTMLElement \| null)` | `undefined` (`document.body`) | 用于挂载页眉、页脚、脚注和尾注浮层的元素，例如滚动容器。请参阅[将浮层放入自定义容器](#overlays-in-your-own-container)。 |
+| `placeholders`                       | `false \| { page?, total? }`     | `undefined`          | Rename the built-in `{page}` / `{total}` tokens or disable substitution.   |
+
+## Commands reference
+
+| Command                    | Parameters                  | Description                                        |
+| -------------------------- | --------------------------- | -------------------------------------------------- |
+| `setHeader`                | `header: PagesHeaderFooter` | 设置默认页眉内容                         |
+| `setFooter`                | `footer: PagesHeaderFooter` | 设置默认页脚内容                         |
+| `setHeaderTopMargin`       | `margin: number`            | 设置页眉上边距（像素）。不接受负值和 `NaN`。 |
+| `resetHeaderTopMargin`     | none                        | 清除自定义页眉上边距，恢复为当前格式的默认值（该格式上边距的 50%）。 |
+| `setFooterBottomMargin`    | `margin: number`            | 设置页脚下边距（像素）。不接受负值和 `NaN`。 |
+| `resetFooterBottomMargin`  | none                        | 清除自定义页脚下边距，恢复为当前格式的默认值（该格式下边距的 50%）。 |
+| `setDifferentFirstPage`    | `enabled: boolean`          | 切换首页不同设置（页眉和页脚）。与 Word 一样，首页插槽最初为空。如果页眉或页脚浮层已打开，它会刷新并显示新的版本。 |
+| `setHeaderFirstPage`       | `header: PagesHeaderFooter` | 设置首页页眉内容                      |
+| `setFooterFirstPage`       | `footer: PagesHeaderFooter` | 设置首页页脚内容                      |
+| `setDifferentOddEven`      | `enabled: boolean`          | 切换奇偶页不同设置（页眉和页脚）。启用后，会将默认页眉或页脚复制到奇数页插槽中（如果该插槽为空），以保持与 Word 一致。如果页眉或页脚浮层已打开，它会刷新并显示新的版本。 |
+| `setHeaderOdd`             | `header: PagesHeaderFooter` | 设置奇数页页眉内容                       |
+| `setHeaderEven`            | `header: PagesHeaderFooter` | 设置偶数页页眉内容                      |
+| `setFooterOdd`             | `footer: PagesHeaderFooter` | 设置奇数页页脚内容                       |
+| `setFooterEven`            | `footer: PagesHeaderFooter` | 设置偶数页页脚内容                      |
+| `unsetHeader`              | `headerType?: HeaderType`   | 清空页眉插槽。省略时使用默认插槽，也可以指定 `'first'`、`'odd'` 或 `'even'`。为页眉预留的空间会恢复为零。 |
+| `unsetFooter`              | `footerType?: FooterType`   | 清空页脚插槽。省略时使用默认插槽，也可以指定 `'first'`、`'odd'` 或 `'even'`。为页脚预留的空间会恢复为零。 |
+| `setHeaderEditable`        | `enabled: boolean`          | 锁定或解锁页眉浮层。设为 `false` 时，双击不生效，`openHeaderEditor` 返回 `false`，且所有已打开的页眉浮层都会关闭。 |
+| `setFooterEditable`        | `enabled: boolean`          | 锁定或解锁页脚浮层。设为 `false` 时，双击不生效，`openFooterEditor` 返回 `false`，且所有已打开的页脚浮层都会关闭。 |
+| `openHeaderEditor`         | `{ pageNumber: number }`    | 打开指定页面的页眉编辑器（从 1 开始计数） |
+| `openFooterEditor`         | `{ pageNumber: number }`    | 打开指定页面的页脚编辑器（从 1 开始计数） |
+| `closeHeaderFooterEditors` | none                        | 关闭当前打开的任意页眉/页脚编辑器       |
+| `closeHeaderEditor`        | none                        | 如果页眉编辑器已打开，则将其关闭                    |
+| `closeFooterEditor`        | none                        | 如果页脚编辑器已打开，则将其关闭                    |
+| `setAccentColor`           | `color: string`             | 为两个编辑器覆盖层设置强调色          |
+| `setHeaderAccentColor`     | `color: string`             | 设置页眉编辑器浮层的强调色         |
+| `setFooterAccentColor`     | `color: string`             | 设置页脚编辑器浮层的强调色         |

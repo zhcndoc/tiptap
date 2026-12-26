@@ -1,0 +1,68 @@
+---
+title: AI Agent 生命周期
+meta:
+  title: AI Agent 生命周期 | Tiptap Content AI
+  description: 了解 Tiptap 中 AI Agent 一次运行的生命周期。
+  category: 内容 AI
+---
+
+AI Agent 的生命周期从调用 `provider.run()` 开始，到 AI Agent 完成任务、需要用户审阅或遇到错误时结束。
+
+## 生命周期步骤 [#lifecycle-steps]
+
+1. **初始化**：当您在添加用户消息后调用 `provider.run()` 时，生命周期开始。
+2. **处理**：AI Agent 调用 AI 模型。AI 返回一条消息和一次工具调用。
+3. **执行工具**：AI Agent 调用工具以读取或修改文档。
+4. **循环**：AI Agent 再次调用 AI 并执行下一个工具，直到满足终止条件。
+5. **完成**：当 AI Agent 完成任务、需要用户审阅或遇到错误时，生命周期结束。
+
+## 控制生命周期 [#controlling-the-lifecycle]
+
+您可以使用以下方法控制 AI Agent 的生命周期：
+
+```tsx
+// 启动生命周期
+provider.run()
+
+// 停止当前生命周期
+provider.stop()
+```
+
+默认情况下，添加用户消息后 AI Agent 不会自动运行。您需要显式调用 `run()`：
+
+```tsx
+// Add a message and run the AI Agent
+provider.addUserMessage('Format this document with proper headings')
+provider.run()
+```
+
+## 处理完成 [#handling-completion]
+
+监听 `stopRunning` 事件，即可在生命周期结束且 AI Agent 停止运行时收到通知。
+
+```tsx
+// Subscribe to the stopRunning event
+provider.on('stopRunning', (context) => {
+  console.log('AI Agent lifecycle completed')
+  showCompletionNotification('The AI Agent has completed the task')
+})
+```
+
+## 状态 [#statuses]
+
+在生命周期中，AI Agent 会经历不同的[状态](/docs/v2/content-ai/capabilities/agent/features/state#status)：
+
+1. `idle` → `loading`：调用 `run()` 时
+2. `loading` → `reviewingToolCall`：工具调用需要用户审核时
+3. `loading` → `loadingError`：发生错误时
+4. `loading` → `idle`：满足以下任一条件时：
+   - 执行了最终工具调用。最终工具调用是指工具调用处理对象中 `isFinal` 属性设置为 `true` 的调用。
+   - LLM 没有响应工具调用。
+   - 调用了 `provider.stop()`
+   - 在当前生命周期结束前，调用 `provider.run()` 启动了另一个生命周期。
+
+## 并发运行 AI 代理 [#running-ai-agents-concurrently]
+
+在当前版本中，AI 代理扩展不支持在同一编辑器中运行多个 AI 代理。如果在调用 `provider.run()` 时已有生命周期正在进行，当前生命周期将在新生命周期开始前被中断。
+
+要同时运行多个 AI Agent，请实例化多个编辑器和 AI Agent 提供程序。

@@ -1,0 +1,133 @@
+---
+title: '您自己的图表渲染器'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '您自己的图表渲染器 | Tiptap 图表文档'
+  description: '编写能够绘制某种示意图格式的渲染器，让用户直接在图中编辑。'
+  category: 图表
+---
+
+示意图渲染器将 Mermaid 等一种或多种格式的示意图源文本转换为 SVG 字符串。编辑器以图片形式显示 SVG。
+
+## 快速入门 [#quick-start]
+
+此示意图渲染器将 Mermaid 源码发送到您托管的渲染服务：
+
+```ts
+import type { DiagramRenderer } from '@tiptap-pro/extension-diagrams'
+
+export function serviceDiagramRenderer(endpoint: string): DiagramRenderer {
+  return {
+    id: 'mermaid-service',
+    label: 'Mermaid (service)',
+    formats: ['mermaid'],
+    async render({ source, theme, raster }) {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ source, theme, htmlLabels: !raster }),
+      })
+      if (!response.ok) throw new Error(`The diagram service answered ${response.status}`)
+      const svg = await response.text()
+      const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
+      const width = Number.parseFloat(root.getAttribute('width') ?? '') || 600
+      const height = Number.parseFloat(root.getAttribute('height') ?? '') || 400
+      return { svg, width, height }
+    },
+  }
+}
+
+Diagrams.configure({
+  diagramRenderers: [serviceDiagramRenderer('https://diagrams.example.com/mermaid/svg')],
+})
+```
+
+## 成员 [#members]
+
+| 成员    | 类型                                         | 描述                                                              |
+| --------- | -------------------------------------------- | ------------------------------------------------------------------------ |
+| `id`      | `string`                                     | 在菜单和规则中标识渲染器，不存储                              |
+| `label`   | `string`                                     | 可选。用于菜单。默认为 ID                                 |
+| `formats` | `readonly FlowDiagramFormat[]`               | `'mermaid'`、`'drawio'`、`'bpmn'` 或自定义格式                |
+| `draws`   | `(source: string) => boolean`                | 可选。是否绘制此源码。省略时接受所有源码         |
+| `rules`   | `RendererRules`                              | 可选。参阅[渲染器规则](/docs/diagrams/renderers/custom#rules-of-your-renderer) |
+| `render`  | `(input) => Promise<{ svg, width, height }>` | 绘制源码，或拒绝请求并显示错误状态                |
+| `editing` | `DiagramEditing`                             | 可选。参阅[在示意图中编辑](/docs/diagrams/renderers/custom-diagrams#editing-in-the-diagram)          |
+
+## 哪个渲染器绘制图表 [#which-renderer-draws-a-diagram]
+
+按注册顺序，第一个 `formats` 包含所需格式且 `draws` 接受该源码的示意图渲染器会负责绘制。空源码直接交给该格式的第一个渲染器，不调用 `draws`。
+
+如果支持该格式的所有渲染器都拒绝绘制，示意图会显示 [`unavailable`](/docs/diagrams/api-reference/options#unavailable) 的返回值，原因为 `'unsupported-kind'`，例如遇到了所有渲染器都不支持的 Mermaid 类型。源码仍然保留。与图表渲染器不同，示意图渲染器一旦拒绝就不会再尝试绘制。
+
+### 自定义格式 [#a-format-of-your-own]
+
+只要某个已注册的示意图渲染器列出了该格式，`insertFlowDiagram` 和 `updateFlowDiagram` 就会接受它，无需另行注册。格式 ID 最多包含 64 个字母、数字、`_` 和 `-`，源码按原样存储，最多 1,000,000 个字符。如果没有已注册的渲染器支持某个格式，每次保存时它都会保持原样，界面会显示 `unavailable` 的返回值，原因为 `'no-renderer'`。
+
+## 渲染器接收什么 [#what-render-receives]
+
+| 输入    | 类型                | 描述                                                                                              |
+| -------- | ------------------- | -------------------------------------------------------------------------------------------------------- |
+| `format` | `FlowDiagramFormat` | 渲染器的 `formats` 之一                                                                          |
+| `source` | `string`            | 已存储的源码                                                                                     |
+| `theme`  | `DiagramTheme`      | 来自 [`--tt-flow-diagram-*`](/docs/diagrams/api-reference/selectors#diagrams) 自定义属性的颜色和字体 |
+| `raster` | `boolean`           | 可选。SVG 转换为 PNG、WebP、JPEG 或 Word 图片时为 `true`                                    |
+
+`theme` 包含字符串形式的 `background`、`nodeColor`、`nodeBorderColor`、`textColor`、`lineColor`、`groupColor`、`noteColor` 和 `fontFamily`，以及以像素为单位的 `fontSize`。使用 `raster` 时，请将标签写为 SVG 文本，不要使用画布无法导出的 `foreignObject`。
+
+## 渲染返回 [#what-render-returns]
+
+`{ svg, width, height }`：带有 `width` 和 `height` 的独立 SVG 字符串，以及以像素为单位的绘图尺寸。
+
+## 在图表中编辑 [#editing-in-the-diagram]
+
+用户可以双击 Mermaid 示意图中的文本进行编辑，也可以拖动 Mermaid 流程图中的形状，参阅[在示意图中编辑](/docs/diagrams/flow-diagrams/editing)。渲染器通过 `editing` 告知扩展文本和形状的位置。扩展只针对 `mermaid` 格式查询 `editing`，因此无法在图中直接编辑其他格式的示意图。
+
+使用 mermaid.js 绘图的渲染器可以复用内置的 `editing`，其中 `render` 是您的绘图函数：
+
+```ts
+import type { DiagramRenderer } from '@tiptap-pro/extension-diagrams'
+import { mermaidDiagramEditing } from '@tiptap-pro/extension-diagrams/mermaid'
+
+const renderer: DiagramRenderer = {
+  id: 'my-mermaid',
+  formats: ['mermaid'],
+  render,
+  editing: mermaidDiagramEditing,
+}
+```
+
+如果渲染器使用其他库绘制 Mermaid 源码，生成的 SVG 就会有所不同，您需要自行编写 `editing`。每个函数都接收 `render` 返回的 SVG 和源码，对于无法处理的示意图类型，返回 `null`：
+
+| 成员          | 签名                                                                          | 未提供时                                          |
+| --------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `labelAt`       | `(svg: string, point: DiagramPoint, source: string) => DiagramLabelHit \| null`    | 双击不会打开任何内容                        |
+| `nodeAt`        | `(svg: string, point: DiagramPoint, source: string) => DiagramNodeHit \| null`     | 无法拖动                                         |
+| `movePositions` | `(svg: string, positions: DiagramNodePositions, source: string) => string \| null` | 无法拖动。保留已存储的偏移量，但绘制时不应用 |
+
+以下类型来自 `@tiptap-pro/extension-diagrams`，长度使用 SVG 自身的单位：
+
+| 类型                   | 结构                                        | 描述                                                        |
+| ---------------------- | -------------------------------------------- | ------------------------------------------------------------------ |
+| `DiagramPoint`         | `{ x: number, y: number }`                   | 通过 `viewBox` 换算出的用户点击位置                      |
+| `DiagramBox`           | `{ x, y, width, height }`                    | 文本或形状的位置                                           |
+| `DiagramLabelHit`      | `{ target, label, box }`                     | 点击位置的文本，`target` 指定其在源码中的标识         |
+| `DiagramNodeHit`       | `{ id, label, box }`                         | 点击位置的形状，`id` 来自源码                    |
+| `DiagramNodePositions` | `Record<string, { dx: number, dy: number }>` | 按 ID 指定各形状向右、向下的移动量，每个方向最多 10,000 |
+
+`labelAt` 通过 `target` 标识它找到的文本，后者是来自 `@tiptap-pro/extension-diagrams/core` 的 `MermaidLabelTarget`，扩展会将新文本写入源码中的相应位置。`target` 是 `{ kind, id }`，其中 `id` 取决于 `kind`：
+
+| `kind`                                          | `id`                                                                                              |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `'node'`, `'participant'`, `'state'`, `'class'` | 源码中的 ID，例如 `A[Start]` 中的 `'A'`                                                |
+| `'edge'`                                        | `L_<from>_<to>_<n>`，例如 `L_A_B_0`。`<n>` 从 0 开始对相同两个节点之间的边计数 |
+| `'message'`                                     | 消息在时序图中的位置，从 `'0'` 开始计数                                             |
+| `'text'`                                        | 对于其他类型，使用文本本身                                                               |
+
+拖动需要 `nodeAt` 和 `movePositions`。`movePositions` 返回按各自偏移量移动了形状的 SVG，如果没有移动则返回 `null`。如果形状移动后超出了图形边界，请扩大返回的 SVG 的 `viewBox`。扩展随后会按相同比例放大显示图形。导出时也会绘制移动后的形状。
+
+## 保持网页安全 [#keeping-your-web-page-safe]
+
+编辑器在 `<img>` 中显示 SVG，其中的脚本不会运行，外部资源也不会加载。切勿在网页中执行源码。应在服务器或沙盒 iframe 中渲染，若解析器无需 DOM，也可像 [Pele](/docs/diagrams/renderers/pele) 一样在 Web Worker 中渲染。

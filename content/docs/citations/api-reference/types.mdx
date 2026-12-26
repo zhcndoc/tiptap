@@ -1,0 +1,26 @@
+---
+title: '引用类型'
+description: '查找随引用存储的字段和引用快照中返回的字段。'
+meta:
+  title: '引用类型 | Tiptap Smart Citations 文档'
+  description: '查找随引用存储的字段和引用快照中返回的字段。'
+  category: Smart Citations
+---
+
+| 字段 | 类型与含义 |
+| --- | --- |
+| `id`, `sourceId` | 引用及其来源的字符串 ID。 |
+| `kind` | `'inline' \| 'node'`。引用与文档的关联方式。 |
+| `text`, `confirmedText` | 当前文本和已确认的文本。 |
+| `confirmedReviewText` | 可选的 `string \| null`。已批准的行内比较文本，如果它与 `confirmedText` 不同，则保留其中的硬换行。 |
+| `nodeAttributes` | 可选的 `CitationNodeAttributes`，是被引用节点当前 JSON 属性的只读快照。 |
+| `source`, `sourceRevision` | 当前 `SourceSnapshot` 和修订版本字符串。来源缺失时，两者分别为 `undefined` 和 `null`。 |
+| `confirmedSourceRevision` | 已确认的修订版本字符串。 |
+| `status`, `invalidReasons` | `'valid' \| 'invalid'` 和只读的[无效原因](/docs/citations/guides/review)数组。 |
+| `ranges` | 只读的 `CitationRange` 对象，包含数值型 ProseMirror 位置 `from` 和 `to`。节点引用的范围覆盖整个节点。 |
+| `createdBy`, `updatedBy`, `lastApprovedBy` | 只读的 `CitationUser` 对象。明确批准之前，最后批准人为 `null`。 |
+| `createdAt`, `updatedAt`, `lastApprovedAt` | UTC 时间的 ISO 时间戳。明确批准之前，最后批准时间为 `null`。 |
+
+`CitationAttributes` 涵盖文档中保存的 ID、已确认的文本、可选的 `confirmedReviewText`、已确认的来源修订版本及署名信息。快照会将同一 ID 下仍然存在的所有范围归为一组。有关传给回调的字符串，请参阅[文本审阅规则](/docs/citations/api-reference/extension#text-review-rule)。
+
+行内引用要求已确认的文本非空。对于图片等节点，已确认的文本可以为空。导入 HTML 时，Smart Citations 会丢弃无效的引用标记，但保留其中的文本。

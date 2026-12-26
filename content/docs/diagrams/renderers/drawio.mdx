@@ -1,0 +1,150 @@
+---
+title: 'draw.io'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 'draw.io | Tiptap 图表文档'
+  description: '在文档中显示 draw.io 示意图，并在 draw.io 编辑器中对其进行编辑。'
+  category: 图表
+---
+
+`@tiptap-pro/extension-diagrams/drawio` 入口绘制以 draw.io 编辑器所用的 draw.io XML 格式存储的示意图，并接入该编辑器来修改示意图。它不绘制图表。
+
+<HeaderDemo viewer view="preview" isLarge path="/Extensions/DiagramsDrawio" isPro />
+
+## 快速启动 [#quick-start]
+
+渲染器使用 draw.io 查看器绘图，这个脚本没有发布在 npm 上。从 draw.io 的发布版本（`jgraph/drawio` 仓库的 `src/main/webapp/js/` 目录）中将 `viewer-static.min.js` 复制到应用内，并传入两个脚本的 URL：
+
+```ts
+import { Diagrams } from '@tiptap-pro/extension-diagrams'
+import { drawioDiagramRenderer } from '@tiptap-pro/extension-diagrams/drawio'
+import rendererUrl from '@tiptap-pro/extension-diagrams/drawio-renderer?url&no-inline'
+import viewerUrl from './vendor/drawio/viewer-static.min.js?url'
+
+Diagrams.configure({
+  diagramRenderers: [drawioDiagramRenderer({ viewerUrl, rendererUrl })],
+})
+```
+
+[安装 Diagrams](/docs/diagrams/getting-started/install) 提供了包含这些代码的完整编辑器示例。[draw.io 源码的形式](/docs/diagrams/renderers/drawio#what-a-drawio-source-is)演示了如何插入示意图。
+
+## 选项 [#options]
+
+| 选项        | 类型             | 默认值     | 描述                                             |
+| ------------- | ---------------- | ----------- | ------------------------------------------------------- |
+| `viewerUrl`   | `string`         | 必填    | `viewer-static.min.js` 的 URL                           |
+| `rendererUrl` | `string`         | 必填    | `@tiptap-pro/extension-diagrams/drawio-renderer` 的 URL |
+| `scriptNonce` | `string \| null` | `null`      | 基于 nonce 的内容安全策略使用的 nonce         |
+| `id`          | `string`         | `'drawio'`  | 指定渲染器名称                                      |
+| `label`       | `string`         | `'draw.io'` | 菜单中使用的名称                                     |
+
+缺少任意一个 URL 时，示意图会显示错误“Set viewerUrl and rendererUrl to draw draw.io diagrams.”
+
+## 什么是 draw.io 源码 [#what-a-drawio-source-is]
+
+设置了 `format: 'drawio'` 的示意图保存 draw.io XML，内容为 `<mxfile>` 或独立的 `<mxGraphModel>`：
+
+```ts
+editor.commands.insertFlowDiagram({ source: drawioXml, format: 'drawio', title: 'Order process' })
+```
+
+文档存储一个包含纯 XML 页面的 `<mxfile>`，方便读取和比较其中的文本。独立模型会转换为单页文件，压缩的页面会解压，解压失败时保留原样。将 draw.io XML 作为文本粘贴可生成 draw.io 示意图。
+
+对于其他任何内容以及超过 1,000,000 个字符的源码，`insertFlowDiagram` 和 `updateFlowDiagram` 均返回 `false`。`updateFlowDiagram({ source, format })` 可以更改示意图的格式，例如在 draw.io 编辑器中保存的 Mermaid 示意图。请在同一次调用中传入新的 `source`。
+
+## 绘制方式 [#how-it-draws]
+
+draw.io 查看器在每个网页的一个隐藏 iframe 中运行，设置 `sandbox="allow-scripts"` 且无法访问网络。`viewerUrl`、`rendererUrl` 或 `scriptNonce` 不同的渲染器各自使用独立的 iframe。首次显示 draw.io 示意图时才会加载，大小约为 4.4 MB，压缩后为 940 kB。绘制耗时数十毫秒，结果按源码缓存。
+
+### 图表的外观 [#what-the-diagram-looks-like]
+
+示意图会保留自己的颜色，因为 `--tt-flow-diagram-*` 自定义属性对它不起作用。绘制时使用自身背景或白色背景，在 draw.io 支持的情况下使用页面的浅色或深色模式。
+
+- **HTML 标签**会被绘制，但其中的链接在图片中不起作用。
+- AWS、Azure、Cisco 等库中的**模具形状**绘制后会显示为空框，因为沙盒无法加载它们的文件。
+- 示意图中的**图片**必须使用 `data:` URL。
+
+### 在导出中 [#in-an-export]
+
+导出为 PNG、WebP、JPEG 和 Word 时，标签为纯文本，不含 HTML 粗体、颜色或换行符。由于查看器在浏览器中进行文本布局，无法在服务端导出 draw.io 示意图。
+
+## 在draw.io 编辑器中进行编辑 [#editing-in-the-drawio-editor]
+
+用户在您创建的 iframe 中通过 draw.io 编辑器修改示意图。每次保存时，`connectDrawioEditor` 都会将 XML 传给 `onSave`。本示例打开 `editor` 中的第一张 draw.io 示意图（必须至少有一张），并在每次保存后写回：
+
+```ts
+import { connectDrawioEditor, drawioEditorUrl } from '@tiptap-pro/extension-diagrams/drawio'
+
+const diagram = editor.storage.diagrams.listDiagrams().find(item => item.format === 'drawio')
+
+const dialog = document.createElement('dialog')
+const frame = document.createElement('iframe')
+frame.src = drawioEditorUrl() // https://embed.diagrams.net/?embed=1&proto=json…
+dialog.append(frame)
+document.body.append(dialog)
+dialog.showModal()
+
+const connection = connectDrawioEditor(frame, {
+  source: diagram.source,
+  title: diagram.title ?? undefined,
+  onSave: source =>
+    editor.commands.updateFlowDiagram({ pos: diagram.pos, source, format: 'drawio' }),
+  onExit: () => dialog.close(),
+})
+
+// Escape closes the dialog too
+dialog.onclose = () => {
+  connection.destroy()
+  dialog.remove()
+}
+```
+
+编辑器处理的是副本，因此保存时会覆盖其他人在此期间做出的更改。
+
+### drawioEditorUrl(options?)
+
+按 `connectDrawioEditor` 所用的 JSON 嵌入模式构建编辑器 URL。`params` 可以覆盖其参数。
+
+| 选项        | 类型                     | 默认值                         | 描述                                                                             |
+| ------------- | ------------------------ | ------------------------------- | --------------------------------------------------------------------------------------- |
+| `base`        | `string`                 | `'https://embed.diagrams.net/'` | draw.io 编辑器。指向您自己托管的副本，即可避免示意图发送到第三方站点 |
+| `saveAndExit` | `boolean`                | `true`                          | 在“保存”旁提供“保存并退出”                                                       |
+| `params`      | `Record<string, string>` | 无                            | 添加编辑器 URL 参数，例如 `lang`                                              |
+
+### connectDrawioEditor(frame, options)
+
+在 `frame` 中的编辑器里打开示意图，并返回 `{ destroy }`，可用来停止监听，留下 iframe 由您自行处理。消息仅与 iframe 所属的源双向传递。
+
+| 选项                     | 类型                         | 默认值  | 描述                                                                                              |
+| -------------------------- | ---------------------------- | -------- | -------------------------------------------------------------------------------------------------------- |
+| `source`                   | `string`                     | 无     | 要打开的 draw.io XML。为空时打开空白页                                                        |
+| `mermaid`                  | `string`                     | 无     | 改为打开的 Mermaid 源码。编辑器会将其转换为 draw.io 形状，并将 `subgraph` 转换为泳道 |
+| `title`                    | `string`                     | 无     | 显示在编辑器标题栏中                                                                          |
+| `onSave(source, { exit })` | `(source, { exit }) => void` | 必填 | 点击“保存”时传入 XML 调用，点击“保存并退出”时还会传入 `exit: true`                                      |
+| `onExit()`                 | `() => void`                 | 必填 | 编辑器关闭时调用，“保存并退出”之后也会调用                                                  |
+| `onAutosave(source)`       | `(source) => void`           | 无     | 启用自动保存，并在每次更改后传入 XML 调用                                         |
+| `onError(message)`         | `(message) => void`          | 无     | 当编辑器无法打开源码，或发送的内容并非 draw.io XML 时调用              |
+
+`onSave` 和 `onAutosave` 接收的内容会按存储其他 draw.io 源码时的方式进行规范化，参阅[draw.io 源码的形式](/docs/diagrams/renderers/drawio#what-a-drawio-source-is)。
+
+### 从 Mermaid 到 draw.io [#from-mermaid-to-drawio]
+
+使用 `mermaid` 选项打开 Mermaid 示意图，并通过 `format: 'drawio'` 保存。它会变为 draw.io 示意图。只有撤销操作才能将其还原为 Mermaid。
+
+### 自行托管编辑器 [#hosting-the-editor-yourself]
+
+draw.io 编辑器是静态 Web 应用，以 `jgraph/drawio` Docker 镜像的形式发布：
+
+```sh
+docker run --rm -p 8080:8080 jgraph/drawio
+```
+
+```ts
+frame.src = drawioEditorUrl({ base: 'http://localhost:8080/' })
+```
+
+嵌入协议保持不变。此时示意图不会发送到任何 draw.io 服务器，除标签中的网络字体和在线形状库外，编辑功能都可以离线使用。
+
+如果您的页面使用 HTTPS，请也通过 HTTPS 提供编辑器。将镜像固定到特定标签，并与您通过 `viewerUrl` 提供的查看器一起更新，确保两者读取相同的 XML。

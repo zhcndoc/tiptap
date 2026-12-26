@@ -1,0 +1,663 @@
+---
+title: 表格节点
+meta:
+  title: 表格节点 | Tiptap UI 组件
+  description: 为您的 Tiptap 编辑器添加表格节点 UI 组件。更多内容请查看文档！
+  category: UI 组件
+component:
+  name: 表格节点
+  description: 添加表格 UI 节点组件
+  type: node-component
+  isFree: false
+  isCloud: false
+  isOpen: false
+  isNew: true
+  icon: Table
+tags:
+  - type: start
+---
+
+
+这是一个为 Tiptap 编辑器增强的表格节点组件，具有表格句柄以操作行和列，同时提供单元格对齐控制。它包括添加、删除、移动和复制功能，以及高级表格管理能力，响应式样式和无障碍功能。
+
+<CodeDemo isScrollable src="https://template.tiptap.dev/preview/tiptap-node/table-node" />
+
+## 安装 [#installation]
+
+通过 Tiptap CLI 添加此组件：
+
+```bash
+npx @tiptap/cli@latest add table-node
+```
+
+## 使用 [#usage]
+
+在编辑器中注册 `TableKit` 和 `TableHandleExtension`。在 `EditorContent` 旁边渲染选区浮层及行列控件。[完整编辑器示例](#complete-editor-example)展示了如何将这些组件组合起来。
+
+## 创建表格 [#creating-tables]
+
+### `<TableTriggerButton />` [#lesstabletriggerbutton-greater]
+
+**向编辑器插入表格的主要组件。** 该按钮打开一个交互式网格选择器，允许用户可视化选择表格的尺寸后插入。
+
+#### 主要功能 [#key-features]
+
+- **可视化网格选择器**：交互式网格界面，选择表格尺寸
+- **快速插入**：点击即可快速创建最大 8×8 的表格（可自定义）
+- **无障碍支持**：完整键盘导航和 ARIA 标签
+
+#### 使用示例 [#usage-1]
+
+```tsx
+'use client'
+
+import { TableTriggerButton } from '@/components/tiptap-node/table-node/ui/table-trigger-button'
+
+function MyToolbar() {
+  return (
+    <TableTriggerButton
+      maxRows={8}
+      maxCols={8}
+      hideWhenUnavailable={true}
+      text="Insert Table"
+      onInserted={(rows, cols) => console.log(`Inserted ${rows}×${cols} table`)}
+    />
+  )
+}
+```
+
+#### 属性说明 [#props]
+
+- `editor?: Editor | null` - 编辑器实例
+- `hideWhenUnavailable?: boolean` - 当不可插入表格时隐藏按钮（默认：false）
+- `maxRows?: number` - 网格选择器最大行数（默认：8）
+- `maxCols?: number` - 网格选择器最大列数（默认：8）
+- `onInserted?: (rows: number, cols: number) => void` - 成功插入后的回调
+- `text?: string` - 图标旁显示的文本
+- 其他标准按钮属性（className、disabled 等）
+
+#### 使用 Hook 自定义实现 [#custom-implementation-with-hook]
+
+使用 `useTableTriggerButton` Hook 可以实现自定义按钮：
+
+```tsx
+'use client'
+
+import { useTableTriggerButton } from '@/components/tiptap-node/table-node/ui/table-trigger-button'
+
+function CustomTableButton() {
+  const {
+    isVisible,
+    canInsert,
+    handleCellClick,
+    label,
+    Icon,
+  } = useTableTriggerButton({
+    hideWhenUnavailable: true,
+    onInserted: (rows, cols) => {
+      console.log(`Created ${rows}×${cols} table`)
+    },
+  })
+
+  if (!isVisible) return null
+
+  return (
+    <button onClick={() => handleCellClick(2, 2)} disabled={!canInsert} title={label}>
+      <Icon /> Insert a 3 × 3 table
+    </button>
+  )
+}
+```
+
+---
+
+## 组件 [#components]
+
+### 完整编辑器示例 [#complete-editor-example]
+
+此编辑器集成了表格扩展、手柄菜单、选区浮层和工具栏。请在模块作用域内定义单元格菜单，以便 React 在编辑器重新渲染时保持组件标识不变。
+
+```tsx
+'use client'
+
+import { useEditor, EditorContent, EditorContext } from '@tiptap/react'
+import { StarterKit } from '@tiptap/starter-kit'
+import { TextStyle } from '@tiptap/extension-text-style'
+import { Highlight } from '@tiptap/extension-highlight'
+
+import { NodeBackground } from '@/components/tiptap-extension/node-background-extension'
+import { NodeAlignment } from '@/components/tiptap-extension/node-alignment-extension'
+
+import { ButtonGroup } from '@/components/tiptap-ui-primitive/button-group'
+
+import { TableTriggerButton } from '@/components/tiptap-node/table-node/ui/table-trigger-button'
+import { TableKit } from '@/components/tiptap-node/table-node/extensions/table-node-extension'
+import { TableHandleExtension } from '@/components/tiptap-node/table-node/extensions/table-handle'
+import { TableHandle } from '@/components/tiptap-node/table-node/ui/table-handle/table-handle'
+import { TableSelectionOverlay, type TableSelectionOverlayProps } from '@/components/tiptap-node/table-node/ui/table-selection-overlay'
+import { TableCellHandleMenu } from '@/components/tiptap-node/table-node/ui/table-cell-handle-menu'
+import { TableExtendRowColumnButtons } from '@/components/tiptap-node/table-node/ui/table-extend-row-column-button'
+import '@/components/tiptap-node/table-node/styles/prosemirror-table.scss'
+import '@/components/tiptap-node/table-node/styles/table-node.scss'
+
+// Define the cell menu at module scope so its identity is stable across renders.
+// An inline `cellMenu` arrow would remount the menu on every render and can throw
+// "Maximum update depth exceeded".
+const CellMenu: NonNullable<TableSelectionOverlayProps['cellMenu']> = (props) => (
+  <TableCellHandleMenu
+    editor={props.editor}
+    onOpenChange={props.onOpenChange}
+    onMouseDown={(e) => props.onResizeStart?.('br')(e)}
+  />
+)
+
+export default function BasicEditor() {
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [
+      StarterKit,
+      TableKit.configure({
+        table: {
+          resizable: true,
+        },
+      }),
+      TableHandleExtension,
+      NodeBackground,
+      NodeAlignment,
+      TextStyle,
+      Highlight.configure({ multicolor: true }),
+    ],
+    content: `
+      <h2>Table Node Demo</h2>
+      <p>
+        This demo shows the table functionality with all features enabled.
+      </p>
+
+      <table>
+        <tbody>
+          <tr>
+            <th>
+              <p><strong>Name</strong></p>
+            </th>
+            <th>
+              <p><strong>Role</strong></p>
+            </th>
+            <th>
+              <p><strong>Department</strong></p>
+            </th>
+          </tr>
+          <tr>
+            <td>
+              <p>Alice Johnson</p>
+            </td>
+            <td>
+              <p>Senior Developer</p>
+            </td>
+            <td>
+              <p>Engineering</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>Bob Smith</p>
+            </td>
+            <td>
+              <p>Product Manager</p>
+            </td>
+            <td>
+              <p>Product</p>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <p>Carol White</p>
+            </td>
+            <td>
+              <p>UX Designer</p>
+            </td>
+            <td>
+              <p>Design</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>
+        You can click inside the table to see the selection overlay and resize handles. Use the extend buttons to add more rows or columns.
+      </p>
+    `,
+  })
+
+  return (
+    <EditorContext.Provider value={{ editor }}>
+      <div className="controls-bar">
+        <div className="control-item">
+          <ButtonGroup orientation="horizontal">
+            <TableTriggerButton />
+          </ButtonGroup>
+        </div>
+      </div>
+
+      <EditorContent editor={editor} role="presentation" className="control-showcase" />
+
+      <TableHandle />
+      <TableSelectionOverlay showResizeHandles={true} cellMenu={CellMenu} />
+      <TableExtendRowColumnButtons />
+    </EditorContext.Provider>
+  )
+}
+```
+
+## 从 Excel 粘贴 [#paste-from-excel]
+
+从 Excel 复制单元格并粘贴到此编辑器中，会生成一张表格。表格会保留合并的单元格、列宽、单元格对齐方式、粗体、斜体和单元格填充颜色。`NodeBackground` 负责存储填充颜色。
+
+要同时保留单元格中的文字颜色，请添加 [Paste Handler](/docs/editor/extensions/functionality/paste-handler) 扩展以及 `@tiptap/extension-text-style` 中的 `TextStyle` 和 `Color`。Paste Handler 需要 Team 套餐。
+
+## 扩展 [#extensions]
+
+### `TableKit`
+
+集成了多个表格相关扩展的综合表格扩展套件。
+
+## 表格操作组件 [#table-manipulation-components]
+
+每个组件均提供 React 组件和可组合的 Hook：
+
+### 行/列操作组件 [#rowcolumn-manipulation-components]
+
+#### `<TableAddRowColumnButton />` / `useTableAddRowColumn()` [#lesstableaddrowcolumnbutton-greater-usetableaddrowcolumn]
+
+在表格的指定位置添加行或列。
+
+**属性：**
+
+- `editor?: Editor | null` - 编辑器实例
+- `index?: number` - 行/列索引
+- `orientation?: Orientation` - "row" 或 "column"
+- `side: "above" | "below" | "left" | "right"` - 行使用 above 或 below，列使用 left 或 right。
+- `tablePos?: number` - 表格在文档中的位置
+- `hideWhenUnavailable?: boolean` - 操作不可用时隐藏
+- `onAdded?: () => void` - 添加成功后的回调
+
+**示例用法：**
+
+```tsx
+'use client'
+
+import { TableAddRowColumnButton } from '@/components/tiptap-node/table-node/ui/table-add-row-column-button'
+
+function MyToolbar() {
+  return <TableAddRowColumnButton orientation="row" side="below" />
+}
+```
+
+#### `<TableDeleteRowColumnButton />` / `useTableDeleteRowColumn()` [#lesstabledeleterowcolumnbutton-greater-usetabledeleterowcolumn]
+
+从表格中删除行或列。
+
+**属性：**
+
+- `editor?: Editor | null`
+- `index?: number`
+- `orientation?: Orientation`
+- `tablePos?: number`
+- `hideWhenUnavailable?: boolean`
+- `onDeleted?: () => void`
+
+**示例用法：**
+
+```tsx
+'use client'
+
+import { TableDeleteRowColumnButton } from '@/components/tiptap-node/table-node/ui/table-delete-row-column-button'
+
+function MyToolbar() {
+  return <TableDeleteRowColumnButton orientation="column" />
+}
+```
+
+#### `<TableMoveRowColumnButton />` / `useTableMoveRowColumn()` [#lesstablemoverowcolumnbutton-greater-usetablemoverowcolumn]
+
+在表格中上下移动行，或左右移动列。
+
+**属性：**
+
+- `editor?: Editor | null`
+- `index?: number`
+- `orientation?: Orientation`
+- `direction: "up" | "down" | "left" | "right"`
+- `tablePos?: number`
+- `hideWhenUnavailable?: boolean`
+- `onMoved?: () => void`
+
+**示例用法：**
+
+```tsx
+'use client'
+
+import { TableMoveRowColumnButton } from '@/components/tiptap-node/table-node/ui/table-move-row-column-button'
+
+function MyToolbar() {
+  return <TableMoveRowColumnButton orientation="row" direction="up" />
+}
+```
+
+#### `<TableDuplicateRowColumnButton />` / `useTableDuplicateRowColumn()` [#lesstableduplicaterowcolumnbutton-greater-usetableduplicaterowcolumn]
+
+复制行或列，保留内容与格式。
+
+**属性：**
+
+- `editor?: Editor | null`
+- `index?: number`
+- `orientation?: Orientation`
+- `tablePos?: number`
+- `hideWhenUnavailable?: boolean`
+- `onDuplicated?: () => void`
+
+**示例用法：**
+
+```tsx
+'use client'
+
+import { TableDuplicateRowColumnButton } from '@/components/tiptap-node/table-node/ui/table-duplicate-row-column-button'
+
+function MyToolbar() {
+  return <TableDuplicateRowColumnButton orientation="row" />
+}
+```
+
+#### `<TableSortRowColumnButton />` / `useTableSortRowColumn()` [#lesstablesortrowcolumnbutton-greater-usetablesortrowcolumn]
+
+按字母顺序（A-Z 或 Z-A）排序行或列。表头自动排除在排序外，保持原位。空单元格始终排到末尾。
+
+**属性：**
+
+- `editor?: Editor | null`
+- `index?: number`
+- `orientation?: Orientation`
+- `direction: "asc" | "desc"` - 排序方向
+- `tablePos?: number`
+- `hideWhenUnavailable?: boolean`
+- `onSorted?: () => void`
+
+**示例用法：**
+
+```tsx
+'use client'
+
+import { TableSortRowColumnButton } from '@/components/tiptap-node/table-node/ui/table-sort-row-column-button'
+
+function MyToolbar() {
+  return <TableSortRowColumnButton orientation="column" direction="asc" />
+}
+```
+
+### 单元格操作组件 [#cell-manipulation-components]
+
+#### `<TableMergeSplitCellButton />` / `useTableMergeSplitCell()` [#lesstablemergesplitcellbutton-greater-usetablemergesplitcell]
+
+合并多个选中单元格或拆分已合并单元格。
+
+**属性：**
+
+- `editor?: Editor | null`
+- `action: "merge" | "split"` - 操作类型
+- `hideWhenUnavailable?: boolean`
+- `onExecuted?: (action: "merge" | "split") => void`
+
+**示例用法：**
+
+```tsx
+'use client'
+
+import { TableMergeSplitCellButton } from '@/components/tiptap-node/table-node/ui/table-merge-split-cell-button'
+
+function MyToolbar() {
+  return (
+    <>
+      <TableMergeSplitCellButton action="merge" />
+      <TableMergeSplitCellButton action="split" />
+    </>
+  )
+}
+```
+
+#### `<TableAlignCellButton />` / `useTableAlignCell()` [#lesstablealigncellbutton-greater-usetablealigncell]
+
+设置单元格内容对齐（文本对齐和垂直对齐）。
+
+**属性：**
+
+- `editor?: Editor | null`
+- `alignment: string` - 对齐值（如 "left", "center", "right", "top", "middle", "bottom"）
+- `alignmentType: "text" | "vertical"` - 对齐类型
+- `hideWhenUnavailable?: boolean`
+- `onAligned?: (alignment: TextAlignment | VerticalAlignment) => void`
+
+**示例用法：**
+
+```tsx
+'use client'
+
+import { TableAlignCellButton } from '@/components/tiptap-node/table-node/ui/table-align-cell-button'
+
+function MyToolbar() {
+  return (
+    <>
+      <TableAlignCellButton alignmentType="text" alignment="center" />
+      <TableAlignCellButton alignmentType="vertical" alignment="middle" />
+    </>
+  )
+}
+```
+
+#### `<TableClearRowColumnContentButton />` / `useTableClearRowColumnContent()` [#lesstableclearrowcolumncontentbutton-greater-usetableclearrowcolumncontent]
+
+清除行、列或选区内单元格的内容。
+
+**属性：**
+
+- `editor?: Editor | null`
+- `index?: number`
+- `orientation?: Orientation`
+- `tablePos?: number`
+- `resetAttrs?: boolean` - 是否同时重置单元格属性（颜色、对齐等）
+- `hideWhenUnavailable?: boolean`
+- `onCleared?: () => void`
+
+**示例用法：**
+
+```tsx
+'use client'
+
+import { TableClearRowColumnContentButton } from '@/components/tiptap-node/table-node/ui/table-clear-row-column-content-button'
+
+function MyToolbar() {
+  return <TableClearRowColumnContentButton orientation="row" resetAttrs={true} />
+}
+```
+
+### 表头和布局组件 [#header-and-layout-components]
+
+#### `<TableHeaderRowColumnButton />` / `useTableHeaderRowColumn()` [#lesstableheaderrowcolumnbutton-greater-usetableheaderrowcolumn]
+
+切换首行或首列作为表头。
+
+**属性：**
+
+- `editor?: Editor | null`
+- `index?: number` - 请使用 0 指代首行/首列
+- `orientation?: Orientation`
+- `tablePos?: number`
+- `hideWhenUnavailable?: boolean`
+- `onToggled?: () => void`
+
+**示例用法：**
+
+```tsx
+'use client'
+
+import { TableHeaderRowColumnButton } from '@/components/tiptap-node/table-node/ui/table-header-row-column-button'
+
+function MyToolbar() {
+  return <TableHeaderRowColumnButton index={0} orientation="row" />
+}
+```
+
+#### `<TableFitToWidthButton />` / `useTableFitToWidth()` [#lesstablefittowidthbutton-greater-usetablefittowidth]
+
+自动让表格列宽适应编辑器容器宽度。
+
+**属性：**
+
+- `editor?: Editor | null`
+- `hideWhenUnavailable?: boolean`
+- `onWidthAdjusted?: () => void`
+
+**示例用法：**
+
+```tsx
+'use client'
+
+import { TableFitToWidthButton } from '@/components/tiptap-node/table-node/ui/table-fit-to-width-button'
+
+function MyToolbar() {
+  return <TableFitToWidthButton />
+}
+```
+
+### 菜单组件 [#menu-components]
+
+#### `<TableAlignMenu />` [#lesstablealignmenu-greater]
+
+提供表格单元格对齐选项的菜单组件。
+
+**属性：**
+
+- `index?: number`
+- `orientation?: Orientation`
+
+**示例用法：**
+
+```tsx
+'use client'
+
+import { TableAlignMenu } from '@/components/tiptap-node/table-node/ui/table-alignment-menu'
+
+function MyToolbar() {
+  return <TableAlignMenu orientation="row" index={0} />
+}
+```
+
+### 直接使用 Hook [#using-hooks-directly]
+
+所有按钮组件均包含对应 Hook，可用于构建自定义 UI：
+
+```tsx
+'use client'
+
+import { useTableDeleteRowColumn } from '@/components/tiptap-node/table-node/ui/table-delete-row-column-button'
+
+function CustomDeleteButton() {
+  const { isVisible, canDeleteRowColumn, handleDelete, label, Icon } = useTableDeleteRowColumn({
+    orientation: 'row',
+    hideWhenUnavailable: true,
+  })
+
+  if (!isVisible) return null
+
+  return (
+    <button onClick={handleDelete} disabled={!canDeleteRowColumn}>
+      <Icon /> {label}
+    </button>
+  )
+}
+```
+
+每个 Hook 返回：
+
+- `isVisible: boolean` - 是否应显示该操作
+- `can[Action]: boolean` - 是否可执行该操作
+- `handle[Action]: () => boolean` - 执行该操作
+- `label: string` - 操作的 UI 标签
+- `Icon: ComponentType` - 操作的图标组件。
+
+## 样式 [#styling]
+
+表格节点需要引入两个样式表：
+
+```tsx
+import '@/components/tiptap-node/table-node/styles/prosemirror-table.scss'
+import '@/components/tiptap-node/table-node/styles/table-node.scss'
+```
+
+### CSS 变量 [#css-variables]
+
+表格节点使用 CSS 变量来支持主题定制：
+
+```css
+:root {
+  --tt-table-border-color: var(--tt-gray-light-a-300);
+  --tt-table-selected-bg: rgba(195, 189, 255, 0.4);
+  --tt-table-selected-stroke: var(--tt-brand-color-400);
+  --tt-table-column-resize-handle-bg: var(--tt-brand-color-400);
+  --tt-table-cell-padding: 0.5rem;
+  --tt-table-margin-block: 1.25rem;
+  --tt-table-pad-block-start: 1rem;
+  --tt-table-pad-block-end: 1.5rem;
+  --tt-table-pad-inline-start: 1rem;
+  --tt-table-pad-inline-end: 1.5rem;
+  --tt-table-handle-bg-color: var(--tt-gray-light-a-100);
+  --tt-table-extend-icon-color: var(--tt-gray-light-a-400);
+}
+```
+
+使用 `.dark` 类时会自动应用暗色模式变体。
+
+## 依赖 [#dependencies]
+
+### 必须安装的包 [#required-packages]
+
+- `@tiptap/extension-table` - 核心表格扩展（Table、TableRow、TableCell、TableHeader）
+- `@tiptap/pm/tables` - ProseMirror 表格工具
+- `@tiptap/pm/state` - ProseMirror 状态管理
+- `@tiptap/pm/view` - ProseMirror 视图工具
+- `@tiptap/react` - React 集成
+- `@floating-ui/react` - 用于定位的浮动 UI
+- `sass` / `sass-embedded` - 用于 SCSS 编译
+
+### 必需的扩展 [#required-extensions]
+
+- `table-handle-extension` - 表格句柄扩展，支持行/列操作环境
+
+### 相关组件 [#referenced-components]
+
+该表格节点组件内部使用：
+
+- `use-tiptap-editor`（钩子）
+- `tiptap-utils`（库）
+- `tiptap-table-utils`（库）
+- 各种表格操作组件和工具函数。
+
+## 功能亮点 [#features]
+
+- ✅ **表格创建**：用于快速插入表格的可视化网格选择器
+- ✅ **行/列操作**：添加、删除、移动和复制行/列
+- ✅ **拖放**：通过拖动手柄重新排列行和列
+- ✅ **单元格操作**：合并、拆分和清除单元格内容
+- ✅ **对齐控制**：单元格文本和垂直对齐
+- ✅ **列宽调整**：交互式调整列宽
+- ✅ **选择覆盖层**：为所选单元格提供可视化反馈
+- ✅ **键盘快捷键**：高效的键盘导航
+- ✅ **响应式设计**：适用于桌面端和移动设备
+- ✅ **深色模式支持**：内置深色模式主题
+- ✅ **无障碍性**：ARIA 标签和键盘导航。
+
+## 相关扩展 [#related-extensions]
+
+- **Node Alignment Extension** - 支持单元格对齐
+- **UniqueID Extension** - 可选，用于示例模板中为表格生成唯一 ID（也用于其它块级节点）
+- **节点背景扩展** - 用于设置单元格背景颜色
+- **TextStyle Extension** - 支持单元格内文本样式。

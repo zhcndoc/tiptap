@@ -1,0 +1,97 @@
+---
+title: 扩展行为
+description: 了解每种块在页尾的拆分位置、如何保持同页、如何在表格上方输入文本，以及其他扩展的设置方式。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 扩展行为 | Tiptap Pages 文档
+  description: 了解每种块在页尾的拆分位置、如何保持同页、如何在表格上方输入文本，以及其他扩展的设置方式。
+  category: 页面
+---
+
+<Intro>
+查询 Pages 在页尾如何处理表格、列表或其他块，以及如何更改这些行为。
+</Intro>
+
+## 块在何处拆分 [#where-blocks-split]
+
+当页面无法再容纳某个块时，Pages 会拆分该块或将整个块移到下一页：
+
+| 块                                                                     | 页尾的行为                                |
+| ------------------------------------------------------------------------- | --------------------------------------------------- |
+| 段落、标题、引用块、代码块                                     | 在两行之间拆分                            |
+| [列表](/docs/pages/extension-behavior/lists)                                                 | 在两个列表项之间拆分                            |
+| [表格](/docs/pages/extension-behavior/tables)                                               | 在两行之间或某一行内拆分            |
+| [展开的详情区块](/docs/pages/extension-behavior/details)                               | 在其内部各块之间拆分                 |
+| [分栏布局](/docs/pages/extension-behavior/columns)（即将推出）                        | 在相同高度拆分所有栏               |
+| 图片、水平分隔线、收起的详情区块                            | 移至下一页                              |
+| [任务列表](/docs/pages/extension-behavior/lists)、[自定义节点](/docs/pages/extension-behavior/custom-nodes) | 在添加布局规则之前，移至下一页 |
+
+保存的文档中仍然只有一个块。
+
+<Callout title="未拆分的过高块会被截断。" type="warning">
+当图片、任务列表或自定义节点高于一页时，用户无法看到末尾，但末尾内容仍保留在文档中。对于任务列表和自定义节点，请添加[布局规则](/docs/pages/extension-behavior/custom-nodes/layout-rules)解决此问题。对于图片，请限制高度。
+</Callout>
+
+要让每张图片都能放入一页，请在 CSS 中添加：
+
+```css
+.tiptap img {
+  /* Keeps the proportions of an image with a saved size */
+  object-fit: contain;
+  /* Leaves 20px for a border */
+  max-height: calc(
+    var(--tt-page-height) - var(--tt-page-content-top) - var(--tt-page-content-bottom) - 20px
+  );
+}
+```
+
+## 将块保留在同一页 [#keep-a-block-on-one-page]
+
+以下命令会将光标所在的块整体移到下一页，避免拆分：
+
+| 块                                | 命令                             |
+| ------------------------------------ | ----------------------------------- |
+| [表格行](/docs/pages/extension-behavior/tables)      | `setRowBreakAcrossPages(false)`     |
+| [列表](/docs/pages/extension-behavior/lists)            | `setListKeepTogether(true)`         |
+| [分栏布局](/docs/pages/extension-behavior/columns)（即将推出） | `setColumnLayoutKeepTogether(true)` |
+
+如果这三种内容中的任何一种高于一页，Pages 仍会将其拆分。
+
+对于其他块，请设置[布局规则](/docs/pages/extension-behavior/custom-nodes/layout-rules)。它还可以将标题与后面的正文保留在同一页。
+
+## 在表格上方或下方输入 [#type-above-or-below-a-table]
+
+如果文档以表格开头或结尾，或两个表格紧挨着，就没有可供点击的文本行。用户仍然可以在这些位置输入：
+
+- **在表格上方**，用户可在第一行任一单元格的首行按向上方向键，或点击表格上方的空白区域。
+- **在最后一张表格下方**，用户可在最后一行任一单元格的末行按向下方向键，或点击表格下方的空白区域。
+
+编辑器会在即将输入新文本的位置显示一条短线，用户输入时就会在那里新建段落。这也适用于图片、分栏布局和收起的详情区块。此功能需要 StarterKit 中的 Gapcursor 扩展。
+
+## 其他扩展 [#other-extensions]
+
+[列表编号](/docs/number-formats/api-reference/list-numbering)无需配置即可在分页视图中使用。
+
+Bookmarks 和 Whole blocks 扩展即将推出，目前还无法安装。Bookmarks 也将无需配置即可工作。Whole blocks 会在选中块内全部文本时删除整个块，它需要设置一个选项：
+
+```ts
+import { ignoreLayoutArtifacts } from '@tiptap-pro/extension-pagination'
+import { WholeBlocks } from '@tiptap-pro/extension-whole-blocks'
+
+WholeBlocks.configure({ ignore: ignoreLayoutArtifacts })
+```
+
+如果未设置，用户删除某一页上的部分段落时，编辑器可能将剩余内容并入前一段。
+
+以下扩展在分页视图中提供更多功能，或需要额外的选项：
+
+- [脚注](/docs/pages/extension-behavior/footnotes)
+- [交叉引用](/docs/pages/extension-behavior/cross-references)（即将推出）
+- [大纲编号](/docs/pages/extension-behavior/outline-numbering)（即将推出）
+- [文档样式](/docs/pages/extension-behavior/document-styles)（即将推出）
+
+扩展在为节点编号或计数时，会将拆分后的标题算作两个标题。如果扩展像 Outline numbering 一样有 `ignore` 选项，也请向它传入 `ignoreLayoutArtifacts`。不要将它传给 Bookmarks，列表编号也应省略它，因为 Pages 会负责设置。对于自行编写的扩展，请阅读[自定义扩展](/docs/pages/extension-behavior/custom-nodes)。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/extension-behavior/README.md. Change it there: the next sync overwrites edits made here. */}

@@ -1,0 +1,88 @@
+---
+title: '渲染器'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '渲染器 | Tiptap 图表文档'
+  description: '渲染器是扩展程序和绘图库（例如 ECharts 或 Mermaid）之间的适配器。'
+  category: 图表
+---
+
+渲染器是扩展与 ECharts、Mermaid 等绘图库之间的适配器。每个渲染器都有独立的导入路径，例如 `@tiptap-pro/extension-diagrams/echarts`，因此应用只加载您注册的库。
+
+<HeaderDemo viewer view="preview" isLarge path="/Extensions/DiagramsRenderers" isPro />
+
+## 快速入门 [#quick-start]
+
+安装相应的库，然后在[安装 Diagrams](/docs/diagrams/getting-started/install) 中的编辑器里注册它们的渲染器。图表默认由 ECharts 绘制，除非图表指定了 D3 且 D3 支持其类型：
+
+```bash
+npm install echarts d3
+```
+
+```ts
+import { Diagrams } from '@tiptap-pro/extension-diagrams'
+import { d3Renderer } from '@tiptap-pro/extension-diagrams/d3'
+import { echartsRenderer } from '@tiptap-pro/extension-diagrams/echarts'
+
+Diagrams.configure({ renderers: [echartsRenderer(), d3Renderer()], defaultRenderer: 'echarts' })
+```
+
+该扩展不捆绑任何图表库。每个库都是对等依赖项或您提供的脚本，并且您可以在其自己的许可证下使用它。
+
+## 使用哪个渲染器 [#which-renderer-to-use]
+
+图表渲染器放在 `renderers` 中，绘制 Mermaid 或 BPMN 等格式的示意图渲染器则放在 `diagramRenderers` 中。两类渲染器都可注册多个。Mermaid 在每类中各有一个渲染器。示意图交给支持其格式且未拒绝绘制的第一个示意图渲染器，参阅[由哪个渲染器绘制示意图](/docs/diagrams/renderers/custom-diagrams#which-renderer-draws-a-diagram)。
+
+| 渲染器                     | 绘制                                                                                 | 用途                                                 |
+| ---------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| [ECharts](/docs/diagrams/renderers/echarts) | 图表：每种内置类型                                                             | 服务器上最多的图表类型和 SVG 文件                      |
+| [D3](/docs/diagrams/renderers/d3)           | 图表：大多数类型，以及带有 `d3-sankey`                                             | 的 sankey 在代码中更改的图表，以及具有 DOM 的服务器上的 SVG 文件 |
+| [Mermaid](/docs/diagrams/renderers/mermaid) | 图表：饼图、折线图、竖向柱状图、桑基图、雷达图和树形图；流程图：所有 Mermaid 类型 | Mermaid 风格的图表和流程图                                           |
+| [Pele](/docs/diagrams/renderers/pele)       | 流程图：所有 Mermaid 类型                                                            | 无需 iframe 的 Mermaid 流程图，体积更小，也可在服务器上运行            |
+| [draw.io](/docs/diagrams/renderers/drawio)  | 图表：draw.io XML                                                                  | 您在 draw.io 编辑器中绘制和更改的图表                              |
+| [BPMN](/docs/diagrams/renderers/bpmn)       | 图表：BPMN 2.0 XML                                                                 | BPMN 工具读取的流程模型                              |
+
+## 哪个渲染器绘制图表 [#which-renderer-draws-a-chart]
+
+渲染器为图表命名（如果已注册）并绘制图表的类型。
+
+1. 如果图表通过 [`setChartRenderer`](/docs/diagrams/charts/appearance#setchartrenderer) 指定了渲染器，且该渲染器能绘制相应的图表类型，则使用它。
+2. 否则为 `defaultRenderer`（如果它绘制类型）。
+3. 否则，第一个注册的绘制该类型的渲染器。
+
+图表的根元素命名在 `data-tt-chart-renderer` 中绘制它的渲染器。
+
+### 当渲染器拒绝图表时 [#when-a-renderer-declines-a-chart]
+
+渲染器可以拒绝其绘制的类型的图表。例如，[Mermaid Renderer](/docs/diagrams/renderers/mermaid#limits) 拒绝​​包含多个系列的条形图。
+
+图表会保留指定的渲染器。带有 `renderer` 选项的[导出](/docs/diagrams/export#options)会使用该渲染器绘图，即使它拒绝绘制也是如此。
+
+### 当没有渲染器绘制类型时 [#when-no-renderer-draws-the-type]
+
+图表显示 [`unavailable`](/docs/diagrams/api-reference/options#unavailable) 的返回值，原因为 `'no-renderer'`，数据仍保留在文档中。
+
+### 当渲染器更改时 [#when-the-renderer-changes]
+
+绘图结果会改变，但图表数据和图表规范保持不变。其他渲染器会忽略 `spec.renderer[id]` 下的选项，颜色则来自相同的 `--tt-chart-*` 自定义属性，参阅[样式](/docs/diagrams/guides/styling)。
+
+## 文档中的代码 [#code-in-a-document]
+
+文档中存储的文本绝不会作为代码在您的网页上运行：
+
+- **Mermaid、draw.io 和 BPMN** 在设置了 `sandbox="allow-scripts"` 的 iframe 中绘图，其内容安全策略仅允许加载库文件。编辑器在 `<img>` 中显示结果。
+- **Pele** 在 Web Worker 中绘图，即在无权访问当前页面的后台脚本中绘图。
+- **D3 代码**是应用中注册的[自定义函数](/docs/diagrams/renderers/d3#customizers)。图表只存储它的名称。
+
+图表将转到第一个图表渲染器，因为其格式不会拒绝它。请参阅[哪个渲染器绘制图表](/docs/diagrams/renderers/custom#what-a-renderer-must-not-do)。
+
+## 您自己的渲染器 [#your-own-renderer]
+
+您自己的图表渲染器可以使用任何库进行绘制。它接收图表数据和图表规范，而不是文档。
+
+- [您自己的渲染器](/docs/diagrams/renderers/custom) 是一个完整的图表渲染器，及其成员。
+- [在画布上绘制的渲染器](/docs/diagrams/renderers/custom-canvas) 绘制 PNG。每个导出的文件（包括 SVG）都是由它制成的。
+- [图表类型](/docs/diagrams/renderers/custom-chart-types) 添加图表类型。
+- [图表渲染器](/docs/diagrams/renderers/custom-diagrams) 绘制图表格式。

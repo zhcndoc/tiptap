@@ -1,0 +1,125 @@
+---
+title: 安装 Pages
+description: 安装 Pages，构建第一个显示 A4 页面的编辑器，并保存用户写下的内容。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 安装 Pages | Tiptap Pages 文档
+  description: 安装 Pages，构建第一个显示 A4 页面的编辑器，并保存用户写下的内容。
+  category: 页面
+---
+
+<Intro>
+构建一个像文字处理软件一样分页显示文档的 Tiptap 编辑器。如果您的应用已有 Tiptap 编辑器，请先在此安装软件包，再[将其改为分页显示](/docs/pages/install/existing-editor)。
+</Intro>
+
+{/* steps */}
+1. **加入试用计划。** 请通过[试用计划表单](https://tiptap.dev/contact-sales?form=pilot-program)联系我们的团队。仅凭 Tiptap Pro 账号无法使用 Pages。
+2. **配置私有注册表。** 按照[私有注册表指南](/docs/guides/pro-extensions)添加 Tiptap 令牌。切勿将令牌提交到仓库。
+3. **安装软件包。** 运行：
+
+   ```bash
+   npm install @tiptap-pro/extension-pagination @tiptap-pro/extension-number-formats @tiptap/core @tiptap/pm @tiptap/starter-kit
+   ```
+
+   对于 React，还需运行：
+
+   ```bash
+   npm install @tiptap-pro/extension-pagination-react @tiptap/react
+   ```
+
+## 第一个编辑器 [#first-editor]
+
+请用 `createPaginationEditor()` 代替 `new Editor()` 创建编辑器，并在 `Pagination` 中设置纸张大小。使用原生 JavaScript 时，HTML 中需要有一个 `<div id="editor"></div>`。在 React 中，请渲染 `LeaseEditor` 组件：
+
+```ts tab="Vanilla"
+import { createPaginationEditor, pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+import StarterKit from '@tiptap/starter-kit'
+
+const element = document.querySelector('#editor')
+
+if (!(element instanceof HTMLElement)) {
+  throw new Error('The page has no #editor element')
+}
+
+// Enough text for more than one page
+const content = '<p>The tenant pays the rent on the first day of each month.</p>'.repeat(60)
+
+const editor = createPaginationEditor({
+  element,
+  extensions: [StarterKit, Pagination.configure({ setup: pageSetup('A4') })],
+  content,
+  onUpdate: ({ editor }) => {
+    localStorage.setItem('lease', JSON.stringify(editor.getJSON()))
+  },
+})
+```
+
+```tsx tab="React"
+'use client'
+
+import { pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+import { PaginationContent, usePaginationEditor } from '@tiptap-pro/extension-pagination-react'
+import StarterKit from '@tiptap/starter-kit'
+
+export function LeaseEditor() {
+  // Enough text for more than one page
+  const content = '<p>The tenant pays the rent on the first day of each month.</p>'.repeat(60)
+
+  const { editor } = usePaginationEditor({
+    extensions: [StarterKit, Pagination.configure({ setup: pageSetup('A4') })],
+    content,
+    onUpdate: ({ editor }) => {
+      localStorage.setItem('lease', JSON.stringify(editor.getJSON()))
+    },
+  })
+
+  return <PaginationContent editor={editor} />
+}
+```
+
+无需自行编写 CSS，您就能看到彼此间留有空隙的白色 A4 页面。一页容纳不下文本时，Pages 会将其移到下一页。
+
+Pages 特意将焦点样式、字体和背景留给应用设置。添加 CSS 之前，浏览器会在编辑器周围绘制焦点轮廓，文本使用浏览器的衬线字体，白色页面在白色背景上也很难看清。以下 CSS 会移除轮廓、设置字体，并为页面所在区域添加灰色背景：
+
+```css
+.tiptap:focus {
+  outline: none;
+}
+
+#editor {
+  font-family: system-ui, sans-serif;
+}
+
+@media screen {
+  #editor {
+    background: #f6f7f9;
+  }
+}
+```
+
+在 React 中，将 `className="my-editor"` 传给 `PaginationContent`，并用 `.my-editor` 替换 `#editor`。将背景限制在 `@media screen` 中，以免它出现在[打印结果](/docs/pages/layout/printing-and-pdf)中。要让灰色区域独立滚动，请参阅[在应用中放置页面](/docs/pages/guides/styling#place-the-pages-in-your-app)。
+
+如果只看到一长栏，说明您没有传入 `setup`。如果页面看似空白，说明应用使用的文字颜色较浅，请为编辑器外层元素设置深色的 `color`。要使用美式信纸，请传入 `pageSetup('Letter')`。
+
+## 保存文档 [#save-the-document]
+
+示例会在每次更改后将文档存储在浏览器中。实际应用中，请将 `editor.getJSON()` 返回的 JSON 发送到后端。要重新打开已存储的文档，请将它作为 `content` 传入。在示例中，替换设置 `content` 的那一行及其注释：
+
+```ts
+// Next.js also runs this on the server, which has no localStorage
+const saved = typeof window === 'undefined' ? null : localStorage.getItem('lease')
+const content = saved ? JSON.parse(saved) : '<p>New lease</p>'
+```
+
+请勿保存 `editor.state.doc`。它还包含分页后的页面，而 Pages 每次打开文档时都会重新生成这些页面。
+
+## 后续步骤 [#next-steps]
+
+- [在每页上放置标题或徽标](/docs/pages/layout/header-and-footer)
+- [更改纸张大小和页边距](/docs/pages/layout/page-format)
+- [在 React 中构建工具栏](/docs/pages/install/react#toolbar)
+- [为上百页的文档做好准备](/docs/pages/guides/long-documents)
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/install/README.md. Change it there: the next sync overwrites edits made here. */}

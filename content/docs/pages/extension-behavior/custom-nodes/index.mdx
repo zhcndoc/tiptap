@@ -1,0 +1,118 @@
+---
+title: 自定义扩展
+description: 允许自定义节点跨页拆分、将它保留在同一页，并修复节点底部被截断的问题。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 自定义扩展 | Tiptap Pages 文档
+  description: 允许自定义节点跨页拆分、将它保留在同一页，并修复节点底部被截断的问题。
+  category: 页面
+---
+
+<Intro>
+请告诉 Pages 如何处理抵达页尾的自定义节点。如果未指定，Pages 会将整个节点移到下一页，这种方式适合大多数小型块。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationCustomNode" caption={<>在此演示中，切换两种设置并添加段落，直到提示框到达页尾。</>} />
+
+示例使用名为 `callout` 的节点，即一个包含多个段落的方框。
+
+## 跨页拆分 [#split-across-pages]
+
+要填满页面并让节点在下一页继续，请为其设置布局规则：
+
+```ts
+import { defineNodeLayout } from '@tiptap-pro/extension-pagination'
+
+defineNodeLayout('callout', { splitDepth: 'intoText' })
+```
+
+页面随后可以在提示框的任意两行之间结束。每个部分都带有方框的边框和内边距，以及通过 CSS 添加的标签，除非您[在下一页隐藏该标签](/docs/pages/api-reference/css-reference)。
+
+在创建编辑器之前调用一次 `defineNodeLayout()`。该规则适用于网页上的每个编辑器。
+
+如果节点必须以标题或其他固定内容开头，还请[添加 `viewContent`](/docs/pages/extension-behavior/custom-nodes/layout-rules#fixed-content-such-as-a-title)。否则，在延续到下一页的部分中，按 Enter 和粘贴都不会生效。
+
+## 底部被截断 [#cut-off-at-the-bottom]
+
+当节点高于一页且没有规则允许拆分时，Pages 会截断它。剩余部分仍在文档中，但用户在屏幕或打印结果中都看不到。
+
+- **包含文本的节点**需要[跨页拆分](#split-across-pages)中的规则。如果自定义节点存在嵌套，例如步骤列表中的步骤，每个节点都需要相应的规则。
+- **不含文本的节点**（例如图表）不能拆分。请在 CSS 中限制其高度。
+
+## 保留在同一页 [#keep-on-one-page]
+
+如果只希望节点高于一页时才拆分，请添加 `keepTogether`：
+
+```ts
+defineNodeLayout('callout', { splitDepth: 'intoText', keepTogether: true })
+```
+
+`keepTogether` 仅适用于文档直接包含的提示框。
+
+## 让用户选择 [#let-the-user-choose]
+
+将用户的选择存储在节点属性中，并添加一条切换该属性的命令：
+
+```ts
+import { Node } from '@tiptap/core'
+import { defineNodeLayout } from '@tiptap-pro/extension-pagination'
+
+declare module '@tiptap/core' {
+  interface Commands<ReturnType> {
+    callout: { toggleKeepOnOnePage: () => ReturnType }
+  }
+}
+
+export const Callout = Node.create({
+  name: 'callout',
+  group: 'block',
+  content: 'paragraph+',
+
+  addAttributes() {
+    return { keepOnOnePage: { default: false } }
+  },
+
+  parseHTML() {
+    return [{ tag: 'aside' }]
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['aside', HTMLAttributes, 0]
+  },
+
+  addCommands() {
+    return {
+      toggleKeepOnOnePage:
+        () =>
+        ({ editor, commands }) =>
+          commands.updateAttributes('callout', {
+            keepOnOnePage: !editor.getAttributes('callout').keepOnOnePage,
+          }),
+    }
+  },
+})
+
+defineNodeLayout('callout', {
+  splitDepth: 'intoText',
+  keepTogether: node => node.attrs.keepOnOnePage === true,
+})
+```
+
+然后从按钮调用命令，作用于光标所在的提示框：
+
+```ts
+editor.chain().focus().toggleKeepOnOnePage().run()
+```
+
+请勿从按钮直接调用 `updateAttributes()`，因为在延续到下一页的部分中，它不会生效。
+
+## 后续步骤 [#next-steps]
+
+- [让块与下一块同页、在每页重复标题或另起一页](/docs/pages/extension-behavior/custom-nodes/layout-rules)
+- [修复在分页视图中不生效的命令](/docs/pages/extension-behavior/custom-nodes/commands-on-pages)
+- [使用高度会变化或节点会拆分的 NodeView](/docs/pages/extension-behavior/custom-nodes/nodeviews-on-pages)
+- [显示 React 组件](/docs/pages/extension-behavior/custom-nodes/react-nodeviews)
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/extension-behavior/custom-nodes/README.md. Change it there: the next sync overwrites edits made here. */}

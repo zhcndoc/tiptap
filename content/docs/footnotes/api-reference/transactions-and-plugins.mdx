@@ -1,0 +1,203 @@
+---
+title: 事务和插件
+description: 在自定义事务中更改注释，或使用 Footnotes 的独立节点和插件构建编辑器。
+keywords:
+  - ProseMirror
+  - insertFootnoteTransaction
+  - footnotesRepairPlugin
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 事务和插件 | Tiptap Footnotes 文档
+  description: 在自定义事务中更改注释，或使用 Footnotes 的独立节点和插件构建编辑器。
+  category: 脚注
+---
+
+<Intro>
+通过自己的 ProseMirror 事务更改注释，或在不使用扩展的情况下单独使用 Footnotes 的部分功能。如果编辑器中已安装 `Footnotes` 扩展，它的[命令](/docs/footnotes/api-reference/commands)就足以应对大多数应用的需求，可以跳过本页。
+</Intro>
+
+## 在事务中更改注释 [#change-notes-in-a-transaction]
+
+每个函数都会返回一个供您派发的事务，没有内容需要更改时则返回 `null`。可以在自己的命令中使用这些函数，也适用于 [Pages](/docs/pages/extension-behavior/footnotes)。只有 `insertNoteNumberingBreakTransaction()` 在 Pages 中没有用处，因为它添加的分隔符不会改变编号。
+
+这些函数不会读取 `Footnotes` 的选项。请按下例所示，自行传入其中的 `allowsReferenceAt`。否则函数可能在 Pages 的页眉或页脚中插入注释。
+
+此示例需要编辑器安装 `Footnotes` 扩展。否则 `allowsReferenceAt` 就是 `undefined`，函数将允许在任意位置插入注释。这时请传入您自己的 [`NoteReferenceRule`](/docs/footnotes/api-reference/options#options-that-pages-sets) 类型函数。它接收解析后的位置，并返回该位置是否允许插入注释。
+
+以下命令插入一段引文及注明来源的脚注。如果无法在光标处插入注释，则两者都不插入：
+
+```ts
+import { Extension } from '@tiptap/core'
+import { insertFootnoteTransaction } from '@tiptap-pro/extension-footnotes'
+
+declare module '@tiptap/core' {
+  interface Commands<ReturnType> {
+    quotes: {
+      insertQuote: (quote: string, source: string) => ReturnType
+    }
+  }
+}
+
+export const Quotes = Extension.create({
+  name: 'quotes',
+
+  addCommands() {
+    return {
+      insertQuote:
+        (quote, source) =>
+        ({ state, dispatch, editor }) => {
+          const at = state.selection.to
+          const footnotes = editor.extensionManager.extensions.find(
+            extension => extension.name === 'footnotes',
+          )
+          const transaction = insertFootnoteTransaction(state, {
+            at,
+            placement: 'footnote',
+            content: { type: 'text', text: source },
+            // Pages sets this rule, so that no note goes into a header or footer
+            allowsReferenceAt: footnotes?.options.allowsReferenceAt,
+          })
+
+          if (!transaction) {
+            return false
+          }
+
+          // The quote goes in front of the new reference
+          dispatch?.(transaction.insertText(quote, at))
+
+          return true
+        },
+    }
+  },
+})
+```
+
+将 `Quotes` 添加到扩展中，然后从按钮调用此命令：
+
+```ts
+editor
+  .chain()
+  .focus()
+  .insertQuote('"The river took the first pier."', 'City archive, file 214, page 3.')
+  .run()
+```
+
+`state` 之后的参数与[命令](/docs/footnotes/api-reference/commands)的参数相同：
+
+| 函数                              | 参数                          | 命令                      |
+| ------------------------------------- | ---------------------------------- | ---------------------------- |
+| `insertFootnoteTransaction`           | `state`, `options?`                | `insertFootnote()`           |
+| `deleteFootnoteTransaction`           | `state`, `footnoteId`              | `deleteFootnote()`           |
+| `setFootnotePlacementTransaction`     | `state`, `footnoteId`, `placement` | `setFootnotePlacement()`     |
+| `setAllFootnotePlacementsTransaction` | `state`, `from`, `to`              | `setAllFootnotePlacements()` |
+| `setFootnoteMarkTransaction`          | `state`, `footnoteId`, `mark`      | `setFootnoteMark()`          |
+| `insertNoteNumberingBreakTransaction` | `state`, `options?`                | `insertNoteNumberingBreak()` |
+| `updateNoteNumberingBreakTransaction` | `state`, `options?`                | `updateNoteNumberingBreak()` |
+| `removeNoteNumberingBreakTransaction` | `state`, `options?`                | `removeNoteNumberingBreak()` |
+| `repairTransaction`                   | `transaction`, `doc`, `options?`   | `repairFootnotes()`          |
+
+`insertFootnoteTransaction()` 不会读取扩展选项。未提供 `placement` 时，它会插入尾注。要添加[注释上方的标题](/docs/footnotes/guides/styling#title-above-the-notes)，请将 `titles` 以 `{ node, attrs, footnote, endnote }` 的形式传入，分别使用 `titleNode`、`titleAttrs`、`footnoteTitle` 和 `endnoteTitle` 选项的值。
+
+如果编辑器既没有该扩展，也没有 `footnotesRepairPlugin()`，就不会有代码修复注释列表。更改后，请调用 `repairTransaction(state.tr, state.doc)`，并在事务不为 `null` 时应用它。
+
+## 节点和扩展 [#nodes-and-extensions]
+
+`Footnotes` 会将以下所有组件添加到编辑器中。只有在不包含它的编辑器中才需要逐个导入。
+
+如果用户要在该编辑器中写作，请将 `FootnoteClipboard` 与 [`footnotesRepairPlugin()`](#plugins-and-numbers) 一起添加。否则，用户剪切并粘贴引用标记时，编辑器会丢弃对应的注释文本。
+
+| 名称                      | 说明                                                                                                                                                                                                           |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FootnoteReference`       | 引用标记的节点，即正文中的小数字                                                                                                                                                               |
+| `Footnote`                | 注释节点，尾注也使用该节点                                                                                                                                                                             |
+| `FootnoteCollection`      | 注释列表的节点。它的 `titleNode` 选项指定标题节点的名称                                                                                                                                       |
+| `FootnoteNumberingBreaks` | 用于[编号分隔符](/docs/footnotes/notes/chapters)的扩展                                                                                                                                                           |
+| `FootnoteClipboard`       | 用户剪切或复制引用标记时，连同对应注释一起复制的扩展                                                                                                                       |
+| `PastedReferences`        | 从粘贴的文本中移除 `allowsReferenceAt` 不允许的注释的扩展。它从 `Footnotes` 或您自己提供该[选项](/docs/footnotes/api-reference/options#options-that-pages-sets)的扩展中读取此设置 |
+| `WordFootnotePaste`       | 用于处理[从 Word 粘贴的注释](/docs/footnotes/guides/paste-from-word)的扩展                                                                                                                                             |
+
+## 插件和编号 [#plugins-and-numbers]
+
+以下组件仅适用于没有 `Footnotes` 的编辑器。如果编辑器已安装该扩展，请改为设置[扩展选项](/docs/footnotes/api-reference/options)，因为重复添加同一插件会让编辑器抛出错误。
+
+| 函数                       | 参数         | 返回值         | 作用                                                                                                               |
+| ------------------------------ | ----------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `footnotesRepairPlugin`        | `options?`        | `Plugin`        | 按顺序排列注释，并删除引用标记已被删除的注释                                                       |
+| `footnoteReferenceClickPlugin` | `handler`         | `Plugin`        | 用户点击引用标记时调用您的处理程序，与 [`onReferenceClick`](/docs/footnotes/api-reference/options#keys-and-clicks) 相同             |
+| `noteMarkClickPlugin`          | `handler`         | `Plugin`        | 用户点击注释前的编号时调用您的处理程序，与 [`onNoteMarkClick`](/docs/footnotes/api-reference/options#keys-and-clicks) 相同 |
+| `footnoteNumberDecorations`    | `doc`, `options?` | `DecorationSet` | 使用 [`noteNumbers()`](/docs/footnotes/api-reference/functions#numbers) 的选项，返回显示编号的装饰                |
+
+要显示编号，还需加载[样式](/docs/footnotes/guides/styling)。
+
+通过自定义扩展添加这些插件：
+
+```ts
+import { Extension } from '@tiptap/core'
+import {
+  footnoteReferenceClickPlugin,
+  footnotesRepairPlugin,
+} from '@tiptap-pro/extension-footnotes'
+
+export const NotePlugins = Extension.create({
+  name: 'notePlugins',
+
+  addProseMirrorPlugins() {
+    return [
+      footnotesRepairPlugin(),
+      footnoteReferenceClickPlugin(({ footnoteId, event }) => {
+        // A function of your app, such as one that opens a popover
+        showNote(footnoteId, event)
+
+        return true
+      }),
+    ]
+  },
+})
+```
+
+处理程序接收一个对象：
+
+- **`footnoteReferenceClickPlugin`** 传入 `footnoteId`、`pos` 和 `event`。`pos` 是用户点击的引用标记在文档中的位置。
+- **`noteMarkClickPlugin`** 传入 `footnoteId`、`noteElement` 和 `event`。`noteElement` 是注释的 DOM 元素。
+
+如果处理程序返回 `true`，编辑器不会再对这次点击做其他处理。如果返回 `false`，编辑器就会照常处理点击并移动光标。
+
+`footnotesRepairPlugin()` 和 `repairTransaction()` 接受以下选项：
+
+- **`titles`** 是新列表上方的标题，格式与 `insertFootnoteTransaction()` 接受的格式相同。
+- **`placement`** 指定修复时为缺少注释的引用标记创建哪种空注释，默认为 `'endnote'`。
+- **`scopes`** 是一个接收 `doc` 并返回各章节起始位置的函数。未提供时，修复过程会从编号分隔符中读取章节。
+
+## 位置 [#positions]
+
+| 函数             | 参数                      | 返回值                                                                                         |
+| -------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `schemaHasFootnotes` | `doc`                          | 文档模式是否包含注释所需的节点                                      |
+| `scopeBoundaries`    | `doc`, `scopes?`, `placement?` | 两类注释或其中一类注释的新列表的起始位置                       |
+| `scopeOfPosition`    | `boundaries`, `pos`            | 指定位置所属章节的索引，从 0 开始计数                                          |
+| `markZoneOf`         | `noteElement`                  | 注释前编号的边界框，以窗口中的 `{ left, right, top, bottom }` 表示，或为 `null` |
+| `isOnNoteMark`       | `zone`, `x`, `y`               | 某个点是否位于该边界框内                                                                  |
+
+## 从 Word 粘贴 [#paste-from-word]
+
+`WordFootnotePaste` 会调用以下函数。在自定义粘贴处理程序中，您可以通过这些函数读取 Word HTML 中的注释。
+
+| 函数                 | 参数                           | 返回值                                                                                                                   |
+| ------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `wordNotesToHtml`        | `html`, `createId?`                 | `{ html, notes }`：包含引用标记的 HTML，以及一个由 `footnoteId` 映射到每条注释的 HTML 和类型的 `Map`              |
+| `sliceCarryingWordNotes` | `slice`, `notes`, `schema`, `parse` | 将每条注释存储在对应引用标记上的切片。粘贴后，`footnotesRepairPlugin()` 会将注释移入各自的列表 |
+| `parseWordNoteInBrowser` | `note`, `footnoteId`, `schema`      | 单条注释的 JSON。将它作为 `parse` 传入。不存在 `document` 时返回 `null`                                         |
+
+## 类型 [#types]
+
+| 用途                                             | 类型                       |
+| ----------------------------------------------- | --------------------------- |
+| `footnotesRepairPlugin` 和 `repairTransaction` | `RepairOptions`             |
+| `titles` 参数                           | `StrandTitles`              |
+| `createId` 参数                         | `FootnoteIdFactory`         |
+| `markZoneOf`                                    | `MarkZone`                  |
+| Word                                            | `WordNote`, `ParseWordNote` |
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-footnotes/docs/api-reference/transactions-and-plugins.md. Change it there: the next sync overwrites edits made here. */}

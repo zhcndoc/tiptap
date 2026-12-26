@@ -1,0 +1,61 @@
+---
+title: 手动安装
+meta:
+  title: 手动安装 | Tiptap UI 组件
+  description: 在项目中安装并配置 Tiptap UI 组件，无需使用模板。
+  category: UI 组件
+---
+
+## 配置路径别名 [#configure-path-aliases]
+
+如果 React 项目的应用代码位于 `src/` 下，请将以下映射添加到 `tsconfig.json` 中的 `compilerOptions`。如果应用代码位于项目根目录，请改用 `["./*"]`。
+
+```json
+{
+  "paths": {
+    "@/*": ["./src/*"]
+  }
+}
+```
+
+配置打包工具，使其解析相同的别名。框架指南介绍了 [Vite](/docs/ui-components/install/vite) 和 [Next.js](/docs/ui-components/install/next)。
+
+## 安装组件 [#install-a-component]
+
+在包含 `package.json` 的目录中运行这两条命令。第一条安装编辑器软件包，第二条添加标题按钮及其依赖项。
+
+```bash
+npm install @tiptap/react@3 @tiptap/pm@3 @tiptap/starter-kit@3
+npx @tiptap/cli@latest add heading-button
+```
+
+## 将按钮连接到编辑器 [#connect-the-button-to-an-editor]
+
+StarterKit 提供了标题扩展。请将同一编辑器实例传给 `HeadingButton` 和 `EditorContent`，以便按钮更新该编辑器中的选区。
+
+```tsx
+'use client'
+
+import { EditorContent, useEditor } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+import { HeadingButton } from '@/components/tiptap-ui/heading-button'
+
+export default function Editor() {
+  const editor = useEditor({
+    extensions: [StarterKit],
+    content: '<p>Type a heading here.</p>',
+    immediatelyRender: false,
+  })
+
+  return (
+    <>
+      <HeadingButton editor={editor} level={1} />
+      <EditorContent editor={editor} />
+    </>
+  )
+}
+```
+
+## 配置样式 [#configure-styles]
+
+在全局样式表中加载共享变量和动画。[样式设置](/docs/ui-components/getting-started/style)

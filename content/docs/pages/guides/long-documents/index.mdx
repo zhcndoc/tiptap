@@ -1,0 +1,148 @@
+---
+title: 长文档
+description: 让查找功能和屏幕阅读器能访问长文档中的所有页面，等待最终页数确定，并在打开时避免页面跳动。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 长文档 | Tiptap Pages 文档
+  description: 让查找功能和屏幕阅读器能访问长文档中的所有页面，等待最终页数确定，并在打开时避免页面跳动。
+  category: 页面
+---
+
+<Intro>
+无需额外配置即可打开上百页乃至更长的文档。为保持速度，Pages 只绘制用户附近的页面。对于其他页面，Pages 会先显示大小正确的空白纸张，直到用户滚动到该处。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationLongDocument" caption={<>要查看效果，请快速滚动浏览这本书，观察空白页面如何逐渐填满内容。</>} />
+
+保存时仍会保存整份文档，浏览器中的 `window.print()` 也会打印所有页面。详情请参阅[打印](/docs/pages/layout/printing-and-pdf)。
+
+## 查找和屏幕阅读器 [#find-and-screen-readers]
+
+浏览器的查找功能和屏幕阅读器只能找到 Pages 已绘制页面上的文本。要让它们找到所有文本，请绘制每一页：
+
+```ts
+Pagination.configure({
+  setup: pageSetup('A4'),
+  virtualization: false,
+})
+```
+
+对于特别长的文档，这样做可能会降低编辑器响应输入的速度，在较慢的计算机上尤其明显。
+
+要保持流畅，可以改为构建自己的搜索功能。在 `engine.getSourceState().doc` 中查找文本，其中包含未分页的完整文档。然后根据匹配文本在该文档中的位置选中它，Pages 就会绘制相应的页面并滚动到那里：
+
+```ts
+const { engine } = editor.storage.pagination
+
+engine?.revealSourcePosition(match.from, match.to)
+// The editor has the focus now, so the next key would replace the match
+searchField.focus({ preventScroll: true })
+```
+
+`searchField` 是搜索输入框，`match` 包含搜索找到的位置。输入框获得焦点时，浏览器会隐藏选区。要显示匹配项，请添加 `@tiptap/extensions` 中的 `Selection` 扩展，并为 `.selection` 类设置样式。
+
+## 最终页数 [#final-page-count]
+
+打开长文档时，Pages 会先估算文本高度再进行测量，因此页数可能发生变化。用户粘贴几百页内容后，这个过程可能需要几秒钟，在较慢的计算机上则会更久。若想只显示实测页数，请检查 `measurementPending`：
+
+```ts
+import type { Editor } from '@tiptap/core'
+
+function showPageCount(editor: Editor) {
+  const { engine } = editor.storage.pagination
+  const counter = document.querySelector('#page-count')
+
+  if (!engine || !counter) {
+    return
+  }
+
+  const { measurementPending } = engine.getDiagnostics()
+
+  counter.textContent = measurementPending ? 'Counting pages' : `Pages: ${engine.getPageCount()}`
+}
+```
+
+将该函数作为 `onChange` 传给 `createPaginationEditor()`，在 React 中则传给 `usePaginationEditor()`。每次更改后它都会重新运行。编辑之后，Pages 可能需要约半秒钟来更新页数。
+
+如果只需等待一次最终页数，例如在使用自己的 `saveReport()` 保存之前，请使用 `whenMeasured()`。如果在此期间编辑器已关闭，它会返回 `false`：
+
+```ts
+const { engine } = editor.storage.pagination
+
+if (engine && (await engine.whenMeasured())) {
+  saveReport({ pages: engine.getPageCount() })
+}
+```
+
+请在创建编辑器之前加载网络字体。如果某种字体在之后才加载，请调用 `engine.refresh()`，因为 Pages 不会自行重新测量文本。
+
+## 打开时避免页面跳动 [#open-without-moving-pages]
+
+要让文档打开时就处于或接近最终的分页状态，请保存测量结果（称为布局提示），下次打开时再加载它们。以下存储会在浏览器中为每份文档保存一条提示：
+
+```ts
+import type { LayoutHintStore } from '@tiptap-pro/extension-pagination'
+
+function createLayoutHintStore(documentId: string): LayoutHintStore {
+  const storageKey = `layout-hint:${documentId}`
+
+  return {
+    async load() {
+      const stored = localStorage.getItem(storageKey)
+
+      return stored ? JSON.parse(stored) : null
+    },
+    save(key, hint) {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(hint))
+      } catch {
+        // The storage is full, so the document opens on estimates next time
+      }
+    },
+  }
+}
+```
+
+将它和应用中的文档 ID 一起传给 `Pagination`：
+
+```ts
+Pagination.configure({
+  setup: pageSetup('A4'),
+  layoutHint: createLayoutHintStore('contract-42'),
+})
+```
+
+如果保存提示后文档、页面设置或字体发生了变化，Pages 会忽略该提示，改用估算值打开文档。
+
+一本 145 页的书，其提示约占 400 KB，而 `localStorage` 只能存储约 5 MB。如果有多份长文档，请改用 IndexedDB。
+
+## 缩略图和叠加层 [#thumbnails-and-overlays]
+
+当代码复制某个页面或在其正文上方绘图时，只能在 Pages 已绘制的页面上找到文本。`getDrawnPageIndices()` 会返回这些页面的索引，从 0 开始计数。将以下函数作为 `onChange` 传入，用户滚动后 Pages 绘制其他页面时也会调用它：
+
+```ts
+import type { Editor } from '@tiptap/core'
+
+function updateDrawnPages(editor: Editor) {
+  const { engine } = editor.storage.pagination
+
+  // Text can still move to another page while Pages measures
+  if (!engine || engine.getDiagnostics().measurementPending) {
+    return
+  }
+
+  const pages = editor.view.dom.querySelectorAll<HTMLElement>('.tiptap-pagination-page')
+
+  engine.getDrawnPageIndices().forEach(index => {
+    updateThumbnail(index, pages[index])
+  })
+}
+```
+
+请自行编写 `updateThumbnail()`，例如用于显示通过 `page.cloneNode(true)` 得到的副本。副本具有页面的完整尺寸，但没有纸张颜色，因此请在 CSS 中缩放它并添加背景。
+
+尚未创建副本的地方只显示页码。在 `onUpdate` 中删除全部副本，因为一次编辑可能导致之后每一页的文本移动。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/guides/long-documents/README.md. Change it there: the next sync overwrites edits made here. */}

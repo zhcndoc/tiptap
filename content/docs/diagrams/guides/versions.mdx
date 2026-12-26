@@ -1,0 +1,113 @@
+---
+title: '版本'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '版本 | Tiptap 图表文档'
+  description: '比较文档版本时，显示图表或示意图中的具体变更。'
+  category: 图表
+---
+
+版本比较根据文档中存储的内容比较图表和示意图，不考虑实际外观。只要存储的属性之一不同，图表或示意图就算发生了变化。您可以选择在比较时忽略哪些属性。
+
+## 比较内容 [#what-is-compared]
+
+比较图表时，会比较其数据、图表规范（即设置）、渲染器、数据源、分隔符和上次读取来源的时间。比较示意图时，则会比较其源文本、格式、标题、描述、视图和选项。
+
+`view` 表示示意图显示图片还是源文本。如果切换视图不应算作更改，请将 `'view'` 添加到下一节的 `ignoreAttributes` 中，比较时就会略过它。
+
+## 使用 Tiptap 的 Compare [#with-tiptaps-compare]
+
+`@tiptap-pro/compare` 比较两份文档的 JSON，并将属性不同的图表或示意图报告为已更改的块。请排除仅与显示或编辑有关的属性：
+
+```ts
+import { compareDocuments } from '@tiptap-pro/compare'
+
+const changeset = compareDocuments({
+  schema: editor.schema,
+  docA: olderVersion,
+  docB: newerVersion,
+  diffOptions: {
+    // Compare's defaults, plus a chart's uploaded preview image and a table's Quick Input view
+    ignoreAttributes: ['id', 'data-thread-id', '_hash', 'previewUrl', 'diagramInput'],
+  },
+})
+```
+
+图表属性会在以下情况发生变化：
+
+| 属性                   | 变化时机                                                    | 比较结果                                                   |
+| --------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `data`                      | 编辑了数值，或同步后数据发生变化   | 算作更改                                                          |
+| `spec`                      | 类型、标题、颜色、坐标轴或参考标注发生变化              | 算作更改                                                          |
+| `renderer`                  | 选择了其他渲染器。数据不变             | 算作更改                                                          |
+| `source`                    | 关联或断开数据源，或地址发生变化   | 算作更改                                                          |
+| `delimiter`                 | 使用其他分隔符，以文本形式修改数据行             | 算作更改。将 `'delimiter'` 添加到 `ignoreAttributes` 可忽略它 |
+| `syncedAt`                  | 图表读取数据源，即使数据没有变化 | 算作更改。将 `'syncedAt'` 添加到 `ignoreAttributes` 可忽略它  |
+| `previewUrl`                | 预览图片发生变化                                       | 忽略                                                         |
+| `diagramInput`（在表格上） | 表格用作快速输入框的表格视图               | 忽略                                                         |
+
+## 说出图表中发生的变化 [#saying-what-changed-in-a-chart]
+
+`@tiptap-pro/extension-diagrams/core` 中的 `describeChartChange` 会告诉您图表内部有哪些变化，便于生成“二月：4 → 5，类型：柱状图 → 折线图”这样的说明。它只比较图表。
+
+图表没有 ID，因此需要通过 Changeset 中的一处更改来配对两个版本的图表：其 `rangeA` 位于旧文档中，`rangeB` 位于新文档中。一处更改可以覆盖多个块，因此请按顺序取出各范围内的图表，跳过添加或移除过图表的范围：
+
+```ts
+import type { Range } from '@tiptap/core'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+import { describeChartChange } from '@tiptap-pro/extension-diagrams/core'
+
+const older = editor.schema.nodeFromJSON(changeset.docA)
+const newer = editor.schema.nodeFromJSON(changeset.docB)
+
+const chartsIn = (doc: ProseMirrorNode, range: Range) => {
+  const charts: ProseMirrorNode[] = []
+  doc.nodesBetween(range.from, range.to, node => {
+    if (node.type.name === 'chart') charts.push(node)
+  })
+  return charts
+}
+
+for (const { rangeA, rangeB } of changeset.changes) {
+  const olderCharts = chartsIn(older, rangeA)
+  const newerCharts = chartsIn(newer, rangeB)
+  // A chart was added or removed here, so the order cannot pair them
+  if (olderCharts.length !== newerCharts.length) continue
+
+  newerCharts.forEach((newerChart, index) => {
+    const olderChart = olderCharts[index]
+    const change = describeChartChange({ before: olderChart.attrs, after: newerChart.attrs })
+
+    if (change.changed) {
+      const cells =
+        change.data?.cells.map(
+          cell => `${cell.row} ${cell.column}: ${cell.before} → ${cell.after}`,
+        ) ?? []
+      const fields = change.spec.map(
+        field => `${field.path}: ${String(field.before)} → ${String(field.after)}`,
+      )
+      const lines = [...cells, ...fields]
+      if (lines.length) console.log(lines.join(', '))
+    }
+  })
+}
+```
+
+如果一处更改既移除了图表又添加了图表，两边的数量可能相同，按位置配对时可能匹配到不同的图表。
+
+此示例只列出更改过的单元格和规范字段。`data` 还会列出新增和移除的行与列，`renderer`、`source` 及 `syncedAt` 则说明各自发生的变化。
+
+`describeChartChange` 返回以下字段：
+
+| 字段                            | 包含的内容                                                                     |
+| -------------------------------- | --------------------------------------------------------------------------------- |
+| `changed`                        | 下列内容中是否有差异                                                    |
+| `data`                           | `{ columnsAdded, columnsRemoved, rowsAdded, rowsRemoved, cells }` 或 `null`      |
+| `spec`                           | 每个不同的规范字段对应一个 `{ path, before, after }`，例如 `axes.y.min` |
+| `renderer`, `source`, `syncedAt` | `{ before, after }`，未更改时为 `null`                                     |
+
+如果每行都有不同且非空的标签，就使用标签为行命名，否则使用从 0 开始的位置。单元格的名称由行名和列表头组成。
+
+旧文档中的属性也可使用，无法读取的属性会被视为空图表。

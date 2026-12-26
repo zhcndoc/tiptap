@@ -1,0 +1,97 @@
+---
+title: 命令和事务
+description: 将编号格式和语言存入文档并为列表编号的命令，以及在自定义事务中执行相同操作的函数。
+keywords:
+  - setListLevel
+  - number format commands
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 命令和事务 | Tiptap Number Formats 文档
+  description: 将编号格式和语言存入文档并为列表编号的命令，以及在自定义事务中执行相同操作的函数。
+  category: 编号格式
+---
+
+<Intro>
+修改文档的编号格式、语言和列表编号。在编辑器中调用命令，在服务端使用[事务函数](#transaction-functions)。
+</Intro>
+
+## 格式和语言 [#formats-and-language]
+
+`NumberFormats` 扩展添加了以下命令。
+
+| 命令                             | 作用                                                                                               | 页面                                                 |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `setNumberFormat(name, definition)` | 将自定义格式存储在文档中，或替换它。传入 `null` 作为定义可移除该格式             | [在文档中存储格式](/docs/number-formats/formats/store) |
+| `setNumberLanguage(language)`       | 用 `'de'` 这样的语言标签设置拼写数字所用的语言。传入 `null` 可恢复使用英语 | [在文档中存储格式](/docs/number-formats/formats/store) |
+
+## 列表 [#lists]
+
+`ListNumbering` 扩展添加了以下命令。它们会更改光标所在的列表。
+
+| 命令                      | 作用                                                                                                                           | 页面                                                   |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `setListLevels(levels)`      | 为最外层列表设置列表样式，并移除该列表及其内部各列表上设置的编号。传入 `null` 可移除列表样式 | [为列表编号](/docs/number-formats/guides/number-lists)             |
+| `setListLevel(level, value)` | 替换某一级，例如为第 2 级设置 `{ format: 'lowerAlpha', template: '({2})' }`。省略的字段恢复为默认值    | [自定义列表编号](/docs/number-formats/guides/own-list-numbers) |
+
+`setListLevel()` 还会移除它所修改的列表的 `numberFormat` 和 `numberTemplate`，因此如果列表需要独立的设置，请在调用后重新设置它们。
+
+## 命令何时返回 false [#when-a-command-returns-false]
+
+如果值有误，例如自定义格式使用了内置名称，或要移除的格式或语言并未存储，命令会返回 `false`，不做任何更改。光标不在编号列表中时，列表命令也会这样做。要禁用按钮，请查询 `can()`：
+
+```ts
+import { LIST_LEVELS } from '@tiptap-pro/extension-number-formats'
+
+button.disabled = !editor.can().setListLevels(LIST_LEVELS.legal)
+```
+
+调用链中的某条命令返回 `false` 后，其余命令仍会执行。
+
+## 事务函数 [#transaction-functions]
+
+每条命令都有一个将相同更改写入事务的函数。下例在 `doc` 中存储格式，后者是一个没有关联编辑器的文档节点：
+
+```ts
+import { setNumberFormatTransaction } from '@tiptap-pro/extension-number-formats'
+import { EditorState } from '@tiptap/pm/state'
+
+const { tr } = EditorState.create({ doc })
+
+setNumberFormatTransaction(tr, 'clause', {
+  system: 'numeric',
+  symbols: [...'0123456789'],
+  prefix: '§ ',
+})
+
+const json = tr.doc.toJSON()
+```
+
+这些函数接受与命令相同的值：
+
+| 函数                       | 参数                          | 返回值                                             |
+| ------------------------------ | ---------------------------------- | --------------------------------------------------- |
+| `setNumberFormatTransaction`   | `tr`, `name`, `definition`         | 事务                                     |
+| `setNumberLanguageTransaction` | `tr`, `language`                   | 事务                                     |
+| `setListLevelsTransaction`     | `tr`, `levels`, `options?`         | 事务，不在编号列表内时为 `null`  |
+| `setListLevelTransaction`      | `tr`, `level`, `value`, `options?` | 事务，没有列表可应用时为 `null` |
+
+与命令不同，函数遇到错误的值时会**抛出错误**。前两个函数还要求模式中包含 `NumberFormats` 扩展。
+
+列表函数会更改 `tr.selection` 处的列表，因此请先设置选区。请将传给 `ListNumbering.configure()` 的内容作为 `options` 传入。
+
+在使用 Pages 的编辑器中，请使用命令。如果确实需要事务，请参阅[写入文档](/docs/pages/positions-and-events/writing)。
+
+[服务端的编号格式](/docs/number-formats/guides/on-a-server)提供了完整示例。
+
+## 查找已存储的格式 [#find-the-stored-formats]
+
+| 函数          | 参数     | 返回值                                                                                                                   |
+| ----------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `numberFormatsAt` | `doc`         | 第一个存储格式和语言的隐藏块，形式为 `{ node, pos }`，或为 `null`。其类型为 `NumberFormatsAt` |
+| `insertionPoint`  | `doc`, `type` | 文档末尾能容纳此类节点的块的位置，必要时位于最后一个块内，或为 `null`    |
+
+要读取格式本身，请使用[函数和常量](/docs/number-formats/api-reference/functions)中的 `numberFormatContextOf`。它会跳过无法使用的定义，并读取所有隐藏块。如果两个人同时存储第一个格式，文档中可能会有两个隐藏块。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-number-formats/docs/api-reference/commands.md. Change it there: the next sync overwrites edits made here. */}

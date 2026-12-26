@@ -1,0 +1,175 @@
+---
+title: Nuxt
+meta:
+  title: Nuxt | Tiptap 编辑器文档
+  description: 了解如何使用 Nuxt.js 设置 Tiptap 编辑器，以实现动态富文本编辑体验。深入阅读我们的文档指南！
+  category: 编辑器
+---
+
+本指南介绍如何将 Tiptap 集成到 Nuxt.js 项目中，并附有代码示例。
+
+
+### 系统要求 [#requirements]
+
+- [Node](https://nodejs.org/en/download/) 已安装在你的机器上
+- 有 [Vue](https://vuejs.org/v2/guide/#Getting-Started) 使用经验
+
+## 创建项目（可选） [#create-a-project-optional]
+
+如果已有 Nuxt.js 项目也没问题，直接跳过此步骤即可。
+
+在此项目中，我们将从名为 `my-tiptap-project` 的全新 Nuxt.js 项目开始。以下命令会配置我们所需的一切。它会问很多问题，您可以根据喜好选择，也可以使用默认值。
+
+```bash
+# create a project
+npm init nuxt-app my-tiptap-project
+
+# change directory
+cd my-tiptap-project
+```
+
+### 安装依赖 [#install-the-dependencies]
+
+基础准备工作就到这里。现在来安装 Tiptap！在下面的示例中，您需要包含几个组件的 `@tiptap/vue-3` 包、`@tiptap/pm` 包，以及包含最常用扩展、可助您快速上手的 `@tiptap/starter-kit`。
+
+```bash
+npm install @tiptap/vue-3 @tiptap/pm @tiptap/starter-kit
+```
+
+如果已完成步骤 1 和 2，现在就可以使用 `npm run dev` 启动项目，并在常用浏览器中打开 [http://localhost:8080/](http://localhost:8080/)。如果您使用的是现有项目，情况可能有所不同。
+
+## 集成 Tiptap [#integrate-tiptap]
+
+要实际开始使用 Tiptap，你需要在你的应用中添加一个新组件。我们称之为 `TiptapEditor`，并将以下示例代码放入 `components/TiptapEditor.vue`。
+
+这是让 Tiptap 与 Vue 一起快速启动的最简单方法。它将为你提供一个非常基本的 Tiptap 版本，没有任何按钮。别担心，你将很快能够添加更多功能。
+
+```html
+<template>
+  <editor-content :editor="editor" />
+</template>
+
+<script>
+  import { Editor, EditorContent } from '@tiptap/vue-3'
+  import StarterKit from '@tiptap/starter-kit'
+
+  export default {
+    components: {
+      EditorContent,
+    },
+
+    data() {
+      return {
+        editor: null,
+      }
+    },
+
+    mounted() {
+      this.editor = new Editor({
+        content: '<p>I'm running Tiptap with Vue.js. 🎉</p>',
+        extensions: [StarterKit],
+      })
+    },
+
+    beforeUnmount() {
+      this.editor.destroy()
+    },
+  }
+</script>
+```
+
+### 将其添加到你的应用中 [#add-it-to-your-app]
+
+现在，将 `pages/index.vue` 中的内容替换为以下示例代码，以在应用中使用新的 `TiptapEditor` 组件。
+
+```html
+<template>
+  <div>
+    <client-only>
+      <tiptap-editor />
+    </client-only>
+  </div>
+</template>
+<script>
+  import TiptapEditor from '~/components/TiptapEditor.vue'
+  export default {
+    components: {
+      TiptapEditor,
+    },
+  }
+</script>
+```
+
+请注意，Tiptap 需要在客户端运行，无法在服务端运行。必须用 `<client-only>` 标签包裹编辑器。[详细了解仅限客户端的组件。](https://nuxtjs.org/api/components-client-only)
+
+现在你应该能在浏览器中看到 Tiptap。给自己一个赞吧！:)
+
+### 使用 v-model（可选） [#use-v-model-optional]
+
+你可能习惯于在表单中使用 `v-model` 绑定数据。这在 Tiptap 中也是可能的。以下是一个可以在你的项目中集成的工作示例组件：
+
+<CodeDemo path="/GuideGettingStarted/VModel" />
+
+```html
+<template>
+  <editor-content :editor="editor" />
+</template>
+
+<script>
+  import { Editor, EditorContent } from '@tiptap/vue-3'
+  import StarterKit from '@tiptap/starter-kit'
+
+  export default {
+    components: {
+      EditorContent,
+    },
+
+    props: {
+      value: {
+        type: String,
+        default: '',
+      },
+    },
+
+    data() {
+      return {
+        editor: null,
+      }
+    },
+
+    watch: {
+      value(value) {
+        // HTML
+        const isSame = this.editor.getHTML() === value
+
+        // JSON
+        // const isSame = JSON.stringify(this.editor.getJSON()) === JSON.stringify(value)
+
+        if (isSame) {
+          return
+        }
+
+        this.editor.commands.setContent(value, false)
+      },
+    },
+
+    mounted() {
+      this.editor = new Editor({
+        content: this.value,
+        extensions: [StarterKit],
+        onUpdate: () => {
+          // HTML
+          this.$emit('input', this.editor.getHTML())
+
+          // JSON
+          // this.$emit('input', this.editor.getJSON())
+        },
+      })
+    },
+
+    beforeUnmount() {
+      this.editor.destroy()
+    },
+  }
+</script>
+```

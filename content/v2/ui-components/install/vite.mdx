@@ -1,0 +1,119 @@
+---
+title: Vite
+meta:
+  title: Vite | Tiptap UI 组件
+  description: 在你的 Vite 项目中安装并配置 Tiptap UI 组件。
+  category: UI 组件
+---
+
+
+<Callout title="升级到 v3" type="warning">
+  要使用 UI 组件或模板，您需要将编辑器升级到 3.x 版本。详情请参阅[升级指南](https://tiptap.dev/docs/resources/whats-new)。
+</Callout>
+
+使用下面的命令来搭建一个新的 Vite 项目。出现提示时，选择 `React + TypeScript`。
+
+```bash
+pnpm create vite@latest
+```
+
+## 配置 TypeScript 路径 [#configure-typescript-paths]
+
+Vite 将 TypeScript 配置拆分到了多个文件中。你需要同时更新 `tsconfig.json` 和 `tsconfig.app.json`。
+
+在 `tsconfig.json` 中，将以下内容添加到 `compilerOptions` 内：
+
+```json
+{
+  // ...
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  }
+}
+```
+
+在 `tsconfig.app.json` 中更新以下 `compilerOptions`：
+
+```json
+{
+  "compilerOptions": {
+    // ...
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  }
+  // ...
+}
+```
+
+## 更新 Vite 配置 [#update-vite-configuration]
+
+为了启用路径别名并避免 `__dirname` 类型错误：
+
+安装 Node 类型定义：
+
+```bash
+pnpm add -D @types/node
+```
+
+然后编辑 `vite.config.ts`：
+
+```ts
+import path from 'path'
+
+export default defineConfig({
+  // ...
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, './src'),
+    },
+  },
+})
+```
+
+## 添加 Tiptap 组件 [#add-tiptap-components]
+
+使用 CLI 安装 Tiptap UI 组件。例如，添加 `HeadingButton` 组件：
+
+```bash
+pnpm dlx @tiptap/cli add heading-button
+```
+
+上面的命令将安装 `HeadingButton` 组件及其依赖项。然后你就可以在你的 **Tiptap** 项目中导入并使用它：
+
+```tsx
+import { HeadingButton } from '@/components/ui/heading-button'
+
+export default function App() {
+  // Tiptap ...
+
+  return (
+    <>
+      <HeadingButton level={1}>标题 1</HeadingButton>
+      <HeadingButton level={2}>标题 2</HeadingButton>
+      <HeadingButton level={3}>标题 3</HeadingButton>
+    </>
+  )
+}
+```
+
+## 添加样式 [#add-styles]
+
+在继续之前，请确保项目包含 CSS 重置样式。如果使用 Tailwind CSS，可以跳过此步骤，因为它内置了重置样式。
+
+要启用 SCSS 支持，请安装 SCSS 编译器：
+
+```bash
+pnpm add -D sass-embedded
+```
+
+然后，为了确保组件和编辑器使用正确的变量和动画，请手动将 SCSS 局部文件导入主样式表 `src/index.css`：
+
+```css
+@import 'path-to/styles/_variables.scss';
+@import 'path-to/styles/_keyframe-animations.scss';
+```

@@ -1,0 +1,186 @@
+---
+title: '安装图表'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '安装 Diagrams | Tiptap 图表文档'
+  description: '安装 Diagrams 扩展，注册一个渲染器并插入第一张图表。'
+  category: 图表
+---
+
+Diagrams 扩展为 Tiptap 编辑器添加图表和流程示意图。ECharts 等库通过您为各个库注册的渲染器绘制它们。
+
+
+<Callout title="Alpha" type="info">
+  Diagrams 处于 Alpha 阶段，可通过试点计划使用。API 可能在后续版本中发生变化。
+</Callout>
+
+## 安装 [#install]
+
+该软件包位于 Tiptap 的私有注册表：
+
+1. [联系我们的团队](https://tiptap.dev/contact-sales?form=pilot-program)加入 Tiptap Diagrams 试点计划。
+2. 按照[私有注册表指南](/docs/guides/pro-extensions)配置包管理器。
+3. 安装该软件包以及每个渲染器所需的库：
+
+```bash
+npm install @tiptap-pro/extension-diagrams
+npm install echarts
+```
+
+本页示例还使用了 `@tiptap/starter-kit` 和可选的 `@tiptap/extension-table`。如果您的编辑器尚未安装，也请一并安装。
+
+## 第一张图表 [#a-first-chart]
+
+此编辑器使用 ECharts 渲染器，并根据三行文本插入柱状图。页面需要一个 ID 为 `editor` 的元素：
+
+```ts
+import { Editor } from '@tiptap/core'
+import StarterKit from '@tiptap/starter-kit'
+import { TableKit } from '@tiptap/extension-table'
+import { Diagrams, chartStyleRules } from '@tiptap-pro/extension-diagrams'
+import { echartsRenderer } from '@tiptap-pro/extension-diagrams/echarts'
+
+const style = document.createElement('style')
+style.textContent = chartStyleRules()
+document.head.append(style)
+
+const editor = new Editor({
+  element: document.querySelector('#editor'),
+  extensions: [
+    StarterKit,
+    TableKit,
+    Diagrams.configure({
+      renderers: [echartsRenderer()],
+      chart: { defaultType: 'bar' },
+    }),
+  ],
+})
+
+editor.commands.insertChartFrom({
+  format: 'chart-syntax',
+  content: 'Month | Revenue\nJan | 120\nFeb | 150\nMar | 110',
+})
+```
+
+编辑器会显示一张包含三根柱条的柱状图，并选中该图表。
+
+`chartStyleRules()` 以字符串形式返回图表样式表。[`defaultType`](/docs/diagrams/api-reference/options#defaulttype) 让新建图表的类型为 `bar` 而非 `line`。`chart-syntax` 是[图表语法](/docs/diagrams/data/chart-syntax)：每行一条数据，用 `|` 分隔单元格，第一行指定列名。`TableKit` 为可选项。有了它，图表就能转换为表格并再转回图表。
+
+在此演示中，编辑数据行，按 Insert chart，然后应用其他类型：
+
+<CodeDemo isPro viewer view="preview" path="/Extensions/DiagramsInsertChart" />
+
+## 修改图表 [#change-it]
+
+`updateChartSpec` 和 `updateChartAxis` 修改所选图表，例如[第一张图表](/docs/diagrams/getting-started/install#a-first-chart)中插入的图表：
+
+```ts
+editor.commands.updateChartSpec({ spec: { type: 'line', title: 'Revenue' } })
+editor.commands.updateChartAxis({ axis: 'y', changes: { title: 'EUR', min: 0 } })
+```
+
+图表规范保存图表显示数据的方式，包括类型、标题、颜色和坐标轴。没有选中图表时，两个命令都返回 `false`。每次更改都是一条[命令](/docs/diagrams/api-reference/commands)，因此用户可以撤销，协作者也能收到更改。AI 模型通过[工具](/docs/diagrams/guides/ai)调用这些命令。
+
+## 使用快速输入框创建第二张图表 [#a-second-chart-from-the-quick-input]
+
+快速输入框是文档中的文本框，可将输入的数据行转换为图表。无需配置任何选项：
+
+1. 在空段落中输入 `:::`，打开[快速输入框](/docs/diagrams/data/quick-input)。
+2. 输入 `Apr | 130` 等数据行。
+3. 在最后一个空行按 Enter。
+
+## 第一张示意图 [#a-first-diagram]
+
+流程示意图需要示意图渲染器。用于 Mermaid（一个根据文本绘制示意图的库）的渲染器需要 `mermaid`：
+
+```bash
+npm install mermaid
+```
+
+以下示例在[第一张图表](/docs/diagrams/getting-started/install#a-first-chart)的编辑器中添加 Mermaid 示意图渲染器和示意图样式，并插入一张流程图：
+
+```ts
+import { Editor } from '@tiptap/core'
+import StarterKit from '@tiptap/starter-kit'
+import { TableKit } from '@tiptap/extension-table'
+import { Diagrams, chartStyleRules, flowDiagramStyleRules } from '@tiptap-pro/extension-diagrams'
+import { echartsRenderer } from '@tiptap-pro/extension-diagrams/echarts'
+import { mermaidDiagramRenderer } from '@tiptap-pro/extension-diagrams/mermaid'
+import rendererUrl from '@tiptap-pro/extension-diagrams/mermaid-renderer?url&no-inline'
+import mermaidUrl from 'mermaid/dist/mermaid.min.js?url'
+
+const style = document.createElement('style')
+style.textContent = chartStyleRules() + flowDiagramStyleRules()
+document.head.append(style)
+
+const editor = new Editor({
+  element: document.querySelector('#editor'),
+  extensions: [
+    StarterKit,
+    TableKit,
+    Diagrams.configure({
+      renderers: [echartsRenderer()],
+      diagramRenderers: [mermaidDiagramRenderer({ mermaidUrl, rendererUrl })],
+      chart: { defaultType: 'bar' },
+    }),
+  ],
+})
+
+editor.commands.insertFlowDiagram({
+  source: 'flowchart LR\n  order[Order placed] --> ship[Shipped]',
+  title: 'Order flow',
+})
+```
+
+编辑器显示一张包含两个方框的流程图，并选中该图。
+
+Mermaid 使用打包工具提供的两个文件在沙盒 iframe 中绘图：`mermaidUrl` 是 Mermaid 本身，`rendererUrl` 是调用它绘图的脚本。在 Vite 中，`?url` 提供文件 URL，`no-inline` 则防止小文件被转换为 iframe 无法加载的数据 URL。其他打包工具的用法见 [Mermaid 渲染器](/docs/diagrams/renderers/mermaid#quick-start)。
+
+## Packages
+
+Diagrams 需要 Tiptap 3.31 或更高的 3.x 版本。您只需为所用的渲染器安装相应的库：
+
+| 软件包                      | 类型                     | 版本                              |
+| ---------------------------- | ------------------------ | ------------------------------------ |
+| `@tiptap/core`, `@tiptap/pm` | 对等依赖          | `^3.31.0`                            |
+| `fflate`                     | 依赖               | `^0.8.3`，随软件包安装 |
+| `echarts`                    | 可选的对等依赖 | `^6.0.0`                             |
+| `d3`                         | 可选的对等依赖 | `^7.9.0`                             |
+| `d3-sankey`                  | 可选的对等依赖 | `^0.12.3`，用于通过 D3 绘制桑基图 |
+| `mermaid`                    | 可选的对等依赖 | `>=11.16.1 <13`                      |
+| `pele`                       | 可选的对等依赖 | `1.6.0`，用于 Pele，一种更小的 Mermaid 实现 |
+| `bpmn-js`                    | 由您提供的文件         | 已使用 `18.31` 测试                  |
+| draw.io 查看器               | 由您提供的文件         | 已使用 `32.4.1` 测试                 |
+
+没有 `d3-sankey` 时，D3 渲染器会将桑基图交给其他渲染器绘制，或显示 [`unavailable`](/docs/diagrams/api-reference/options#unavailable) 文本。[draw.io](/docs/diagrams/renderers/drawio) 和 [BPMN](/docs/diagrams/renderers/bpmn) 渲染器从您提供的文件加载相应的库，因此包管理器不会检查其版本。[渲染器](/docs/diagrams/renderers/overview)列出了所有渲染器。
+
+## 入口点 [#entry-points]
+
+每个渲染器都有独立的入口，因此打包产物只包含您使用的库。除最后一行的沙盒脚本外，所有入口都提供带类型的 ES 模块和 CommonJS 模块：
+
+| 导入路径                                                                             | 包含的内容                                                                                                    |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `@tiptap-pro/extension-diagrams`                                                        | `Diagrams`（也是默认导出）、节点、命令、数据源、导出、样式和 AI 工具。不包含图表库 |
+| `@tiptap-pro/extension-diagrams/core`                                                   | 数据类型、解析器、格式和 Word 写入器，不依赖 Tiptap 或 DOM，可用于服务器或 Worker                  |
+| `@tiptap-pro/extension-diagrams/export`                                                 | 在浏览器中将 SVG 转为 PNG、WebP、JPEG 或下载文件，例如 `svgToImage`、`downloadBlob`                        |
+| `@tiptap-pro/extension-diagrams/theme`                                                  | 在浏览器中从 CSS 自定义属性获取颜色，例如 `readChartTheme`                                       |
+| [`@tiptap-pro/extension-diagrams/echarts`](/docs/diagrams/renderers/echarts)                 | 通过 ECharts 绘制图表：`echartsRenderer`                                                                     |
+| [`@tiptap-pro/extension-diagrams/d3`](/docs/diagrams/renderers/d3)                           | 通过 D3 绘制图表：`d3Renderer`                                                                               |
+| [`@tiptap-pro/extension-diagrams/mermaid`](/docs/diagrams/renderers/mermaid)                 | 通过 Mermaid 绘制图表和示意图：`mermaidRenderer` 和 `mermaidDiagramRenderer`                           |
+| [`@tiptap-pro/extension-diagrams/drawio`](/docs/diagrams/renderers/drawio)                   | draw.io 示意图：`drawioDiagramRenderer`                                                                        |
+| [`@tiptap-pro/extension-diagrams/bpmn`](/docs/diagrams/renderers/bpmn)                       | BPMN 流程模型：`bpmnDiagramRenderer`                                                                       |
+| [`@tiptap-pro/extension-diagrams/pele`](/docs/diagrams/renderers/pele)                       | 在 Web Worker 中由体积小于 Mermaid 的 Pele 绘制 Mermaid 示意图：`peleDiagramRenderer`                     |
+| `@tiptap-pro/extension-diagrams/pele-worker`                                            | 使用打包工具的 Worker 导入方式加载的 Pele Web Worker                                                    |
+| `@tiptap-pro/extension-diagrams/pele-render`                                            | 在没有网页的环境（如服务器）中通过 Pele 绘图。它直接导入 `pele`                            |
+| `@tiptap-pro/extension-diagrams/mermaid-renderer`, `/drawio-renderer`, `/bpmn-renderer` | 沙盒 iframe 的脚本，以文件形式提供，通过 `rendererUrl` 传入其 URL                          |
+
+## 后续阅读 [#next]
+
+按主题浏览：
+
+- [数据](/docs/diagrams/data/overview)：手动输入的行、表格和数据源
+- [图表](/docs/diagrams/charts/overview)：类型、外观、坐标轴和参考线
+- [示意图](/docs/diagrams/flow-diagrams/overview)：Mermaid、draw.io 和 BPMN
+- [样式](/docs/diagrams/guides/styling)：颜色、深色模式和自定义类

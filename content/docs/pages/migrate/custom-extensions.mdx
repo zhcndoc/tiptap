@@ -1,0 +1,75 @@
+---
+title: 自定义扩展和 CSS
+description: 让自定义节点重新支持跨页拆分，替换 Pages v1 的布局参与者，并重命名 CSS 选择器。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 自定义扩展和 CSS | Tiptap Pages 文档
+  description: 让自定义节点重新支持跨页拆分，替换 Pages v1 的布局参与者，并重命名 CSS 选择器。
+  category: 页面
+---
+
+<Intro>
+[迁移编辑器代码](/docs/pages/migrate/editor)后，请更改自定义扩展和 CSS。
+</Intro>
+
+## 允许拆分节点 [#let-a-node-split]
+
+为每个包含文本的自定义节点添加布局规则。在 Pages v1 中，即使没有规则，此类节点的文本也会在下一页继续显示。现在 Pages 会将整个节点移到下一页，如果节点高度超过一页，Pages 会将其截断。
+
+对于名为 `callout` 的节点，请将以下内容添加到其扩展文件中：
+
+```ts
+import { defineNodeLayout } from '@tiptap-pro/extension-pagination'
+
+defineNodeLayout('callout', { splitDepth: 'intoText' })
+```
+
+[自定义扩展](/docs/pages/extension-behavior/custom-nodes)介绍了如何让节点保持在同一页上。
+
+## 布局参与者和高度更新 [#layout-participants-and-height-updates]
+
+移除向 Pages 注册元素的代码。大多数节点无需添加替代代码，因为节点的属性或文本发生变化时，Pages 会重新测量节点。
+
+| Pages v1                                                                                | Pages                                                                               |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| 使用 `registerLayoutParticipant()` 移动或拆分节点                                   | [布局规则](/docs/pages/extension-behavior/custom-nodes/layout-rules)                 |
+| `requestPageLayout()`, `requestParticipantLayout()`, `PAGE_LAYOUT_PARTICIPANT_META_KEY` | `measureAgain()`                                                                    |
+| 在 `addProseMirrorPlugins()` 中添加、通过 `appendTransaction` 更改文档的插件  | 将同一插件放在 `addDocumentPlugins()` 中，否则 Pages 会丢弃更改 |
+
+如果文档没有变化，但高度发生了变化，例如图表加载完数据，请调用 `measureAgain()`。`element` 是 NodeView 的元素：
+
+```ts
+editor.storage.pagination.engine?.measureAgain([element])
+```
+
+如果自定义命令会处理位置，它可能也需要调整。请参阅[分页视图中的命令](/docs/pages/extension-behavior/custom-nodes/commands-on-pages)。
+
+## CSS 选择器 [#css-selectors]
+
+重命名选择器，并替换用于设置颜色的选项：
+
+| Pages v1                                      | Pages                                                                                |
+| --------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `.tiptap-page-header`                         | `[data-tt-page-band="header"]`                                                       |
+| `.tiptap-page-footer`                         | `[data-tt-page-band="footer"]`                                                       |
+| `.tiptap-page-footnotes`                      | `.tiptap-pagination-page-notes`                                                      |
+| `.tiptap-footnote-ref`, `.tiptap-endnote-ref` | `.tiptap-footnotes-reference`                                                        |
+| `--pages-page-background-color`               | `--tt-page-paper`                                                                    |
+| `pageGap`                                     | `--tt-page-sheet-gap: 50px`。默认间距已从 50 像素改为 24 像素                        |
+| `.tiptap-pagination-gap`, `pageGapBackground` | 编辑器外层元素的 `background`                                        |
+| 图像的 `--page-max-height`                | [使用 `calc()` 的 `max-height`](/docs/pages/extension-behavior#where-blocks-split) |
+
+在编辑器外层元素上设置自定义属性：
+
+```css
+.my-editor {
+  --tt-page-sheet-gap: 50px;
+  background: #f7f7f7;
+}
+```
+
+请从表格单元格中移除 `--page-max-height`，因为表格行可以在下一页继续显示。[设置页面样式](/docs/pages/guides/styling)介绍了其他可以安全使用的 CSS，[CSS 参考](/docs/pages/api-reference/css-reference)则列出了所有选择器。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/migrate/custom-extensions.md. Change it there: the next sync overwrites edits made here. */}

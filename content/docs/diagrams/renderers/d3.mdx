@@ -1,0 +1,91 @@
+---
+title: 'D3 渲染器'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 'D3 渲染器 | Tiptap 图表文档'
+  description: '使用 D3 绘制图表，并通过按名称注册的函数自定义图表。'
+  category: 图表
+---
+
+D3 渲染器使用数据绘图库 D3 将图表绘制成 SVG。[自定义函数](/docs/diagrams/renderers/d3#customizers)通过代码修改已绘制的图表。
+
+## 快速入门 [#quick-start]
+
+安装 D3（`^7.9.0`）并注册渲染器：
+
+```bash
+npm install d3
+```
+
+```ts
+import { Diagrams } from '@tiptap-pro/extension-diagrams'
+import { d3Renderer } from '@tiptap-pro/extension-diagrams/d3'
+
+Diagrams.configure({ renderers: [d3Renderer()] })
+```
+
+[安装 Diagrams](/docs/diagrams/getting-started/install) 提供了包含这些代码的完整编辑器示例。
+
+## 图表类型 [#chart-types]
+
+D3 渲染器可以绘制折线图、柱状图、面积图、散点图、饼图、环形图、雷达图、组合图、树图、网络图和[桑基图](/docs/diagrams/renderers/d3#sankey-charts)。它不绘制矩阵、漏斗图、仪表盘或矩形树图。
+
+- **网络图**对于相同数据每次都会采用相同的布局。
+- **`orientation: 'horizontal'`** 会横向排列柱条，组合图除外。
+
+它支持绘制[系列线条样式](/docs/diagrams/charts/appearance#series-line-styles)、[坐标轴](/docs/diagrams/charts/axes)和[参考线](/docs/diagrams/charts/references)中的所有字段，并支持双击重命名文本（[在图表中编辑](/docs/diagrams/charts/editing)）。
+
+## 选项 [#options]
+
+| 选项           | 类型                           | 默认值 | 描述                                                                                      |
+| ---------------- | ------------------------------ | ------- | ------------------------------------------------------------------------------------------------ |
+| `id`             | `string`                       | `'d3'`  | 图表存储的 ID                                                                              |
+| `label`          | `string`                       | `'d3'`  | 菜单中使用的名称                                                                              |
+| `customizers`    | `Record<string, D3Customizer>` | 无    | 按名称指定的[自定义函数](/docs/diagrams/renderers/d3#customizers)                                                              |
+| `measureText`    | `(text, fontSize) => number`   | 无    | 标签的像素宽度，用于精确布局。未提供时根据字符数估算 |
+| `createDocument` | `() => Document`               | 无    | 没有全局对象时供 `toSVG` 使用的 `Document`                                                  |
+| `sankey`         | `d3-sankey` 模块         | 无    | 绘制桑基图                                                                              |
+
+## Sankey 图表 [#sankey-charts]
+
+安装 `d3-sankey`（`^0.12.3`）并将它作为 `sankey` 传入。否则 D3 渲染器不会绘制桑基图，将由其他支持桑基图的已注册渲染器来绘制。如果没有这样的渲染器，桑基图将[不显示图形](/docs/diagrams/renderers/overview#when-no-renderer-draws-the-type)。
+
+```ts
+import * as sankey from 'd3-sankey'
+
+d3Renderer({ sankey })
+```
+
+## 定制器 [#customizers]
+
+自定义函数是通过名称注册并由图表引用的函数：
+
+```ts
+d3Renderer({
+  customizers: {
+    highlightMax(svg, { data }) {
+      // change the drawn SVG element: add marks, reorder, restyle
+    },
+  },
+})
+
+editor.commands.updateChartSpec({ spec: { renderer: { d3: { customizer: 'highlightMax' } } } })
+```
+
+无论在编辑器中还是导出时，每次绘制后都会向它传入绘制出的 `SVGSVGElement` 和[渲染输入](/docs/diagrams/renderers/custom#what-a-renderer-receives)，它没有返回值。文档只存储名称，因此如果编辑器没有图表指定的自定义函数，就会在绘制时跳过该函数。
+
+## 导出和服务器 [#export-and-servers]
+
+在服务器上，按 [ECharts 渲染器](/docs/diagrams/renderers/echarts#export-and-servers)中的示例调用 `toSVG`，并传入 `createDocument`，例如使用 DOM 库 linkedom 提供的实现：
+
+```ts
+import { parseHTML } from 'linkedom'
+
+d3Renderer({
+  createDocument: () => parseHTML('<!doctype html><html><body></body></html>').document,
+})
+```
+
+如果不提供，`toSVG` 会抛出错误“The d3 Renderer needs `createDocument` to export without a browser.”

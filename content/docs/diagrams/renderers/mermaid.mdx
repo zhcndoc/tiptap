@@ -1,0 +1,121 @@
+---
+title: 'Mermaid 渲染器'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 'Mermaid渲染器 | Tiptap 图表文档'
+  description: '在沙盒中使用 Mermaid 绘制流程图、时序图、其他 Mermaid 示意图以及简单图表。'
+  category: 图表
+---
+
+Mermaid 渲染器通过 Mermaid 这一根据文本绘制图表和示意图的库来绘制饼图、环形图、折线图、柱状图、桑基图、雷达图和矩形树图。同一入口还提供第二个渲染器，用于绘制 Mermaid 示意图。
+
+Mermaid 在沙盒 iframe 内运行，编辑器以图片显示结果，因此 Mermaid 生成的内容不会在您的网页中执行。
+
+## 快速入门 [#quick-start]
+
+```bash
+npm install mermaid
+```
+
+渲染器支持 Mermaid 11.16.1 及之后的 11.x 版本，也支持 Mermaid 12，后者绘制部分示意图的方式有所不同（参阅 [Mermaid 12](/docs/diagrams/renderers/mermaid#mermaid-12)）。它会拒绝更早的版本及更新的主版本。
+
+```ts
+import { Diagrams } from '@tiptap-pro/extension-diagrams'
+import { mermaidRenderer } from '@tiptap-pro/extension-diagrams/mermaid'
+import mermaidUrl from 'mermaid/dist/mermaid.min.js?url'
+import rendererUrl from '@tiptap-pro/extension-diagrams/mermaid-renderer?url&no-inline'
+
+Diagrams.configure({ renderers: [mermaidRenderer({ mermaidUrl, rendererUrl })] })
+```
+
+在 Vite 中，`?url` 提供文件 URL，`no-inline` 防止小文件被转换为 iframe 无法加载的 `data:` URL。使用其他打包工具时，请将 `mermaid/dist/mermaid.min.js` 和已安装的 `@tiptap-pro/extension-diagrams` 中的 `dist/mermaid-renderer.js` 作为文件提供，并传入它们的 URL。
+
+## 选项 [#options]
+
+| 选项        | 类型             | 默认值     | 描述                                                                                          |
+| ------------- | ---------------- | ----------- | ---------------------------------------------------------------------------------------------------- |
+| `mermaidUrl`  | `string`         | 必填    | Mermaid 单文件构建产物 `mermaid/dist/mermaid.min.js` 的 URL，版本不低于 11.16.1 且低于 13 |
+| `rendererUrl` | `string`         | 必填    | `@tiptap-pro/extension-diagrams/mermaid-renderer` 的 URL，即在 iframe 内绘图的脚本    |
+| `scriptNonce` | `string \| null` | `null`      | 使用基于 nonce 的内容安全策略的页面所需的 nonce                                       |
+| `id`          | `string`         | `'mermaid'` | 图表存储的 ID                                                                                  |
+| `label`       | `string`         | `'Mermaid'` | 菜单中使用的名称                                                                                  |
+
+缺少 `mermaidUrl` 或 `rendererUrl` 时，图表会显示错误“Set mermaidUrl and rendererUrl to render Mermaid.”
+
+## Mermaid 12 [#mermaid-12]
+
+Mermaid 12 绘制部分示意图的方式与 Mermaid 11 不同，因此更新 Mermaid 会使已有示意图的外观发生变化。这会影响 `mermaidDiagramRenderer` 绘制的示意图，但不影响 `mermaidRenderer` 绘制的图表。文档保持不变，因为其中存储的是 Mermaid 源码，而非绘图结果。
+
+流程图、状态图、类图、ER 图和需求图会采用不同的排列方式，因为 Mermaid 12 改用布局库 ELK 代替 dagre 来放置形状。流程图和状态图中的形状也会更大。
+
+要在 Mermaid 12 中保留 dagre 的排列方式，请向 `mermaidDiagramRenderer` 传入 `layout: 'dagre'`：
+
+```ts
+import { Diagrams } from '@tiptap-pro/extension-diagrams'
+import { mermaidDiagramRenderer } from '@tiptap-pro/extension-diagrams/mermaid'
+import mermaidUrl from 'mermaid/dist/mermaid.min.js?url'
+import rendererUrl from '@tiptap-pro/extension-diagrams/mermaid-renderer?url&no-inline'
+
+Diagrams.configure({
+  diagramRenderers: [mermaidDiagramRenderer({ mermaidUrl, rendererUrl, layout: 'dagre' })],
+})
+```
+
+`layout` 选项适用于渲染器绘制的每张示意图。由于扩展会从 Mermaid 源码中移除配置（参阅[源码是数据](/docs/diagrams/flow-diagrams/overview#source-is-data)），单张示意图无法自行选择布局。移除的内容包括 frontmatter 块，即源码开头两行 `---` 之间的设置。
+
+由于 Mermaid 12 放置形状的方式不同，用户[移动过](/docs/diagrams/flow-diagrams/editing#moving-shapes)的形状相对于其他形状的位置可能会变化。设置 `layout: 'dagre'` 后，移动过的形状会更接近原来的位置。未设置时，请在更新后检查这些示意图。
+
+[`resetDiagramPositions`](/docs/diagrams/flow-diagrams/editing#resetdiagrampositions) 将示意图中的形状恢复到 Mermaid 放置它们的位置。
+
+Mermaid 12 在 `mermaid.min.js` 中包含了采用 Eclipse Public License 2.0 许可证的 ELK，因此应用提供的文件会增大约 2 MB。
+
+## 限制 [#limits]
+
+Mermaid 不绘制面积图和散点图，因此除非有其他渲染器绘制这些图表，否则它们会显示 [`unavailable`](/docs/diagrams/api-reference/options#unavailable) 的返回值。
+
+Mermaid 渲染器会[拒绝](/docs/diagrams/renderers/overview#when-a-renderer-declines-a-chart)下表中的图表，由其他已注册的渲染器绘制。如果没有其他渲染器能绘制，Mermaid 将按第二列所述的方式绘制。
+
+| 图表                                                                                                        | Mermaid 的绘制方式                                                                          |
+| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| 具有多个系列的柱状图                                                                              | 柱条相互重叠，没有图例                                       |
+| 带有 `spec.orientation: 'horizontal'` 的柱状图                                                            | 柱条竖直排列                                                                    |
+| 设置了 `spec.series` 的折线图                                                                          | 普通折线。Mermaid 不支持虚线、线宽、标记或曲线                             |
+| 设置了网格线或轴线样式的图表，例如设置了环线或辐射线样式的雷达图                                    | 不应用这些样式                                                                        |
+| 带有 `axes.y.step`、`axes.x.labels` 或 `references` 的图表                                                  | 忽略这些设置                                                                              |
+| 含有负值的雷达图或矩形树图                                                                 | Mermaid 不读取负号。雷达图将负值显示为零，矩形树图则略过该值 |
+| 包含无子节点的顶层节点的矩形树图，例如在 `Gifts \| 30` 旁边还有 `Products / Books \| 40` | 此类节点共用一个以数值列命名的顶层分组                        |
+
+无论还注册了哪些渲染器，Mermaid 绘制以下图表的方式也有所不同：
+
+- **环形图**会绘制成饼图。
+- **缺失值**在折线图或柱状图中绘制为零，在饼图中没有对应的扇区。
+- 与其他渲染器一样，**会形成闭环的桑基图连接**会被略过。
+- **桑基图的标题**由渲染器绘制在图表上方，因为 Mermaid 不会绘制标题。
+- **雷达图的图例**始终位于右上角。使用 `legend.show: false` 可将其隐藏。
+
+双击文本不会打开输入框，因此用户无法[重命名图表中的文本](/docs/diagrams/charts/editing)。由于 `toSVG` 需要浏览器，无法在服务端导出。
+
+## 导入Mermaid [#importing-mermaid]
+
+通过 [`importMermaidChart`](/docs/diagrams/charts/overview#importmermaidchart) 或[粘贴](/docs/diagrams/data/pasting)，Mermaid 的 `pie`、`xychart`、`sankey-beta`、`radar-beta` 和 `treemap-beta` 源码会转换为数据可编辑的图表。任何支持转换结果类型（例如 `treemap`）的图表渲染器都可以绘制它。
+
+## 图 [#diagrams]
+
+同一入口的 `mermaidDiagramRenderer` 能绘制示意图所支持的全部 25 种 [Mermaid 类型](/docs/diagrams/flow-diagrams/overview#mermaid-kinds)，例如流程图、时序图、类图、甘特图、思维导图和时间线。它接受 `mermaidRenderer` 的选项以及 `layout`：
+
+```ts
+import { mermaidDiagramRenderer, mermaidRenderer } from '@tiptap-pro/extension-diagrams/mermaid'
+
+Diagrams.configure({
+  renderers: [mermaidRenderer({ mermaidUrl, rendererUrl })],
+  diagramRenderers: [mermaidDiagramRenderer({ mermaidUrl, rendererUrl })],
+})
+```
+
+`layout` 取值为 `'dagre'` 或 `'elk'`，是流程图、状态图、类图、ER 图和需求图所用的布局库。省略时采用 Mermaid 自身的默认设置：Mermaid 11 使用 dagre，Mermaid 12 使用 ELK。Mermaid 11 只有 dagre，因此设置 `'elk'` 不会产生变化。[Mermaid 12](/docs/diagrams/renderers/mermaid#mermaid-12) 介绍了何时设置该选项。
+
+如果两个渲染器收到的 URL 和 nonce 相同，它们会共用一个沙盒 iframe，因此 Mermaid 只需加载一次。示意图的颜色和字体来自 `--tt-flow-diagram-*` 自定义属性，不从源码中获取，参阅[示意图](/docs/diagrams/flow-diagrams/overview)。与图表渲染器一样，它只能在浏览器中绘图。
+
+[Pele](/docs/diagrams/renderers/pele) 是另一个用于 Mermaid 源码的示意图渲染器。它在 Web Worker 中绘制，也可以在服务端绘制。

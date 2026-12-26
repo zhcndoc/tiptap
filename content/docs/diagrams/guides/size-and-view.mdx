@@ -1,0 +1,169 @@
+---
+title: '大小和视图'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '尺寸和视图 | Tiptap 图表文档'
+  description: '设置图表或示意图的尺寸与对齐方式，并让用户能够缩放、平移和最大化它。'
+  category: 图表
+---
+
+未单独设置尺寸时，图表或示意图会占满编辑器的文本宽度。此时图表的宽高比为 16:9，示意图则保留原图的宽高比，高度不超过 640px。
+
+<HeaderDemo viewer view="preview" isLarge path="/Extensions/DiagramsSizeAndZoom" isPro />
+
+
+## 快速入门 [#quick-start]
+
+在[第一张图表](/docs/diagrams/getting-started/install#a-first-chart)的编辑器中，插入的图表会被选中。向 `Diagrams.configure()` 添加 `resizable: true` 即可启用缩放手柄。然后：
+
+```ts
+// Half the width of the editor's text, at 4:3, stored in the document
+editor.commands.setDiagramSize({ size: { width: 0.5, ratio: 4 / 3, locked: true } })
+
+// 150 % in this editor only
+editor.storage.diagrams.setZoom({}, 1.5)
+```
+
+## 存储什么和不存储什么 [#what-is-stored-and-what-is-not]
+
+文档会存储尺寸和对齐方式，因此协作者共享这些设置，重新加载后也会保留。缩放、平移和最大化仅属于当前编辑器，不会共享，重新加载后会重置。
+
+## 窄屏幕 [#narrow-screens]
+
+在手机上，[`chart.minRenderWidth`](/docs/diagrams/api-reference/options#minrenderwidth) 选项以像素为单位，规定图表布局的最小宽度，然后将图表缩小以适应可用空间，最小缩至 60%。如果所在列更窄，就会按更小的宽度进行布局，并略过会重叠的标签。最大化的图表会忽略该选项：
+
+```ts
+Diagrams.configure({ chart: { minRenderWidth: 560 } })
+```
+
+比较窄图表启用和未启用该选项时的效果：
+
+<CodeDemo isPro viewer view="preview" path="/Extensions/DiagramsNarrowScreens" />
+
+## 查看函数 [#view-functions]
+
+`editor.storage.diagrams` 上的视图函数接受一个 `target`，可以是 `{ pos }`，也可以是表示所选图表或示意图的 `{}`。这些函数需要带有视图的编辑器。如果编辑器没有视图，例如无头编辑器，`set` 函数返回 `false`，`get` 函数返回 `null`。
+
+| 函数                          | 作用                                                               |
+| --------------------------------- | -------------------------------------------------------------------------- |
+| `setZoom(target, zoom)`           | 设置缩放比例，可以是 `number` 或 `'fit'`                                       |
+| `getZoom(target?)`                | 返回缩放比例，或 `null`                                                |
+| `setPan(target, { x, y })`        | 移动缩放后的图形。如果值不是有限数，则返回 `false`   |
+| `getPan(target?)`                 | 返回 `{ x, y }` 或 `null`                                              |
+| `setMaximized(target, maximized)` | 将图表或示意图覆盖在窗口上，或将其恢复原位                 |
+| `getMaximized()`                  | 返回最大化图表或示意图的位置，或 `null`          |
+| `getShownSize(target?)`           | 以 [`FigureSize`](/docs/diagrams/guides/size-and-view#setdiagramsize) 的形式返回屏幕上的尺寸，或返回 `null` |
+
+## 缩放 [#zoom]
+
+`setZoom` 在图表或示意图的边框内进行缩放：
+
+```ts
+editor.storage.diagrams.setZoom({ pos }, 1.5) // 150 % of the unzoomed size
+editor.storage.diagrams.setZoom({}, 'fit') // the selected chart, back to the unzoomed size
+```
+
+`'fit'` 是未缩放时的尺寸，此时图表占满自身宽度。数字表示相对于该尺寸的倍数，范围从 `0.25` 到 `4`，超出范围时会限制在相应边界值。缩放倍数为 `1` 时报告为 `'fit'`。
+
+放大后，图表保留原有高度，用户在其中滚动查看。缩小后，图表占用的空间变小。所有渲染器都支持缩放。根元素通过 `data-tt-chart-zoom` 或 `data-tt-flow-diagram-zoom` 保存 `1.5` 或 `fit` 等缩放值。
+
+## 平移 [#pan]
+
+平移会在图表或示意图的边框内移动已放大的图形：
+
+```ts
+editor.storage.diagrams.setZoom({ pos }, 2)
+editor.storage.diagrams.setPan({ pos }, { x: 120, y: 40 })
+```
+
+`x` 和 `y` 分别表示放大后的图形在左侧和顶部超出可见区域的像素数。负数按 `0` 处理，`'fit'` 则将图形移回 `0, 0`。
+
+用户通过拖动进行平移。按下后移动不足 4px 会被视为点击，从而选中图表或示意图。拖动时，根元素带有 `data-tt-chart-panning` 或 `data-tt-flow-diagram-panning`。
+
+## 最大化 [#maximize]
+
+`setMaximized` 让图表或示意图覆盖窗口显示，或将其还原：
+
+```ts
+editor.storage.diagrams.setMaximized({ pos }, true) // over the window
+editor.storage.diagrams.setMaximized({ pos }, false) // back into the text
+```
+
+最大化的图表覆盖窗口，距窗口边缘 `--tt-chart-maximized-inset`。它会按新尺寸重新绘制，初始缩放为 `'fit'`。其根元素带有 `data-tt-chart-maximized`，示意图则带有 `data-tt-flow-diagram-maximized`。
+
+一次只能最大化一张图表或示意图。最大化其他图形、在编辑器中按 Escape，或删除或移动该图表或示意图，都会使它还原。
+
+每次更改都会派发一个不修改文档的事务，以便工具栏更新按钮：
+
+```ts
+editor.on('transaction', ({ transaction }) => {
+  const maximized = transaction.getMeta('diagramMaximized') // a position, null, or undefined
+})
+```
+
+## 调整手柄大小 [#resize-handles]
+
+启用 [`resizable`](/docs/diagrams/api-reference/options#resizable) 选项后，在可编辑的编辑器中选中图表或示意图时，其两侧、底部及下方两个角都会显示手柄。
+
+- **侧边手柄**改变宽度。居中的图表向两侧扩展，靠边对齐的图表则向手柄所在侧扩展。
+- **底部手柄**改变高度。
+- **角部手柄**同时改变宽度和高度，设置 `locked: true` 时保持宽高比。按住 Shift 可反转此行为。
+
+拖动到接近满宽时会吸附到文本边缘，双击手柄可设为满宽。拖动结束后，`setDiagramSize` 将尺寸写入文档，构成一个撤销步骤。首次调整大小时，以屏幕上的尺寸为起点，并设置 `locked: true`。
+
+## 命令 [#commands]
+
+这些命令用于写入尺寸和对齐方式。
+
+### setDiagramSize
+
+为选中的图表或示意图，或 `pos` 处的图表或示意图设置尺寸。
+
+```ts
+editor.commands.setDiagramSize({ size: { width: 0.5, ratio: 4 / 3, locked: true } })
+```
+
+| 选项 | 类型                 | 默认值          | 描述                                                               |
+| ------ | -------------------- | ---------------- | ------------------------------------------------------------------------- |
+| `size` | `FigureSize \| null` | 必填         | 尺寸。`null` 表示恢复满宽和自然宽高比 |
+| `pos`  | `number`             | 选中的图形 | 图表或示意图的位置                                      |
+
+`FigureSize` 包含以下字段。超出范围的值会被限制到相应的边界值。
+
+| 字段    | 类型                            | 描述                                                             |
+| -------- | ------------------------------- | ----------------------------------------------------------------------- |
+| `width`  | `number`                        | 占编辑器文本宽度的比例，取值从 `0.1` 到 `1`                          |
+| `ratio`  | `number`                        | 绘图区宽度除以高度，取值从 `0.25` 到 `8`              |
+| `locked` | `boolean`                       | 角部手柄是否保持比例。除 `true` 外的所有值都视为 `false` |
+| `align`  | `'left' \| 'center' \| 'right'` | 可选，参阅 [`setDiagramAlign`](/docs/diagrams/guides/size-and-view#setdiagramalign)                     |
+
+尺寸的应用位置：
+
+| 位置           | 尺寸                                                                                   |
+| --------------- | ------------------------------------------------------------------------------------------ |
+| 图表         | 作为 `size` 保存在图表规范中                                                           |
+| 示意图       | 作为 `size` 保存在 `options` 中                                                            |
+| 导出为图片 | 图表保留宽高比，宽度为 800。示意图按绘制尺寸导出 |
+| Word            | 占页面宽度的相应比例                                                               |
+| HTML            | `<figure>` 上的 `style="width: …%"`，宽度为 `1` 时不设置                                   |
+
+`width` 和 `ratio` 为必填项。如果没有图表或示意图，`width` 或 `ratio` 缺失或不是有限数，或 `ratio` 不大于 0，则返回 `false`。
+
+### setDiagramAlign
+
+将选中的图表或示意图，或 `pos` 处的图表或示意图，相对编辑器文本设为左对齐（`'left'`）、居中（`'center'`）或右对齐（`'right'`）。
+
+```ts
+editor.commands.setDiagramAlign({ align: 'right' })
+```
+
+| 选项  | 类型                            | 默认值          | 描述                          |
+| ------- | ------------------------------- | ---------------- | ------------------------------------ |
+| `align` | `'left' \| 'center' \| 'right'` | 必填         | 对齐方式                        |
+| `pos`   | `number`                        | 选中的图形 | 图表或示意图的位置 |
+
+为未设置尺寸的图表或示意图指定对齐方式时，也会存储它在屏幕上的尺寸。满宽时会存储对齐方式，但只有变窄后才会看到效果。默认为 `center`。HTML 通过外边距表示对齐方式，Word 则使用段落对齐方式。
+
+如果没有图表或示意图，或对齐方式未知，则返回 `false`。在没有视图的编辑器中，如果图表或示意图未设置尺寸，也会返回 `false`，因为此时需要从屏幕读取尺寸。

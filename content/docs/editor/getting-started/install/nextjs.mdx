@@ -1,0 +1,103 @@
+---
+title: Next.js
+keywords: [nextjs]
+meta:
+  title: Next.js | Tiptap 编辑器文档
+  description: 学习如何将 Tiptap 集成到 Next.js 中，为您的项目创建一个多功能且强大的富文本编辑器。
+  category: 编辑器
+---
+
+
+Integrate Tiptap with your Next.js project using this step-by-step guide.
+
+### 要求 [#requirements]
+
+- 机器上已安装 [Node](https://nodejs.org/en/download/)
+- 具备 [React](https://reactjs.org/) 使用经验
+
+## 创建项目（可选） [#create-a-project-optional]
+
+如果您已有现成的 Next.js 项目，也可以跳过此步骤。
+
+本指南中，我们将新建一个名为 `my-tiptap-project` 的 Next.js 项目。以下命令将设置我们开始所需的一切。
+
+```bash
+# 创建项目
+npx create-next-app my-tiptap-project
+
+# 进入项目目录
+cd my-tiptap-project
+```
+
+### 安装依赖 [#install-dependencies]
+
+现在我们已有一个标准的样板项目，可以开始配置 Tiptap 了！为此，我们需要安装三个包：`@tiptap/react`、`@tiptap/pm` 和 `@tiptap/starter-kit`，后者包括所有快速入门所需的扩展。
+
+```bash
+npm install @tiptap/react @tiptap/pm @tiptap/starter-kit
+```
+
+如果您按照步骤 1 和 2 进行操作，现在可以运行 `npm run dev` 启动项目，并在您喜欢的浏览器中打开 [http://localhost:3000/](http://localhost:3000/)。如果您使用的是已有项目，具体方式可能有所不同。
+
+## 集成 Tiptap [#integrate-tiptap]
+
+要开始使用 Tiptap，您需要向应用添加一个新组件。首先创建一个名为 `components/` 的目录。接下来创建一个名为 `Tiptap` 的组件，将以下示例代码添加到 `components/Tiptap.jsx` 中。
+
+```jsx
+'use client'
+
+import { useEditor, EditorContent } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+
+const Tiptap = () => {
+  const editor = useEditor({
+    extensions: [StarterKit],
+    content: '<p>Hello World! 🌎️</p>',
+    // 不立即在服务器端渲染以避免 SSR 问题
+    immediatelyRender: false,
+  })
+
+  return <EditorContent editor={editor} />
+}
+
+export default Tiptap
+```
+
+<Callout title="Why immediatelyRender: false?" type="idea">
+  Next.js 也会在服务端渲染客户端组件。设置 `immediatelyRender: false` 后，只会在浏览器完成水合后创建编辑器，从而避免 [React 水合不匹配错误](https://react.dev/errors/418)。`'use client'` 指令将此组件标记为客户端组件，因此它可以使用 `useEditor` 等钩子。
+</Callout>
+
+### Add it to your app
+
+现在，让我们用以下示例代码替换 `app/page.js`（如果您使用的是 Pages 路由，则替换 `pages/index.js`）的内容，将 `Tiptap` 组件集成到应用里。
+
+```jsx
+import { Suspense } from 'react'
+import Tiptap from '../components/Tiptap'
+
+export default function Home() {
+  return (
+    <Suspense>
+      <Tiptap />
+    </Suspense>
+  )
+}
+```
+
+<Callout title="为什么需要 Suspense 边界？" type="idea">
+  新版 Next.js 项目启用了[缓存组件](https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheComponents)，会在构建时预渲染页面。编辑器无法预渲染，因此请用 `<Suspense>` 包裹它，改为在收到请求时渲染。
+</Callout>
+
+现在您应该能在浏览器中看到 Tiptap，给自己点个赞吧！:)
+
+## Optimize your performance
+
+We recommend visiting the [React Performance Guide](/docs/guides/performance) to integrate the Tiptap Editor efficiently. This will help you avoid potential issues as your app scales.
+
+## Next steps
+
+- [配置您的编辑器](/docs/editor/getting-started/configure)
+- [为编辑器添加样式](/docs/editor/getting-started/style-editor)
+- [了解更多 Tiptap 的概念](/docs/editor/core-concepts/introduction)
+- [学习如何持久化编辑器状态](/docs/editor/core-concepts/persistence)
+- [开始构建您自己的扩展](/docs/editor/extensions/custom-extensions)

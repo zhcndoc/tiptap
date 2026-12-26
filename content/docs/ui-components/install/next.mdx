@@ -1,0 +1,52 @@
+---
+title: Next.js
+meta:
+  title: Next.js | Tiptap UI 组件
+  description: 在你的 Next.js 项目中安装并配置 Tiptap UI 组件。
+  category: UI 组件
+---
+
+## 安装编辑器 [#install-the-editor]
+
+从空目录开始。
+
+```bash
+pnpm dlx @tiptap/cli@latest init simple-editor
+```
+
+选择 **Next.js** 并输入项目名称。如果已有 Next.js App Router 项目，请在包含 `package.json` 的目录中安装模板。
+
+```bash
+pnpm dlx @tiptap/cli@latest add simple-editor
+```
+
+在现有 pnpm 11 项目中，安装 Sass 时可能会因 `ERR_PNPM_IGNORED_BUILDS` 而中断。[跳过 watcher 构建](/docs/ui-components/getting-started/cli#when-pnpm-reports-an-ignored-build)
+
+在项目目录中使用 `pnpm dev` 启动开发服务器并打开 `/simple`。CLI 会创建 `app/simple/page.tsx`，如果项目中有 `src` 目录，则会创建 `src/app/simple/page.tsx`。首页仍然位于 `/`。
+
+## 渲染编辑器 [#render-the-editor]
+
+生成的页面会在 `Suspense` 内渲染 `SimpleEditor`，因此项目启用 Cache Components 后仍能顺利构建生产版本。在其他页面渲染编辑器时，请保留这个边界。
+
+```tsx
+import { Suspense } from 'react'
+import { SimpleEditor } from '@/components/tiptap-templates/simple/simple-editor'
+
+export default function Page() {
+  return (
+    <Suspense fallback={<p role="status">Loading editor...</p>}>
+      <SimpleEditor />
+    </Suspense>
+  )
+}
+```
+
+要同时在首页发布编辑器，请在 `app/page.tsx` 或 `src/app/page.tsx` 中使用相同的页面代码。
+
+## 添加 Tiptap 组件 [#add-tiptap-components]
+
+您也可以将单独的组件安装到现有编辑器中。例如，运行 `pnpm dlx @tiptap/cli@latest add heading-button`，然后将编辑器实例传给按钮。[标题按钮](/docs/ui-components/components/heading-button)
+
+## 添加样式 [#add-styles]
+
+CLI 找到 `app/globals.css` 或 `src/app/globals.css` 后，会在其中添加共享样式的导入语句。如果根布局导入的是其他样式表，请将导入语句添加到相应文件中。[样式设置](/docs/ui-components/getting-started/style)

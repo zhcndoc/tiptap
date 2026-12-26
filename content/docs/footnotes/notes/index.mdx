@@ -1,0 +1,106 @@
+---
+title: 脚注和尾注
+description: 插入脚注和尾注，在两者之间转换，删除注释，并了解剪切或复制编号时会发生什么。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 脚注和尾注 | Tiptap Footnotes 文档
+  description: 插入脚注和尾注，在两者之间转换，删除注释，并了解剪切或复制编号时会发生什么。
+  category: 脚注
+---
+
+<Intro>
+在光标处插入注释、转换注释或删除注释。这些示例使用[安装 Footnotes](/docs/footnotes/install#first-editor) 中的 `editor`。
+</Intro>
+
+## 插入脚注 [#insert-a-footnote]
+
+要在光标处插入脚注，请通过按钮执行以下调用：
+
+```ts
+editor.chain().focus().insertFootnote({ placement: 'footnote' }).run()
+```
+
+正文中会出现一个编号，光标会移入空注释，用户可以在其中输入文本。
+
+未指定 `placement` 时，命令会插入尾注。如果像安装示例中那样将 `defaultPlacement` 设为 `'footnote'`，或使用 Pages，命令就会插入脚注。
+
+此命令无法在另一条注释、代码块或[注释上方的标题](/docs/footnotes/guides/styling#title-above-the-notes)中插入注释。如需在这些位置禁用按钮，请[构建工具栏](/docs/footnotes/notes/navigation#toolbar)。
+
+## 插入尾注 [#insert-an-endnote]
+
+要插入尾注，请传入 `placement` 的另一个值：
+
+```ts
+editor.chain().focus().insertFootnote({ placement: 'endnote' }).run()
+```
+
+编辑器在脚注之后的独立列表中显示尾注，并单独编号为 i、ii、iii。使用按页显示文档的 [Pages](/docs/pages/extension-behavior/footnotes) 时，Pages 会将每条脚注显示在对应的页底。
+
+## 插入带文本的注释 [#insert-a-note-with-its-text]
+
+如果代码中已有文本，例如数据库中的来源信息，请通过 `content` 传入。此时光标会停留在编号之后：
+
+```ts
+editor
+  .chain()
+  .focus()
+  .insertFootnote({
+    placement: 'footnote',
+    content: { type: 'text', text: 'City archive, file 214, page 3.' },
+  })
+  .run()
+```
+
+不要将用户文本作为普通字符串传入。该命令会将字符串解析为 HTML，因此可能丢弃 `<` 后面的文本。
+
+要向用户询问文本，请[打开对话框](/docs/footnotes/guides/note-dialog)。
+
+## 转换注释 [#convert-a-note]
+
+要将光标所在的注释转换为尾注，请查找其 `footnoteId`，即注释与正文中的编号共用的 ID：
+
+```ts
+import { footnoteAtSelection } from '@tiptap-pro/extension-footnotes'
+
+const note = footnoteAtSelection(editor.state.selection)
+
+if (note) {
+  editor.chain().focus().setFootnotePlacement(note.footnoteId, 'endnote').run()
+}
+```
+
+光标在注释内或紧邻编号时，`footnoteAtSelection()` 会找到该注释。如需一次转换所有脚注，请调用：
+
+```ts
+editor.chain().focus().setAllFootnotePlacements('footnote', 'endnote').run()
+```
+
+## 删除注释 [#delete-a-note]
+
+用户删除正文中的编号时，编辑器也会删除注释。如果用户只清空注释文本，编辑器会保留编号和一条空注释。
+
+要通过按钮删除光标所在的注释，请调用：
+
+```ts
+import { footnoteAtSelection } from '@tiptap-pro/extension-footnotes'
+
+const note = footnoteAtSelection(editor.state.selection)
+
+if (note) {
+  editor.chain().focus().deleteFootnote(note.footnoteId).run()
+}
+```
+
+如果光标在注释内，编辑器会将它移至正文中原编号所在的位置。
+
+## 剪切、复制和移动 [#cut-copy-and-move]
+
+用户剪切、复制或移动正文中的编号时，编辑器会对相应的注释执行相同操作：
+
+- **剪切后粘贴或拖动：** 编辑器将注释和编号一起移动。
+- **复制后粘贴：** 编辑器为副本创建一条文本相同的新注释。
+- **以纯文本粘贴，或粘贴到其他注释或代码块中：** 编辑器会丢弃编号和注释。如果之前执行的是剪切，可以通过撤销来恢复。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-footnotes/docs/notes/README.md. Change it there: the next sync overwrites edits made here. */}

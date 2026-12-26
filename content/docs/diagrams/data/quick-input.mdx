@@ -1,0 +1,224 @@
+---
+title: '快速输入'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '快速输入 | Tiptap 图表文档'
+  description: '让用户输入 ::: 和 Jan | 2 等数据行来插入图表或示意图。'
+  category: 图表
+---
+
+快速输入框是文档中的一个文本框，用户可以在其中用文本编写图表或示意图。在空段落中输入 `:::` 即可打开它，用户确认后，文本就会转换为图表或示意图。
+
+<HeaderDemo viewer view="preview" isLarge path="/Extensions/DiagramsChartText" isPro />
+
+
+## 快速入门 [#quick-start]
+
+`Diagrams` 扩展将快速输入框作为名为 `diagramInput` 的节点添加，因此[第一张图表](/docs/diagrams/getting-started/install#a-first-chart)中的编辑器无需额外设置即可使用 `:::`。自定义按钮（本例中的 ID 为 `new-chart`）可以在该 `editor` 中通过 [`insertDiagramInput`](/docs/diagrams/charts/overview#insertdiagraminput) 打开它：
+
+```ts
+document.querySelector('#new-chart')?.addEventListener('click', () => {
+  editor.chain().focus().insertDiagramInput({ type: 'bar' }).run()
+})
+```
+
+用户逐行输入数据，在最后一个空行按 Enter，这些行就会转换为柱状图：
+
+```txt
+Month | Online | Retail
+Jan   | 42     | 30
+```
+
+Mermaid 是一种用文本描述示意图的语言，需要[示意图渲染器](/docs/diagrams/flow-diagrams/overview#quick-start)。通过 [`trigger`](/docs/diagrams/api-reference/options#trigger) 选项可设置其他触发文本。`Diagrams.configure({ chart: false })` 会排除图表，同时也会排除快速输入框。
+
+## 输入内容的处理方式 [#what-the-text-becomes]
+
+快速输入框按[粘贴](/docs/diagrams/data/pasting#how-pasted-text-is-read)规则读取文本，还可以将数据行转换为图表：
+
+| 文本                                                                   | 转换结果                                          |
+| ---------------------------------------------------------------------- | ------------------------------------------------ |
+| 数据行，可在开头添加 `bar` 等类型行                         | 图表，参阅[编写图表](/docs/diagrams/data/quick-input#writing-a-chart) |
+| Mermaid 图表：`pie`、`xychart`、`sankey`、`radar-beta` 或 `treemap` | 图表，使用其头部指定的类型和标题   |
+| 其他任何 Mermaid 示意图、draw.io XML 或 BPMN XML                     | 示意图                                        |
+
+如果 `pie` 位于 `Dogs, 3` 等数据行上方，就会被视为类型行，因为 Mermaid 将饼图的数据行写为 `"Dogs" : 3`。`xychart`、`sankey` 和 `treemap` 也可以用 `-beta` 结尾。
+
+## 编写图表 [#writing-a-chart]
+
+使用[图表语法](/docs/diagrams/data/chart-syntax)编写图表。
+
+## 编写流程图 [#writing-a-diagram]
+
+示意图使用各自的语言编写，并保留输入原文。Mermaid 在首行指定示意图类型，参阅[流程图](/docs/diagrams/flow-diagrams/overview)。draw.io 和 BPMN XML 通过粘贴输入，参阅 [draw.io](/docs/diagrams/renderers/drawio) 和 [BPMN](/docs/diagrams/renderers/bpmn)。
+
+## 返回文本 [#back-into-text]
+
+`editChartAsText` 和 `editDiagramAsText` 可在快速输入框中重新打开图表或 Mermaid 示意图。当用户更改首行时，图表会转换为其他类型的图表或示意图。
+
+在演示中，以文本形式打开图表，然后输入 `flowchart LR` 和 `A --> B` 这样的一行：
+
+<CodeDemo isPro viewer view="preview" path="/Extensions/DiagramsOverview" />
+
+## 快速输入中的键 [#keys-in-the-quick-input]
+
+Mod 在 macOS 上代表 Cmd，在其他系统上代表 Ctrl。
+
+| 按键               | 在快速输入框中                                                 |
+| ----------------- | ------------------------------------------------------------------ |
+| Enter             | 换行。如果最后一行为空，则绘制图表或示意图  |
+| Shift-Enter       | 换行，即使最后一行为空也会换行                             |
+| Mod-Enter, Escape | 绘制图表或示意图                                     |
+| Mod-Shift-A       | 选中在快速输入框中输入的所有内容                      |
+| Mod-A             | 仍然选中整份文档                                   |
+| Backspace         | 快速输入框为空时将其关闭。从图表打开的输入框除外 |
+
+在单独的类型名称（例如 `pie`）后按 Enter，会保留该名称作为类型行，快速输入框会显示该类型的示例数据行，直到用户输入一行数据。
+
+当用户在绘制出的[图表](/docs/diagrams/charts/editing)或[示意图](/docs/diagrams/flow-diagrams/editing)中修改标题等文本时，Escape 会关闭该输入框并放弃更改。
+
+### 当快速输入关闭时 [#when-the-quick-input-closes]
+
+- **将选区移出快速输入框**会触发绘制，效果与确认相同。
+- **空的快速输入框**会变为空段落。
+- **无法读取的文本**（例如未闭合的引号）会使快速输入框保持打开，`confirmDiagramInput` 返回 `false`。随后，快速输入框会在文本下方说明原因，直至用户修改文本、类型或分隔符。
+
+### 无法读取文本时 [#when-the-text-cannot-be-read]
+
+消息会指出快速输入框中有问题的行，类型行和空行也计入行号：
+
+| 快速输入框中的文本                                  | 消息                                                       |
+| -------------------------------------------------------- | ------------------------------------------------------------- |
+| 应填数字的位置出现了单词，例如 `Mar, many`       | `Line 3: "many" is not a number.`                             |
+| 引号有开头但没有闭合                  | `Line 2: A quote is opened and never closed.`                 |
+| Mermaid 图表中有一行无法被 Mermaid 读取        | `Line 2: expected a slice such as "Label" : 42.`              |
+| 只有头部 `flowchart LR` 的 Mermaid 示意图   | `A Mermaid flowchart diagram needs more than its first line.` |
+| 被截断或并非示意图的 draw.io XML 或 BPMN XML | `This draw.io XML cannot be read.`                            |
+| 在未提供 `flowDiagram` 节点的编辑器中输入示意图   | `This editor shows charts only, no diagrams.`                 |
+
+`matrix`（例如 RACI 矩阵）以及 `sankey` 或 `network` 图表的来源列和目标列允许使用词语。后两种图表的第三列表示权重，要求使用数字。
+
+消息是带有 `role="alert"` 的 `span.tiptap-diagram-input-error`，屏幕阅读器会将它读出。快速输入框会获得 `aria-invalid="true"`、指向消息的 `aria-describedby` 以及包含消息的 `data-tt-diagram-input-error`。可按[类、数据属性和自定义属性](/docs/diagrams/api-reference/selectors#on-the-quick-input)设置样式。消息不会成为文档的一部分，也不会出现在 `getJSON()`、`getHTML()` 或 Tiptap Collaboration 中。
+
+## 代码块中的 Mod-Enter [#mod-enter-in-a-code-block]
+
+在代码块中按 Mod-Enter 会将其中的源码转换为图表或示意图：
+
+- [Mermaid 图表源码](/docs/diagrams/charts/overview#importmermaidchart)（例如 `pie` 或 `sankey-beta`）会转换为图表，与 `convertCodeBlockToChart` 的效果相同。
+- 其他 Mermaid 源码会转换为示意图，与 `convertCodeBlockToDiagram` 的效果相同。
+- 对于其他代码块，该快捷键执行编辑器为其绑定的原有操作。
+
+规范中带有 `code: true` 的所有节点都算作代码块。可用 [`codeBlockShortcut`](/docs/diagrams/api-reference/options#codeblockshortcut) 选项为代码块设置其他快捷键，或设为 `false` 来取消快捷键。这不会影响快速输入框，它始终使用 Mod-Enter 确认。
+
+## 命令 [#commands]
+
+自定义工具栏可通过以下命令控制快速输入框。
+
+### confirmDiagramInput
+
+将打开的快速输入框转换为图表或示意图，使用 [`setDiagramInputView`](/docs/diagrams/data/quick-input#setdiagraminputview) 将其显示为表格时也适用。
+
+```ts
+editor.commands.confirmDiagramInput()
+```
+
+| 选项 | 类型     | 默认值       | 描述                 |
+| ------ | -------- | ------------- | --------------------------- |
+| `pos`  | `number` | 选区 | 输入框内的位置 |
+
+[`detectDiagramInput`](/docs/diagrams/data/pasting#detectdiagraminput) 决定将文本转换成什么。只有存在 `flowDiagram` 节点时，示意图源码才会转换为示意图。除非设置 `flowDiagram: false`，否则 `Diagrams` 会添加该节点。
+
+快速输入框未打开或文本无法读取时，返回 `false`。这时快速输入框会显示[原因](/docs/diagrams/data/quick-input#when-the-text-cannot-be-read)。只要输入框处于打开状态，`editor.can().confirmDiagramInput()` 就为 `true`。
+
+### setDiagramInputType
+
+设置打开的输入框将生成的图表类型，并改写已有的类型行。
+
+```ts
+editor.commands.setDiagramInputType('bar')
+```
+
+| 参数 | 类型        | 描述                                         |
+| --------- | ----------- | --------------------------------------------------- |
+| `type`    | `ChartType` | 内置类型或通过 `chartTypes` 注册的类型 |
+
+类型未知或输入框未打开时，返回 `false`。
+
+### setDiagramInputView
+
+在文本框和表格之间切换打开的输入框，并保留用户输入的内容。
+
+```ts
+editor.commands.setDiagramInputView('table')
+```
+
+| 参数 | 类型                        | 描述                           |
+| --------- | --------------------------- | ------------------------------------- |
+| `view`    | `'chart-syntax' \| 'table'` | 文本框或待填写的表格 |
+
+表格视图需要 `TableKit` 添加的 `table`、`tableRow`、`tableCell` 和 `tableHeader` 节点。
+
+输入框已显示该视图时返回 `true`。输入框未打开、使用 `'table'` 但缺少表格节点，或无法读取输入的文本时返回 `false`。
+
+### setDiagramInputDelimiter
+
+让打开的快速输入框使用一个已配置的分隔符拆分文本，取代自动检测到的分隔符。
+
+```ts
+editor.commands.setDiagramInputDelimiter(';')
+```
+
+| 参数   | 类型             | 描述                                                                  |
+| ----------- | ---------------- | ---------------------------------------------------------------------------- |
+| `delimiter` | `string \| null` | [`chart.delimiters`](/docs/diagrams/api-reference/options#delimiters) 中的一个。`null` 表示重新自动检测 |
+
+该选择在快速输入框打开期间有效。图表会保留此设置，在将图表重新写成文本时使用它。
+
+未打开文本视图下的快速输入框，或分隔符未配置时返回 `false`。
+
+### editChartAsText
+
+将图表转换为快速输入框，其中包含类型行和以图表语法表示的数据。
+
+```ts
+editor.commands.editChartAsText()
+```
+
+| 选项 | 类型     | 默认值            | 描述          |
+| ------ | -------- | ------------------ | -------------------- |
+| `pos`  | `number` | 选中的图表 | 图表的位置 |
+
+确认时，图表会恢复其图表规范、渲染器和数据源。
+
+没有图表、图表关联的数据源为只读，或缺少 `diagramInput` 节点时，返回 `false`。
+
+### editDiagramAsText
+
+将 Mermaid 示意图转换为包含其源码的快速输入框。
+
+```ts
+editor.commands.editDiagramAsText()
+```
+
+| 选项 | 类型     | 默认值              | 描述            |
+| ------ | -------- | -------------------- | ---------------------- |
+| `pos`  | `number` | 选中的示意图 | 示意图的位置 |
+
+确认时，类型行下方的数据行会使其变为图表。如果示意图的类型不变，它会恢复标题、描述、节点位置和[视图](/docs/diagrams/flow-diagrams/overview#setflowdiagramview)。
+
+没有示意图、格式为 draw.io 或 BPMN、示意图由表格绘制，或 Mermaid 类型无法被扩展识别时，返回 `false`。
+
+### editChartAsTable
+
+将图表转换为包含其数据的表格。当选区离开表格时，它会重新变为图表。
+
+```ts
+editor.commands.editChartAsTable()
+```
+
+| 选项 | 类型     | 默认值            | 描述          |
+| ------ | -------- | ------------------ | -------------------- |
+| `pos`  | `number` | 选中的图表 | 图表的位置 |
+
+没有图表、图表为只读或缺少表格节点时，返回 `false`。

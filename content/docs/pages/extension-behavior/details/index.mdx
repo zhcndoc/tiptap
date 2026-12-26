@@ -1,0 +1,143 @@
+---
+title: Pages 中的折叠详情
+description: 添加可通过摘要展开和收起的区块，在打印时全部展开，并决定是否允许读者展开它们。
+keywords:
+  - accordion
+  - collapsible
+  - toggle
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: Pages 中的折叠详情 | Tiptap Pages 文档
+  description: 添加可通过摘要展开和收起的区块，在打印时全部展开，并决定是否允许读者展开它们。
+  category: 页面
+---
+
+<Intro>
+添加用户可以通过箭头展开和收起的区块，例如常见问题的解答。Pages 会让已展开的区块延续到下一页。收起的区块只显示摘要，即箭头旁的那一行。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationDetails" caption={<>在此演示中，展开和收起一个区段，观察它后面的文本如何移动。</>} />
+
+## 添加区块 [#add-sections]
+
+使用以下命令安装 [Details 扩展](/docs/editor/extensions/nodes/details) 3.35.0 或更高版本：
+
+```bash
+npm install @tiptap/extension-details
+```
+
+然后将它的三个节点添加到[编辑器](/docs/pages/install#first-editor)的扩展中：
+
+```ts
+import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details'
+import { pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+import StarterKit from '@tiptap/starter-kit'
+
+const extensions = [
+  StarterKit,
+  Details,
+  DetailsSummary,
+  DetailsContent,
+  Pagination.configure({ setup: pageSetup('A4') }),
+]
+```
+
+要将选中的段落放入一个区块，请通过按钮执行以下调用：
+
+```ts
+editor.chain().focus().setDetails().run()
+```
+
+新区块默认收起，用户将其展开后才会显示其中的段落。
+
+箭头是一个没有自带外观的按钮。以下 CSS 用于绘制该箭头：
+
+```css
+.tiptap [data-type='details'] {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.tiptap [data-type='details'] > button {
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.tiptap [data-type='details'] > button::before {
+  content: '▸';
+}
+
+.tiptap [data-type='details'].is-open > button::before {
+  content: '▾';
+}
+
+.tiptap [data-type='details'] > div {
+  flex: 1;
+}
+
+.tiptap [data-type='details'] summary {
+  display: block;
+}
+```
+
+## 通过代码展开区块 [#open-sections-from-code]
+
+用户或代码展开区块时，编辑器会修改文档，并调用 `onUpdate`。共享文档中的所有人都会看到展开后的区块。Details 的 `persist: false` 选项无法阻止此行为，因为 Pages 始终启用 `persist`。
+
+### 打印时展开所有区块 [#print-all-sections-open]
+
+如果还需要打印已收起区块中的文本，请先展开它们，打印后再收起：
+
+```ts
+import type { Editor } from '@tiptap/core'
+
+function closedSections(editor: Editor) {
+  const positions: number[] = []
+
+  editor.storage.pagination.engine?.getSourceState().doc.descendants((node, position) => {
+    if (node.type.name === 'details' && !node.attrs.open) {
+      positions.push(position)
+    }
+  })
+
+  return positions
+}
+
+function setOpen(editor: Editor, positions: number[], open: boolean) {
+  const { engine } = editor.storage.pagination
+
+  if (engine) {
+    const { tr } = engine.getSourceState()
+
+    positions.forEach(position => tr.setNodeAttribute(position, 'open', open))
+    engine.applySourceTransaction(tr)
+  }
+}
+
+function printAllOpen(editor: Editor) {
+  const closed = closedSections(editor)
+
+  setOpen(editor, closed, true)
+  window.print()
+  setOpen(editor, closed, false)
+}
+```
+
+通过[打印按钮](/docs/pages/layout/printing-and-pdf#print-button)调用 `printAllOpen(editor)`。如果用户从浏览器自带的菜单打印，已收起的区块会保持收起。
+
+### 允许读者展开区块 [#let-readers-open-the-sections]
+
+在设置了 `editable: false` 的编辑器中，箭头处于隐藏状态，读者看到的是各区块保存时的状态。要让他们阅读已收起的内容，请使用[打印时展开所有区块](#print-all-sections-open)中的函数添加一个展开全部区块的按钮：
+
+```ts
+setOpen(editor, closedSections(editor), true)
+```
+
+不要在这个编辑器的 `onUpdate` 中保存文档，否则所有人看到的区块都会保持展开。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/extension-behavior/details/README.md. Change it there: the next sync overwrites edits made here. */}

@@ -1,0 +1,248 @@
+---
+title: 使用 .docx 导入和导出自定义节点
+tags:
+  - type: start
+  - type: beta
+meta:
+    title: DOCX 中的自定义节点 | Tiptap Conversion
+    description: 了解如何使用 Export 扩展将自定义节点导出为 DOCX（Word）文件。
+    category: 转换
+---
+
+
+
+## 要求 [#requirements]
+
+<Accordions>
+    <Accordion title="1. 启用试用或订阅">
+        在您的账户中开始[免费试用](https://cloud.tiptap.dev/v2?trial=true)或[订阅 Start 套餐](https://cloud.tiptap.dev/v2/billing)。
+    </Accordion>
+    <Accordion title="2. 从私有注册表安装">
+        要安装此前端扩展，请按照[设置指南](/docs/v2/guides/pro-extensions)在 Tiptap 的私有 npm 注册表中完成身份验证。
+    </Accordion>
+</Accordions>
+
+`@tiptap-pro/extension-export-docx` 和 `@tiptap-pro/extension-import-docx` 扩展的一大优势是可以定义如何在 DOCX 中渲染 Tiptap 模式中的自定义节点。
+
+这使您能够在导出的 Word 文件中保留特定于应用程序的内容。
+
+<Callout title="自定义节点约定" type="warning">
+  自定义节点转换器必须符合底层 DOCX 生成库的要求。实际上，DOCX 的自定义转换函数应返回该节点允许的某种 DOCX 元素：一个 `Paragraph` 类（或由多个 `Paragraph` 类组成的数组）、一个 `Table` 类，或在输出中应跳过该节点时返回 `null`。
+</Callout>
+
+## 将自定义节点导出为 .docx [#export-custom-nodes-to-docx]
+
+<CodeDemo src="https://develop--tiptap-pro.netlify.app/preview/Extensions/ExportDocxCustomNode" />
+
+调用 `editor.exportDocx()` 时，可以在 `ExportDocxOptions` 参数中传递一个自定义节点定义数组。每个定义指定节点类型和渲染函数。
+
+为便于举例，假设编辑器有一个自定义节点类型 `hintbox`（带提示样式的方框）。您可以定义它在 DOCX 中的显示方式。
+
+下面是 `Hintbox` 扩展的自定义节点示例：
+
+```ts
+import { mergeAttributes, Node } from '@tiptap/core'
+
+export interface ParagraphOptions {
+  /**
+   * The HTML attributes for a paragraph node.
+   * @default {}
+   * @example { class: 'foo' }
+   */
+  HTMLAttributes: Record<string, any>
+}
+
+declare module '@tiptap/core' {
+  interface Commands<ReturnType> {
+    hintbox: {
+      /**
+       * Set a hintbox
+       * @example editor.commands.setHintbox()
+       */
+      setHintbox: () => ReturnType
+      /**
+       * Toggle a hintbox
+       * @example editor.commands.toggleHintbox()
+       */
+      toggleHintbox: () => ReturnType
+    }
+  }
+}
+
+/**
+ * This extension allows you to create hintboxes.
+ * @see https://www.tiptap.dev/api/nodes/paragraph
+ */
+export const Hintbox = Node.create<ParagraphOptions>({
+  name: 'hintbox',
+
+  priority: 1000,
+
+  addOptions() {
+    return {
+      HTMLAttributes: {
+        style: 'padding: 20px; border: 1px solid #b8d8ff; border-radius: 5px; background-color: #e6f3ff;',
+      },
+    }
+  },
+
+  group: 'block',
+
+  content: 'inline*',
+
+  parseHTML() {
+    return [{ tag: 'p' }]
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['p', mergeAttributes(this.options.HTMLAttributes, HTMLAttributes), 0]
+  },
+
+  addCommands() {
+    return {
+      setHintbox:
+        () =>
+        ({ commands }) => {
+          return commands.setNode(this.name)
+        },
+      toggleHintbox:
+        () =>
+        ({ commands }) => {
+          return commands.toggleNode(this.name, 'paragraph')
+        },
+    }
+  },
+
+  addKeyboardShortcuts() {
+    return {
+      'Mod-Alt-h': () => this.editor.commands.toggleHintbox(),
+    }
+  },
+})
+```
+
+接下来，我们将定义如何在 `DOCX` 中渲染自定义 `Hintbox` 节点：
+
+```ts
+// Import the ExportDocx extension
+import {
+  convertTextNode,
+  Docx,
+  ExportDocx,
+  lineHeightToDocx,
+  pixelsToHalfPoints,
+  pointsToTwips,
+} from '@tiptap-pro/extension-export-docx'
+
+const editor = new Editor({
+  extensions: [
+    // Other extensions ...
+    ExportDocx.configure({
+      onCompleteExport: result => {
+        setIsLoading(false)
+        const blob = new Blob([result], {
+          type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = 'export.docx'
+        a.click()
+        URL.revokeObjectURL(url)
+      },
+      exportType: 'blob',
+      customNodes: [
+        {
+          type: 'hintbox',
+          render: node => {
+            // Here we define how our custom Hintbox node should be rendered in the DOCX.
+            // Per the documentation, we should return a Docx node
+            // that's either a Paragraph, an array of Paragraphs, or a Table.
+            return new Docx.Paragraph({
+              children: node.content.map(content => convertTextNode(content)),
+              style: 'Hintbox', // Here we apply our custom style to the Paragraph node.
+            })
+            },
+        },
+      ], // Custom nodes
+      styleOverrides: {
+        paragraphStyles: [
+          // Here we define our custom styles for our custom Hintbox node.
+          {
+            id: 'Hintbox',
+            name: 'Hintbox',
+            basedOn: 'Normal',
+            next: 'Normal',
+            quickFormat: false,
+            run: {
+              font: 'Aptos Light',
+              size: pixelsToHalfPoints(16),
+            },
+            paragraph: {
+              spacing: {
+                before: pointsToTwips(12),
+                after: pointsToTwips(12),
+                line: lineHeightToDocx(1),
+              },
+              border: {
+                // DOCX colors are in Hexadecimal without the leading #
+                top: { style: Docx.BorderStyle.SINGLE, size: 1, color: 'b8d8ff', space: 5 },
+                bottom: { style: Docx.BorderStyle.SINGLE, size: 1, color: 'b8d8ff', space: 5 },
+                right: { style: Docx.BorderStyle.SINGLE, size: 1, color: 'b8d8ff', space: 5 },
+                left: { style: Docx.BorderStyle.SINGLE, size: 1, color: 'b8d8ff', space: 5 },
+              },
+              shading: {
+                type: Docx.ShadingType.SOLID,
+                color: 'e6f3ff',
+              },
+            },
+          },
+        ],
+      }, // Style overrides
+    }),
+    // Other extensions ...
+  ],
+  // Other editor settings ...
+})
+```
+
+然后，在应用程序的后续阶段，您可以将编辑器内容导出为 `DOCX` 文件：
+
+
+```ts
+editor
+  .chain()
+  .exportDocx()
+  .run()
+```
+
+在 `render` 函数中，可以使用 `Docx` 库提供的类（`Paragraph`、`TextRun`、`Table` 等）来构造任何受支持的 `DOCX` 元素。通过从 `@tiptap-pro/extension-export-docx` 包导入 `Docx` 即可使用这些类。
+
+## 从 .docx 导入自定义节点 [#import-custom-nodes-from-docx]
+
+<CodeDemo src="https://develop--tiptap-pro.netlify.app/preview/Extensions/ImportDocxCustomNode" />
+
+导入 DOCX 文件时，也可以定义如何将自定义节点转换回 Tiptap 节点。为此，请向 `import` 命令传入一个自定义节点定义数组。
+
+```ts
+import { Import } from '@tiptap-pro/extension-import-docx'
+
+// ... inside your Editor or useEditor setup:
+Import.configure({
+  appId: 'your-app-id',
+  token: 'your-jwt',
+  // ATTENTION: This is for demo purposes only
+  endpoint: 'https://your-endpoint.com',
+  imageUploadCallbackUrl: 'https://your-endpoint.com/image-upload',
+  // Promisemirror custom node mapping
+  promisemirrorNodes: {
+    Hintbox: 'hintbox',
+  },
+}),
+```
+
+最新版 `@tiptap-pro/extension-import-docx` 提供了 `promisemirrorNodes` 配置选项。此选项允许您将 DOCX 中的自定义节点映射到 Tiptap 模式。在上面的示例中，我们将 DOCX 中的 `Hintbox` 自定义节点映射到 Tiptap 模式中的 `hintbox` 自定义节点。这样，导入 DOCX 时，其中的 `Hintbox` 自定义节点就会转换为 Tiptap 中的 `hintbox` 节点。
+
+<Callout title='DOCX、"prosemirrorNodes" 和 "prosemirrorMarks"' type="info">
+  请注意，`promisemirrorNodes` 和 `prosemirrorMarks` 选项仅在导入 `.docx` 文件时生效。如果导入其他类型的文件，例如 `.odt` 文件，则会改用 `/import` 端点来代替 `/import-docx` 端点，此时无法使用 `promisemirrorNodes` 和 `prosemirrorMarks` 选项，因此您需要依靠这些端点的[自定义节点和标记映射 API](/docs/v2/conversion/import-export/docx/rest-api#custom-node-and-mark-mapping)。
+</Callout>

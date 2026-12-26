@@ -1,0 +1,111 @@
+---
+title: 共享文档
+description: 查询迁移 Pages v1 共享文档的函数选项和返回结果，以及 Pages v1 存储页眉、注释和页面大小的位置。
+keywords:
+  - Yjs
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 共享文档 | Tiptap Pages 文档
+  description: 查询迁移 Pages v1 共享文档的函数选项和返回结果，以及 Pages v1 存储页眉、注释和页面大小的位置。
+  category: 页面
+---
+
+<Intro>
+本页的两个函数都用于转换用户通过 Tiptap Collaboration 共同编辑的共享文档。`migratePagesSharedDocument()` 适用于脚本，`hocuspocusPagesMigration()` 适用于您自己的 Hocuspocus 服务器。包含备份在内的完整迁移步骤请参阅[迁移共享文档](/docs/pages/migrate/shared-documents)。
+</Intro>
+
+两者都从 `@tiptap-pro/extension-pagination-migration/collaboration` 导入，该入口需要 `yjs` 和 `@tiptap/y-tiptap` 软件包。
+
+<Callout title="请在没有编辑器打开文档时，在服务器上执行迁移，同一份文档一次只能运行一个迁移任务。" type="warning">
+每次运行都会写入整份文档。如果同时运行两次，文档中的页眉、注释和部分段落会出现两次。
+</Callout>
+
+## 迁移单份文档 [#migrate-one-document]
+
+将已存储的状态加载到 `Y.Doc`（Yjs 的共享文档）中，再将它传给函数。本示例读写文件：
+
+```ts
+import { readFile, writeFile } from 'node:fs/promises'
+
+import StarterKit from '@tiptap/starter-kit'
+import { Footnotes } from '@tiptap-pro/extension-footnotes'
+import { createSourceSchema } from '@tiptap-pro/extension-pagination'
+import { migratePagesSharedDocument } from '@tiptap-pro/extension-pagination-migration/collaboration'
+import * as Y from 'yjs'
+
+const document = new Y.Doc()
+Y.applyUpdate(document, new Uint8Array(await readFile('lease.yjs')))
+
+const result = migratePagesSharedDocument({
+  document,
+  // The extensions of your new editor
+  schema: createSourceSchema([StarterKit, Footnotes]),
+  legacy: { footer: 'Page {page} of {total}' },
+})
+
+if (result === 'migrated') {
+  await writeFile('lease-migrated.yjs', Y.encodeStateAsUpdate(document))
+}
+```
+
+函数会更改 `document` 并返回以下值之一，类型为 `PagesSharedDocumentMigration`：
+
+| 结果              | 说明                                                                                                               |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `'migrated'`        | 函数已转换文档，请将其保存                                                                      |
+| `'alreadyMigrated'` | 之前运行时已转换文档，因此此次调用未做更改                                                |
+| `'notLegacy'`       | 文档不含来自 Pages v1 的内容，因此函数未做更改，也没有使用 `legacy` 中的值 |
+
+如果共享文档包含分页符、注释、已启用且有内容的页眉或页脚，或页面格式，就会被视为 Pages v1 文档。如果结果为 `'notLegacy'`，但应用曾为该文档保存过页眉、页脚或页面大小，请[自行转换](/docs/pages/migrate/shared-documents#documents-with-the-result-notlegacy)。
+
+如果结果不符合您的 `schema`，函数就会抛出错误，不写入任何内容。请检查是否已向 `createSourceSchema()` 传入编辑器的全部扩展。
+
+## 在 Hocuspocus 服务器上迁移 [#migrate-on-a-hocuspocus-server]
+
+将此函数添加到服务器的 `extensions` 中，放在数据库扩展旁边：
+
+```ts
+hocuspocusPagesMigration({
+  schema: createSourceSchema([StarterKit, Footnotes]),
+  legacy: { footer: 'Page {page} of {total}' },
+})
+```
+
+客户端首次打开每份文档时，扩展会转换该文档，Hocuspocus 4 会像保存编辑一样保存转换结果。如果扩展无法转换文档，Hocuspocus 就不会打开它，已存储的文档保持原样。
+
+指南提供了[完整的服务器示例](/docs/pages/migrate/shared-documents#on-a-hocuspocus-server)，并介绍了何时应改用脚本。
+
+## 选项 [#options]
+
+`hocuspocusPagesMigration()` 接受除 `document` 以外的相同选项：
+
+| 选项      | 类型                                  | 默认值     | 描述                                                                                                                                                            |
+| ----------- | ------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `document`  | `Y.Doc`                               | 必填    | 包含已存储状态的共享文档                                                                                                                              |
+| `schema`    | `Schema`                              | 必填    | 通过 `createSourceSchema()` 获取的新编辑器模式。请列出所有扩展，否则函数可能丢弃缺失扩展所提供的格式                        |
+| `field`     | `string`                              | `'default'` | 您之前在 Collaboration 扩展中设置的 `field`                                                                                                                 |
+| `legacy`    | `LegacyPagesData`                     | 无        | 未包含在共享文档中的[已保存数据](/docs/pages/api-reference/migration-package/types)，例如来自代码的页眉。如果共享文档有自己的值，函数会采用该值 |
+| `parseHTML` | `(html: string) => JSONContent`       | 无        | 读取 `legacy` 中 HTML 格式的页眉和页脚，参阅[函数](/docs/pages/api-reference/migration-package/functions)                                                                                   |
+| `onWarning` | `(warning: MigrationWarning) => void` | 无        | 每遇到一处无法按保存时的状态转换的内容就调用一次，参阅[函数](/docs/pages/api-reference/migration-package/functions)                                                                     |
+
+选项的类型为 `MigratePagesSharedDocumentOptions` 和 `HocuspocusPagesMigrationOptions`。Hocuspocus 扩展的类型为 `HocuspocusPagesMigration`。
+
+## Pages v1 存储各部分内容的位置 [#where-pages-v1-kept-each-part]
+
+要查看页眉或注释是否位于共享文档中，请在其中查找以下名称。每个名称中的第一个 `default` 就是 `field`：
+
+| 部分                            | 名称                                                    |
+| ------------------------------- | ------------------------------------------------------- |
+| 文本                            | `default`                                               |
+| 页眉、页脚                  | `default_default_header`, `default_default_footer`      |
+| 第 1 页的页眉和页脚     | `default_first_header`, `default_first_footer`          |
+| 奇数页的页眉和页脚  | `default_odd_header`, `default_odd_footer`              |
+| 偶数页的页眉和页脚 | `default_even_header`, `default_even_footer`            |
+| 脚注、尾注             | `default_default_footnotes`, `default_default_endnotes` |
+| 页面大小、页边距和开关 | `__tiptapcollab__pages_config`                          |
+
+如果某部分在这里没有对应条目，函数就会从 `legacy` 获取它。如果 `legacy` 中也没有，转换后的文档就不包含该部分。迁移后，整份文档都位于 `default` 中。函数会保留其他条目，但 Pages 不再读取它们，`__tiptapcollab__pages_migration` 则记录文档已经转换。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination-migration/docs/shared-documents.md. Change it there: the next sync overwrites edits made here. */}

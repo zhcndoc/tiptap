@@ -1,0 +1,152 @@
+---
+title: 在文档中存储格式
+description: 将编号格式和编号语言保存在 Tiptap 文档中，适用于多人编辑的文档。
+keywords:
+  - setNumberFormat
+  - setNumberLanguage
+  - custom format
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 在文档中存储格式 | Tiptap Number Formats 文档
+  description: 将编号格式和编号语言保存在 Tiptap 文档中，适用于多人编辑的文档。
+  category: 编号格式
+---
+
+<Intro>
+将编号格式或编号语言保存在文档中，使打开它的每个应用都以相同的方式输出编号。请对用户添加的格式使用此方法。如果只有自己的代码会使用某种格式，只需[在代码中定义它](/docs/number-formats/formats/define)。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/NumberFormatsStore" caption={<>存储格式并更改语言，然后比较两个编辑器中的编号。</>} />
+
+## 添加扩展 [#add-the-extension]
+
+将 `NumberFormats` 添加到编辑器中。首次存储格式或语言时，扩展会在正文后添加一个隐藏块，即 `numberFormats` 节点。随后 StarterKit 会在该节点之后添加一个空行：
+
+```ts
+import StarterKit from '@tiptap/starter-kit'
+import { NumberFormats } from '@tiptap-pro/extension-number-formats'
+
+const extensions = [StarterKit, NumberFormats]
+```
+
+<Callout title="先在所有位置添加扩展。" type="warning">
+未安装 `NumberFormats` 的应用打开存储的 JSON 时会显示一份空文档，保存时就会覆盖正文。打开已存储的 HTML 时，它会显示正文但丢弃格式，因此下次保存时将不再包含这些格式。首次存储格式前，请在打开文档的每个应用和服务器上发布该扩展。如果有多人共同编辑文档，还请[在更新期间保护格式](#protect-the-formats-during-an-update)。
+</Callout>
+
+## 存储格式 [#store-a-format]
+
+为格式指定名称和[定义](/docs/number-formats/api-reference/definitions)：
+
+```ts
+editor.commands.setNumberFormat('clause', {
+  system: 'numeric',
+  symbols: [...'0123456789'],
+  prefix: '§ ',
+})
+```
+
+此命令暂时不会更改任何编号。在列表、页码或注释中[使用名称](/docs/number-formats/formats/define#use-the-format) `'clause'` 后，它们会显示 § 1、§ 2、§ 3。如果文档中存储的格式与代码中定义的格式同名，编辑器会使用文档中存储的格式。
+
+如果已存储该名称，命令会替换其定义。当用户创建格式时，请为每种格式分配新名称，例如 `` `user-${crypto.randomUUID()}` ``。
+
+## 设置语言 [#set-the-language]
+
+要用文字拼写数字，例如用“vier”代替“four”，请存储语言标签：
+
+```ts
+editor.commands.setNumberLanguage('de')
+```
+
+传入 `null` 可恢复使用英语。内置德语和英语，也可以[添加其他语言](/docs/number-formats/formats/language)。
+
+## 使用已存储的格式输出文本 [#write-text-with-the-stored-formats]
+
+要在代码生成的文本中使用这些格式和语言，请将它们传给 `formatNumber()`：
+
+```ts
+import { formatNumber, numberFormatContextOf } from '@tiptap-pro/extension-number-formats'
+
+const label = formatNumber(4, 'clause', numberFormatContextOf(editor.state.doc)) // '§ 4'
+```
+
+## 移除格式 [#remove-a-format]
+
+移除格式之前，请为使用该格式的列表设置其他格式。否则，除非代码中定义了同名格式，这些列表将显示 `{1}` 等占位符。使用该格式的页码和注释会重新显示为 1、2、3。然后移除格式：
+
+```ts
+editor.commands.setNumberFormat('clause', null)
+```
+
+## 保存和替换内容 [#save-and-replace-content]
+
+`getJSON()` 和 `getHTML()` 也会返回隐藏块。如果清理 HTML，请保留其 `div` 元素上的以下属性：
+
+- `data-tt-number-formats`
+- `data-tt-language`
+- `data-tt-number-format-name`
+- `data-tt-number-format-definition`
+
+当用户删除或替换文本时，即使替换全部文本，文档也仍然包含已存储的格式。只有您的代码通过 `setContent()` 加载其他内容或通过 `clearContent()` 清空编辑器时，编辑器才会移除这些格式。撤销可以恢复它们。
+
+## 共享文档 [#shared-documents]
+
+使用 [Collaboration](/docs/editor/extensions/functionality/collaboration) 时，编辑文档的所有人都会收到已存储的格式。如果两个人同时存储格式，文档会同时保存这两种格式。如果两者同名，编辑器会采用其中一种，所有人采用的格式相同。
+
+即使使用 [`yUndoOptions`](#undo-only-your-own-format) 或 Pages，在以下三种情况下，编辑仍可能删除已存储的值。遇到这种情况，请重新存储：
+
+- **已存储的内容全部移除。** 当有人移除或撤销最后一种格式或语言，使得格式和语言都不再保留，或您的代码加载其他内容时，就会发生这种情况。如果另一个人同时或在离线时存储了一种格式，该格式会对所有人删除，存储它的人需要重新保存。
+- **撤销第一种格式。** 如果有人存储了第一种格式又将其撤销，而且没有其他格式保留，该撤销操作还会删除其他人在此期间设置的语言。
+- **一次编辑同时删除隐藏块两侧的内容。** 如果有人在同一步骤中删除了隐藏块之前的多个块及其后的文本，就会发生这种情况。如果另一个人同时存储了一种格式，该格式会对所有人删除。
+
+### 仅撤销自己的格式 [#undo-only-your-own-format]
+
+使用 Pages 时可以跳过本节，因为 Pages 会代为处理。
+
+当存储第一种格式的人撤销这一操作时，也会删除其他人之后存储的格式。为避免这种情况，请向 Collaboration 扩展添加 `yUndoOptions`：
+
+```ts
+Collaboration.configure({
+  document: provider.document,
+  yUndoOptions: {
+    // 'paragraph' is the default, so keep it
+    protectedNodes: new Set(['paragraph', 'numberFormats']),
+  },
+})
+```
+
+如果其他人在此期间修改了您的格式，撤销会移除整个格式，包括该用户的更改。重做会连同该用户的更改一起恢复格式。
+
+### 在更新期间保护格式 [#protect-the-formats-during-an-update]
+
+保持打开的标签页仍在运行旧版应用。如果该版本没有 `NumberFormats`，该标签页会删除所有人已存储的格式。因此请分阶段发布更改。
+
+1. 将 `@tiptap/y-tiptap` 更新至 3.3.1 或更高版本。发布带有 `onInvalidContent` 但未添加 `NumberFormats` 的应用版本。此步骤之前打开的标签页不受保护。
+2. 等所有用户都重新加载页面后，在每个应用和服务器上添加 `NumberFormats`。保留 `onInvalidContent`。
+3. 发布用于存储格式的按钮。
+
+使用 Pages 时遵循相同步骤，但需要按[更新期间保护打开的标签页](/docs/pages/guides/collaboration#protect-open-tabs-during-an-update)中的示例，在 `createSourceCollaboration()` 上设置 `onInvalidContent`。
+
+`onInvalidContent` 是 Collaboration 扩展的选项。如果文档包含已存储的格式，或之后有人存储了格式，没有 `NumberFormats` 的标签页将变为只读，您的函数会提示用户重新加载：
+
+```ts
+Collaboration.configure({
+  document: provider.document,
+  ySyncOptions: {
+    onInvalidContent: () => {
+      document.querySelector('#reload-message')?.removeAttribute('hidden')
+    },
+  },
+})
+```
+
+消息写在您的 HTML 中：
+
+```html
+<p id="reload-message" role="alert" hidden>Reload the page to keep editing.</p>
+```
+
+当遇到旧版应用不支持的其他内容（例如来自另一个新扩展的节点）时，Collaboration 也会调用该函数。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-number-formats/docs/formats/store.md. Change it there: the next sync overwrites edits made here. */}

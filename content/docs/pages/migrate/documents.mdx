@@ -1,0 +1,189 @@
+---
+title: 迁移已保存的文档
+description: 转换应用通过 Pages v1 保存的文档，包括页眉、注释和页面大小，并检查内容是否完整。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 迁移已保存的文档 | Tiptap Pages 文档
+  description: 转换应用通过 Pages v1 保存的文档，包括页眉、注释和页面大小，并检查内容是否完整。
+  category: 页面
+---
+
+<Intro>
+转换应用通过 Pages v1 保存的文档，使 Pages 可以打开它们。请在用户开始使用新编辑器前，在服务器上运行一次脚本完成此操作。
+</Intro>
+
+如果用户通过 Tiptap Collaboration 共同编辑文档，请改为[迁移共享文档](/docs/pages/migrate/shared-documents)。
+
+## 转换文档 [#convert-a-document]
+
+安装迁移包和本示例使用的软件包：
+
+```bash
+npm install @tiptap-pro/extension-pagination @tiptap-pro/extension-pagination-migration @tiptap-pro/extension-footnotes @tiptap-pro/extension-number-formats @tiptap-pro/extension-convert-kit @tiptap/core @tiptap/pm @tiptap/html happy-dom
+```
+
+此函数接受单份文档的 JSON 及应用为它另外保存的数据：
+
+```ts title="migrateDocument.ts"
+import type { JSONContent } from '@tiptap/core'
+import { generateJSON } from '@tiptap/html/server'
+import { ConvertKit } from '@tiptap-pro/extension-convert-kit'
+import { Footnotes } from '@tiptap-pro/extension-footnotes'
+import { createSourceSchema } from '@tiptap-pro/extension-pagination'
+import { migrateFromPages } from '@tiptap-pro/extension-pagination-migration'
+import type { LegacyPagesData } from '@tiptap-pro/extension-pagination-migration'
+
+// The extensions of your new editor
+const extensions = [ConvertKit.configure({ pageBreak: false }), Footnotes]
+export const schema = createSourceSchema(extensions)
+
+export function migrateDocument(document: JSONContent, legacy: LegacyPagesData) {
+  const migrated = migrateFromPages({
+    document,
+    legacy,
+    schema,
+    // Reads headers and footers saved as HTML
+    parseHTML: html => generateJSON(html, extensions),
+    onWarning: warning => console.warn(warning.message),
+  })
+
+  // Throws when your new editor cannot open the result
+  schema.nodeFromJSON(migrated).check()
+
+  return migrated
+}
+```
+
+与 Pages v1 的设置一样，示例中使用了 `ConvertKit`。如果您的编辑器使用 `StarterKit`，请在这里将它与表格扩展一起使用。如果文档中没有脚注或尾注，请省略 `Footnotes`。
+
+## 页眉、注释和页面大小 [#headers-notes-and-page-size]
+
+Pages v1 不会将这些内容存储在文档中，因此请将应用单独保存的内容作为 `legacy` 传入。**没有传入的页眉或页脚会丢失。没有传入文本的注释会变为空白。**
+
+```ts
+const migrated = migrateDocument(savedDocument, {
+  header: '<p>Lease agreement</p>',
+  footer: '<p>Page {page} of {total}</p>',
+  footnotes: {
+    '1': {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Without heating.' }] }],
+    },
+  },
+  pageFormat: 'Letter',
+})
+```
+
+`footnotes` 中的键就是文档中引用标记的 `noteId` 值。
+
+字段名与 Pages v1 的选项名相同，请按原名传入旧编辑器的每个选项。Pages v1 将用户所做的更改存储在 `editor.storage.pages` 中：
+
+| 字段                                                | Pages v1 存储中的名称                                                      |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `header`, `footer`                                   | `headerJSON`, `footerJSON`                                                        |
+| `headerFirstPage`, `footerFirstPage`                 | `headerFirstPageJSON`, `footerFirstPageJSON`                                      |
+| `headerOdd`, `headerEven`, `footerOdd`, `footerEven` | `headerOddJSON` 等                                                         |
+| `differentFirstPage`, `differentFirstPageFooter`     | 名称相同                                                                    |
+| `differentOddEven`, `differentOddEvenFooter`         | 名称相同                                                                    |
+| `headerTopMargin`, `footerBottomMargin`              | 名称相同                                                                    |
+| `footnotes`, `endnotes`                              | `footnotesJSON`、`endnotesJSON`。在选项中为 `initialContent`                 |
+| `pageFormat`                                         | `pageFormat`。如果既没有传入它，也没有传入 `pageLayout`，转换时会使用 A4 |
+| `pageLayout`                                         | 无。早期的 Tiptap Word 导入功能会将它和文档分开返回          |
+| `placeholders`                                       | 无。如果您重命名了 `{page}` 或 `{total}`，请传入该选项                        |
+
+按原编辑器中的设置传入 `differentFirstPage` 等开关，缺少或值为 `null` 的开关均传入 `false`。否则，编辑器可能会显示用户从未见过的页眉或页脚。如果页眉直接来自早期的 Word 导入结果，请[省略这些开关](/docs/pages/api-reference/migration-package/types#switches)。
+
+[已保存的数据](/docs/pages/api-reference/migration-package/types)解释了每个字段。
+
+## 以 HTML 保存的文档 [#documents-saved-as-html]
+
+请勿直接打开 Pages v1 的 HTML，因为编辑器会丢弃分页符和注释。请先用旧编辑器的全部扩展将其转为 JSON，因为缺少对应的扩展时，`generateJSON()` 会丢弃内容。然后转换 JSON：
+
+```ts
+import { generateJSON } from '@tiptap/html/server'
+import { ConvertKit } from '@tiptap-pro/extension-convert-kit'
+import { Pages } from '@tiptap-pro/extension-pages'
+import { TableKit } from '@tiptap-pro/extension-pages-tablekit'
+
+import { migrateDocument } from './migrateDocument'
+
+// All extensions of your old editor. ConvertKit contains the page break
+const oldExtensions = [ConvertKit.configure({ table: false }), TableKit, Pages]
+
+const document = generateJSON(savedHTML, oldExtensions)
+// Pass the headers and notes here too
+const migrated = migrateDocument(document, { pageFormat: 'A4' })
+```
+
+如果旧编辑器使用 `StarterKit`，请用它替换 `ConvertKit`，并添加来自 `@tiptap-pro/extension-pagebreak` 的 `PageBreak`。缺少表格扩展时，每个表格都会变为普通段落，且不会报错。
+
+在此操作完成前，请保留已安装的 Pages v1 软件包，并将结果存储为 JSON。
+
+## 转换数据库 [#convert-your-database]
+
+运行脚本前请完成以下操作：
+
+{/* steps */}
+1. **停止在旧编辑器中编辑。** 在用户获得新编辑器之前，请勿恢复编辑，因为脚本不会转换后续的编辑内容，导致这些内容丢失。
+2. **保留原件。** 添加一列用于存储转换后的文档，因为 Pages v1 无法打开这些文档。
+3. 在 `extensions` 中**列出旧编辑器及其页眉使用的每个扩展**。如果缺少某个扩展，转换过程中可能会丢失 HTML 页眉中的徽标或文本的对齐方式，且不会报错。
+4. **只选择来自 Pages v1 的文档。** 转换 Pages 保存的文档可能会为其设置错误的纸张大小和页边距。
+
+在此脚本中，`loadDocuments()` 和 `saveMigrated()` 代表您自己的数据库调用。请让 `loadDocuments()` 只返回新列为空的文档，以便出错后可以重新运行脚本：
+
+```ts title="migrate.mts"
+import { legacyPagesReport } from '@tiptap-pro/extension-pagination-migration'
+
+import { loadDocuments, saveMigrated } from './database'
+import { migrateDocument } from './migrateDocument'
+
+const write = process.argv.includes('--write')
+
+for (const { id, document, legacy } of await loadDocuments()) {
+  try {
+    const migrated = migrateDocument(document, legacy)
+    console.log(id, legacyPagesReport({ document, legacy }))
+
+    if (write) {
+      await saveMigrated(id, migrated)
+    }
+  } catch (error) {
+    console.error(id, 'not migrated:', error)
+  }
+}
+```
+
+首次运行时请省略 `--write`，这样不会保存任何内容。可以使用 `tsx` 运行 TypeScript：
+
+```bash
+npx tsx migrate.mts
+```
+
+请在输出中查找以下迹象：
+
+| 输出                                                   | 处理方法                                                                   |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `Unknown node type` 或 `There is no mark type`           | 将缺少的扩展添加到 `extensions`                                    |
+| `headers` 或 `footers` 为 `0`，但文档原本有对应的内容  | 在 `legacy` 中传入它                                                          |
+| `footnoteReferences` 或 `endnoteReferences` 大于 `0` | 即使数量一致，也要检查每个 `noteId` 在 `legacy` 中是否有对应的文本 |
+| `unknownPageFormat` 为 `true`                            | 传入 Pages v1 能识别的格式，或传入自定义格式及其尺寸和页边距    |
+
+确认输出正确后，保存转换后的文档：
+
+```bash
+npx tsx migrate.mts --write
+```
+
+## 检查结果 [#check-the-result]
+
+在以下步骤完成之前，请保留原件：
+
+1. [迁移编辑器代码](/docs/pages/migrate/editor)，让新编辑器加载新列。
+2. 在用户打开文档前，先用新编辑器打开几份转换后的文档。对照原件检查页眉、注释、图像和分页符。
+3. 如果缺少内容，请修正 `legacy` 或 `extensions`，清空该文档的新列，然后再次运行脚本。
+
+要了解文档各部分的变化，请参阅[转换会更改哪些内容](/docs/pages/api-reference/migration-package/conversion)。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/migrate/documents.md. Change it there: the next sync overwrites edits made here. */}

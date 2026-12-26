@@ -1,0 +1,128 @@
+---
+title: 函数和类型
+description: 从 Footnotes 导入的函数、类型和常量，用于从文档中读取注释、编号及其所属章节。
+keywords:
+  - noteNumbers
+  - footnote helpers
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 函数和类型 | Tiptap Footnotes 文档
+  description: 从 Footnotes 导入的函数、类型和常量，用于从文档中读取注释、编号及其所属章节。
+  category: 脚注
+---
+
+<Intro>
+使用 `@tiptap-pro/extension-footnotes` 中的函数读取文档的注释。这些函数都不会更改文档。如需更改，请使用[命令](/docs/footnotes/api-reference/commands)。
+</Intro>
+
+大多数函数接受 `doc`，也就是 `editor.state.doc`。此示例按文档顺序记录每条注释的文本：
+
+```ts
+import { footnoteAt, footnoteReferences } from '@tiptap-pro/extension-footnotes'
+
+const { doc } = editor.state
+
+for (const { footnoteId } of footnoteReferences(doc)) {
+  console.log(footnoteAt(doc, footnoteId)?.node.textContent)
+}
+```
+
+使用按页显示文档的 Pages 扩展时，`editor.state.doc` 包含的是各个页面。这时请从 [`engine.getSourceState()`](/docs/pages/positions-and-events/writing) 获取 `doc`。
+
+## 查找注释 [#find-notes]
+
+引用标记是正文中指向注释的小数字。引用标记和对应注释共用同一个 `footnoteId`。`pos` 是 `doc` 中的位置。
+
+| 函数                | 参数           | 返回值                                                                                                                                     |
+| ----------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `footnoteReferences`    | `doc`               | 按正文顺序排列的所有引用标记，形式为 `{ footnoteId, pos }`                                                                           |
+| `footnoteAt`            | `doc`, `footnoteId` | `{ node, pos }` 形式的注释，或 `null`                                                                                                      |
+| `footnoteAtSelection`   | `selection`         | `{ footnoteId, in }` 形式的光标所在注释，或 `null`。`in` 为 `'note'` 或 `'reference'`。参阅[工具栏](/docs/footnotes/notes/navigation#toolbar) |
+| `footnoteCollectionsIn` | `doc`               | 所有注释列表，形式为 `{ node, pos }`                                                                                                       |
+| `footnoteCollectionFor` | `doc`, `placement`  | 第一个 `'footnote'` 或 `'endnote'` 注释列表，形式为 `{ node, pos }`，也可能为 `null`。每章可以有自己的列表                     |
+
+## 读取节点 [#read-a-node]
+
+这些函数接受文档中的节点：
+
+| 函数               | 返回值                                                    |
+| ---------------------- | ---------------------------------------------------------- |
+| `isFootnote`           | 节点是否为注释，包括尾注            |
+| `isFootnoteReference`  | 是否为引用标记                                  |
+| `isFootnoteCollection` | 是否为注释列表                              |
+| `footnoteIdOf`         | 注释或引用标记的 `footnoteId`，或 `null`         |
+| `placementOf`          | 注释或注释列表的类型，`'footnote'` 或 `'endnote'` |
+| `customMarkOf`         | 注释用来代替编号的符号，或 `null`   |
+| `noteStrandTitle`      | 注释列表的标题节点，或 `null`               |
+
+## 编号 [#numbers]
+
+| 函数      | 参数         | 返回值                                                                   |
+| ------------- | ----------------- | ------------------------------------------------------------------------- |
+| `noteNumbers` | `doc`, `options?` | 从 `footnoteId` 映射到编号或符号（例如 `'3'` 或 `'*'`）的 `Map` |
+
+该函数不会读取编辑器选项。如果设置了 `footnoteNumbers` 或 `endnoteNumbers`，请通过 `{ sequences: { footnote, endnote } }` 传入相同的值。[为注释编号](/docs/footnotes/notes/numbering#list-of-notes-with-their-numbers)中提供了示例。如果使用 Pages，请改用 [`engine.getNoteNumbers()`](/docs/pages/extension-behavior/footnotes#list-all-notes)。
+
+## 章节 [#chapters]
+
+编号分隔符为注释[开启新章节](/docs/footnotes/notes/chapters)。编辑器将它存储在章节的第一个块上。
+
+| 函数                 | 参数                     | 返回值                                                                                                                                           |
+| ------------------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `numberingBreakAt`       | `doc`, `pos`                  | 指定位置所在块的分隔符，形式为 `{ node, pos, boundary, numberingBreak }`，或为 `null`。`boundary` 是章节开始的位置 |
+| `numberingBreaksIn`      | `doc`                         | 所有带有分隔符的块，形式为 `{ node, pos }`                                                                                                        |
+| `numberingBreakOf`       | `node`                        | 块上的分隔符设置，或 `null`                                                                                                   |
+| `selectedNumberingBreak` | `state`                       | 用户点击的分隔线所对应的分隔符，形式与 `numberingBreakAt` 相同，或为 `null`                                                               |
+| `restartsNumbering`      | `numberingBreak`, `placement` | 该分隔符是否让此类注释重新开始编号                                                                                       |
+| `restartsLists`          | `numberingBreak`, `placement` | 编辑器是否会在分隔符前列出此类注释                                                                                       |
+
+## 样式和 ID [#styles-and-ids]
+
+| 函数              | 参数                      | 作用                                                                                  |
+| --------------------- | ------------------------------ | --------------------------------------------------------------------------------------------- |
+| `mountFootnoteStyles` | `document`, `{ id?, nonce? }?` | 在页面中添加显示编号的样式。参阅[设置脚注样式](/docs/footnotes/guides/styling) |
+| `footnoteStyleRules`  | 无                           | 以 CSS 字符串的形式返回相同样式                                                        |
+| `createFootnoteId`    | 无                           | 返回新的随机 `footnoteId`，供[您创建的文档](/docs/footnotes/guides/document)使用          |
+
+## 类型 [#types]
+
+| 用途                           | 类型                                                                                                                                          |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 扩展选项  | `FootnotesOptions`, `TypedNotes`, `NoteInsertRequest`, `NoteLabel`, `LabeledNoteMark`                                                          |
+| 由 Pages 设置的选项        | `NoteCounter`, `NoteMark`, `NoteScopeReader`, `NoteReferenceRule`                                                                              |
+| 点击处理程序                | `FootnoteReferenceClickHandler`, `FootnoteReferenceClick`, `NoteMarkClickHandler`, `NoteMarkClick`                                             |
+| 命令的参数 | `InsertFootnoteOptions`, `InsertNumberingBreakOptions`, `UpdateNumberingBreakOptions`, `RemoveNumberingBreakOptions`, `RepairFootnotesOptions` |
+| 注释类型              | `FootnotePlacement`，取值为 `'footnote'` 或 `'endnote'`                                                                                      |
+| 编号格式                | `NoteSequence`，即 `{ format, start }`；`NoteSequences`，为每种类型各指定一套格式；以及用于 `noteNumbers` 的 `NumberingOptions`                 |
+| 函数的返回结果  | `FootnoteReferenceAt`, `FootnoteAtSelection`, `NodeAt`, `NumberingBreakAt`                                                                     |
+| 编号分隔符              | `NoteNumberingBreak`, `NoteNumberingRestart`, `NoteListRestart`, `NotePlacementSwitch`                                                         |
+
+[事务和插件](/docs/footnotes/api-reference/transactions-and-plugins)列出了仅供其中函数使用的类型。
+
+## 常量 [#constants]
+
+| 名称                                 | 值                                                                                                                |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `DEFAULT_FOOTNOTE_PLACEMENT`         | `'endnote'`，未指定时使用的注释类型                                                                      |
+| `DEFAULT_FOOTNOTE_SEQUENCE`          | 脚注编号为 1、2、3                                                                                                 |
+| `DEFAULT_ENDNOTE_SEQUENCE`           | 尾注编号为 i、ii、iii                                                                                               |
+| `DEFAULT_NOTE_SEQUENCES`             | 将两者合为 `{ footnote, endnote }`，即 `noteNumbers` 的默认值                                                        |
+| `DEFAULT_NUMBERING_BREAK`            | 未指定选项时分隔符的设置                                                                              |
+| `FOOTNOTES_START_REPAIR_META`        | 通过 `transaction.getMeta()` 识别[打开后立即执行的更新](/docs/footnotes/guides/document)所用的键            |
+| `FOOTNOTE_NODE_NAME`                 | `'footnote'`，JSON 中注释的名称，尾注也使用它                                                        |
+| `FOOTNOTE_REFERENCE_NODE_NAME`       | `'footnoteReference'`，JSON 中引用标记的名称                                                               |
+| `FOOTNOTE_COLLECTION_NODE_NAME`      | `'footnoteCollection'`，JSON 中注释列表的名称                                                          |
+| `NUMBERING_BREAK_ATTRIBUTE_NAME`     | `'noteNumberingBreak'`，JSON 中带有分隔符的块的属性                                                |
+| `FOOTNOTE_ATTRIBUTE`                 | `'data-tt-footnotes-note'`，位于 HTML 中的注释上，值为其 `footnoteId`                                                 |
+| `FOOTNOTE_REFERENCE_ATTRIBUTE`       | `'data-tt-footnotes-reference'`，位于 HTML 中的引用标记上，值为其 `footnoteId`                                       |
+| `FOOTNOTE_COLLECTION_ATTRIBUTE`      | `'data-tt-footnotes-collection'`，位于 HTML 中的注释列表上                                                         |
+| `FOOTNOTE_PLACEMENT_ATTRIBUTE`       | `'data-tt-footnotes-placement'`，位于 HTML 中的注释或列表上，值为其类型                                            |
+| `FOOTNOTE_CUSTOM_MARK_ATTRIBUTE`     | `'data-tt-footnotes-custom-mark'`，位于 HTML 中的注释上，值为其符号                                                |
+| `FOOTNOTE_NUMBERING_BREAK_ATTRIBUTE` | `'data-tt-footnotes-numbering-break'`，位于 HTML 中带有分隔符的块上                                               |
+| `FOOTNOTE_NUMBER_ATTRIBUTE`          | `'data-tt-footnotes-number'`，值为编号。编辑器只在自身 DOM 中设置它，因此保存的 HTML 中不包含此属性 |
+| `NUMBERING_BREAK_CLASS`              | `'tiptap-footnotes-numbering-break'`，分隔符所在分隔线的类名                                               |
+| `SELECTED_NUMBERING_BREAK_CLASS`     | `'tiptap-footnotes-numbering-break-selected'`，用户点击该分隔线时添加的类名                        |
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-footnotes/docs/api-reference/functions.md. Change it there: the next sync overwrites edits made here. */}

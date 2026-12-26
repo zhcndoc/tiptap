@@ -1,0 +1,76 @@
+---
+title: 安装 Smart Citations
+description: 在 Tiptap 中设置 Smart Citations 并创建第一条引用。
+meta:
+  title: 安装 Smart Citations | Tiptap Smart Citations 文档
+  description: 在 Tiptap 中设置 Smart Citations 并创建第一条引用。
+  category: Smart Citations
+---
+
+Smart Citations 通过试点计划提供。获得试用权限后，请配置 [Tiptap 私有注册表](/docs/guides/pro-extensions)，然后为此浏览器示例安装相应的软件包。
+
+```bash
+npm install @tiptap-pro/extension-smart-citations @tiptap/core@^3.30.1 @tiptap/pm@^3.30.1 @tiptap/starter-kit@^3.31.0
+```
+
+如果已有编辑器，请将 Smart Citations 添加到其扩展列表中，并保留现有模式。仅示例需要 StarterKit。[协作](/docs/citations/guides/collaboration)是可选功能。
+
+在浏览器中运行这段代码之前，请先将 `<div id="editor"></div>` 添加到页面中。
+
+```ts
+import { Editor } from '@tiptap/core'
+import StarterKit from '@tiptap/starter-kit'
+import { SmartCitations, createSources, getCitations } from '@tiptap-pro/extension-smart-citations'
+
+const sources = createSources([
+  { id: 'manual', label: 'Editor manual', data: { text: 'An editor stores a document.' } },
+])
+
+const editor = new Editor({
+  element: document.querySelector('#editor'),
+  extensions: [StarterKit, SmartCitations.configure({ sources, user: { id: 'ada', name: 'Ada' } })],
+  content: '<p>An editor stores a document.</p>',
+})
+
+editor.commands.setTextSelection({ from: 1, to: 10 })
+editor.commands.createCitation({ sourceId: 'manual' })
+
+console.log(getCitations({ editor })[0]?.status) // 'valid'
+```
+
+此示例引用了 `An editor`，并在其后显示 `Editor manual`。使用 `editor.can().createCitation({ sourceId })` 检查用户的选区。
+
+## 适用于编程代理的提示词 [#prompt-for-coding-agents]
+
+请将此提示词复制到正在处理您项目的编程代理中。
+
+```text
+Add Smart Citations to my existing Tiptap editor. Read these Markdown pages first.
+https://tiptap.dev/docs/citations/getting-started/install.md
+https://tiptap.dev/docs/citations/api-reference/extension.md
+https://tiptap.dev/docs/citations/api-reference/commands.md
+https://tiptap.dev/docs/citations/api-reference/queries.md
+https://tiptap.dev/docs/citations/guides/sources.md
+https://tiptap.dev/docs/citations/guides/review.md
+
+Install @tiptap-pro/extension-smart-citations from the private registry with the project's
+package manager. Check that @tiptap/core and @tiptap/pm satisfy ^3.30.1. If registry
+authentication is missing, tell me how to set TIPTAP_PRO_TOKEN in the environment.
+Keep the token out of code, logs, commits, and client bundles.
+
+Keep the existing schema, extensions, and collaboration setup. Build one createSources()
+collection using stable IDs, labels, and finite JSON data. Apply updates to that collection.
+Configure SmartCitations with the collection and the app user. Use a synchronous user callback
+if the active user can change.
+
+Let users pick a source and cite the selection with createCitation({ sourceId }).
+Use editor.can() to check the selection and onError to report command failures.
+
+Verify that a new citation shows its reference label. With the default text review rule,
+verify that doubling a space between words keeps the citation valid and deleting the
+only space between those words adds textChanged. Restore or approve the text before
+changing the source revision, then check for sourceChanged. Read the reasons with
+getCitations({ editor }). Report any blockers.
+```
+
+有关来源更新和审阅工作流，请参阅 [Smart Citations 指南](/docs/citations/guides/usage)。

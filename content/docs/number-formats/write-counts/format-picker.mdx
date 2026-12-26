@@ -1,0 +1,222 @@
+---
+title: 构建格式选择器
+description: 构建一个列出编号格式及其示例的选择框，并将选择应用到列表或页码。
+keywords:
+  - format dropdown
+  - select
+  - menu
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 构建格式选择器 | Tiptap Number Formats 文档
+  description: 构建一个列出编号格式及其示例的选择框，并将选择应用到列表或页码。
+  category: 编号格式
+---
+
+<Intro>
+让用户通过显示各个格式示例的选择框，选择列表或页码的编号格式。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/NumberFormatsPicker" caption={<>在此演示中，将光标放在其中一个列表中并选择格式。</>} />
+
+## 光标所在的列表 [#list-at-the-cursor]
+
+选择框显示光标所在列表的格式，并且仅更改该列表。用户选择“默认”后，列表会重新显示[列表样式](/docs/number-formats/guides/number-lists)中的编号，或 1、2、3。
+
+使用原生 JavaScript 时，HTML 中需要 `<div id="editor"></div>` 和 `<select id="number-format"></select>`。两个版本都要添加[用于显示编号的 CSS](/docs/number-formats/install)：
+
+```ts tab="Vanilla"
+import { Editor, findParentNode } from '@tiptap/core'
+import StarterKit from '@tiptap/starter-kit'
+import {
+  ListNumbering,
+  numberFormatNames,
+  numberFormatSample,
+} from '@tiptap-pro/extension-number-formats'
+
+const element = document.querySelector('#editor')
+const select = document.querySelector('#number-format')
+
+if (!(element instanceof HTMLElement) || !(select instanceof HTMLSelectElement)) {
+  throw new Error('The page has no #editor or #number-format element')
+}
+
+const editor = new Editor({
+  element,
+  extensions: [StarterKit, ListNumbering],
+  content: '<ol><li><p>Sign the lease.</p></li><li><p>Pay the deposit.</p></li></ol>',
+})
+
+const findList = findParentNode(node => node.type.name === 'orderedList')
+
+select.add(new Option('Default', ''))
+for (const name of numberFormatNames()) {
+  // The user sees 'I, II, III, …'
+  select.add(new Option(numberFormatSample(name), name))
+}
+
+select.addEventListener('change', () => {
+  const numberFormat = select.value || null
+
+  editor
+    .chain()
+    .focus()
+    .command(({ tr }) => {
+      const list = findList(tr.selection)
+
+      if (!list) {
+        return false
+      }
+
+      tr.setNodeAttribute(list.pos, 'numberFormat', numberFormat)
+      return true
+    })
+    .run()
+})
+
+const showFormat = () => {
+  const list = findList(editor.state.selection)
+
+  select.disabled = !list
+  select.value = list?.node.attrs.numberFormat ?? ''
+}
+
+editor.on('transaction', showFormat)
+showFormat()
+```
+
+```tsx tab="React"
+'use client'
+
+import type { Editor } from '@tiptap/core'
+import { findParentNode } from '@tiptap/core'
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+import {
+  ListNumbering,
+  numberFormatNames,
+  numberFormatSample,
+} from '@tiptap-pro/extension-number-formats'
+
+const findList = findParentNode(node => node.type.name === 'orderedList')
+
+export function LeaseEditor() {
+  const editor = useEditor({
+    extensions: [StarterKit, ListNumbering],
+    content: '<ol><li><p>Sign the lease.</p></li><li><p>Pay the deposit.</p></li></ol>',
+    immediatelyRender: false,
+  })
+
+  if (!editor) {
+    return null
+  }
+
+  return (
+    <>
+      <FormatPicker editor={editor} />
+      <EditorContent editor={editor} />
+    </>
+  )
+}
+
+function FormatPicker({ editor }: { editor: Editor }) {
+  // null outside a list, '' for a list without a format of its own
+  const format = useEditorState({
+    editor,
+    selector: ({ editor }) => {
+      const list = findList(editor.state.selection)
+      return list ? (list.node.attrs.numberFormat ?? '') : null
+    },
+  })
+
+  const setFormat = (numberFormat: string | null) => {
+    editor
+      .chain()
+      .focus()
+      .command(({ tr }) => {
+        const list = findList(tr.selection)
+
+        if (!list) {
+          return false
+        }
+
+        tr.setNodeAttribute(list.pos, 'numberFormat', numberFormat)
+        return true
+      })
+      .run()
+  }
+
+  return (
+    <select
+      aria-label="Number format"
+      value={format ?? ''}
+      disabled={format === null}
+      onChange={event => setFormat(event.target.value || null)}
+    >
+      <option value="">Default</option>
+      {numberFormatNames().map(name => (
+        <option key={name} value={name}>
+          {numberFormatSample(name)}
+        </option>
+      ))}
+    </select>
+  )
+}
+```
+
+<Callout title="如果使用 Pages，请将更改放到您自己的命令中。" type="warning">
+如果选择框直接修改列表，当光标位于列表延续到下一页的部分时，更改将不会生效。[让用户选择](/docs/pages/extension-behavior/custom-nodes#let-the-user-choose)中展示了这样的命令。
+</Callout>
+
+## 精简的列表 [#a-short-list]
+
+大多数用户只需要几种格式。请将 `numberFormatNames()` 替换成您自己的列表：
+
+```ts
+const names = ['decimal', 'lowerAlpha', 'upperAlpha', 'lowerRoman', 'upperRoman']
+```
+
+## 自定义格式 [#your-own-formats]
+
+`numberFormatNames()` 也会返回您[在代码中定义](/docs/number-formats/formats/define)的格式。对于[存储在文档中](/docs/number-formats/formats/store)的格式和语言，请向两个函数都传入文档的上下文：
+
+```ts
+import {
+  numberFormatContextOf,
+  numberFormatNames,
+  numberFormatSample,
+} from '@tiptap-pro/extension-number-formats'
+
+const context = numberFormatContextOf(editor.state.doc)
+const options = numberFormatNames(context).map(name => ({
+  name,
+  label: numberFormatSample(name, 3, context),
+}))
+```
+
+文档更改时请重新构建选项，因为有人可能随时在其中存储新的格式。
+
+## 页码 [#page-numbers]
+
+在 [Pages](/docs/pages/overview) 中，以相同方式填充选择框，但不提供“默认”选项。以下代码读取并设置光标所在节的格式：
+
+```ts
+const showPageFormat = () => {
+  const { engine } = editor.storage.pagination
+  const section = engine?.getSections()[engine.getActiveSectionIndex()]
+
+  select.value = section?.setup.pageNumbering.format ?? 'decimal'
+}
+
+editor.on('transaction', showPageFormat)
+showPageFormat()
+
+select.addEventListener('change', () => {
+  editor.chain().focus().setPageNumbering({ format: select.value }).run()
+})
+```
+
+页面必须已经[显示页码](/docs/pages/layout/page-numbers)。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-number-formats/docs/write-counts/format-picker.md. Change it there: the next sync overwrites edits made here. */}

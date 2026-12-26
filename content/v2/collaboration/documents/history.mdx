@@ -1,0 +1,377 @@
+---
+title: 集成文档历史记录
+tags:
+  - type: start
+meta:
+  title: History 扩展 | Tiptap 编辑器文档
+  description: 编辑器历史记录用于手动和自动版本管理您的文档。在这里了解如何设置和使用它！
+  category: 协作
+extension:
+  name: History
+  description: '文档版本历史，用于手动和自动版本管理您的文档。'
+  type: extension
+  icon: FileStack
+---
+
+
+文档历史记录会记录您内容的每一次更改，以便您能够撤销错误、审核编辑或从任意时刻创建新草稿。
+
+本页将向您介绍 **历史** 扩展的安装、配置和常见任务。
+
+## 要求 [#requirements]
+
+<Accordions>
+    <Accordion title="1. 启用试用或订阅">
+        在您的账户中开始[免费试用](https://cloud.tiptap.dev/v2?trial=true)或[订阅 Start 套餐](https://cloud.tiptap.dev/v2/billing)。
+    </Accordion>
+    <Accordion title="2. 启动 Document Server">
+        在您的仪表板中 [添加环境](https://cloud.tiptap.dev/v2/configuration/document-server) 并配置您的 [文档服务器](https://cloud.tiptap.dev/v2/configuration/document-server)。
+    </Accordion>
+    <Accordion title="3. 从私有注册表安装">
+        要安装此扩展，请按照[设置指南](/docs/v2/guides/pro-extensions)在 Tiptap 的私有 npm 注册表中完成身份验证。
+    </Accordion>
+</Accordions>
+
+<Callout title="公开演示" type="warning">
+    编辑器内容在所有演示访问者之间共享。
+</Callout>
+
+<CodeDemo isPro path="/Extensions/CollaborationHistory" />
+
+
+## 访问私有注册表 [#access-the-private-registry]
+版本历史扩展发布在 Tiptap 的私有 npm 注册表中。按 [私有注册表指南](/docs/v2/guides/pro-extensions) 操作集成该扩展。如果您已经对您的 Tiptap 账户进行了身份验证，您可以直接跳转至 [#安装](#install)。
+
+## 安装 [#install]
+
+```bash
+
+npm install @tiptap-pro/extension-collaboration-history @hocuspocus/transformer
+
+```
+
+`@hocuspocus/transformer` 会将 Yjs 更新转换为 Tiptap JSON，并将 yjs 列为对等依赖。如果缺少该依赖，请运行 `npm install yjs`。
+
+## 设置 [#settings]
+
+| 设置  | 类型                   | 默认值    |
+| -------- | ---------------------- | ---------- |
+| provider | `TiptapCollabProvider` | `null`     |
+| onUpdate | `function`             | `() => {}` |
+
+## 自动版本控制 [#autoversioning]
+
+自动版本控制功能会在固定间隔自动创建文档的新版本。这确保您拥有全面的更改历史，而无需手动干预。
+
+您可以使用 `toggleVersioning` 命令切换此功能（默认禁用）。
+
+当您启用自动版本控制时，Tiptap 会在固定间隔（默认30秒，仅在文档发生更改时）创建新版本。这可能会创建许多版本，因此您可能想要增加间隔。 要自定义间隔，可以执行以下操作：
+
+```typescript
+// Set the interval (in seconds) between autoversions
+const ydoc = provider.configuration.document
+ydoc.getMap<number>('__tiptapcollab__config').set('intervalSeconds', 900)
+```
+
+## 恢复到某个版本 [#revert-to-a-version]
+
+当您恢复到以前的版本时：
+
+1. 如果有未保存的更改，Tiptap 会自动创建一个版本以保留这些更改。
+2. Tiptap 会在历史记录的顶部创建一个新版本，其内容来自您选择的版本。
+3. 所有用户可以从此新版本继续工作。
+
+请注意，恢复仅影响 ydoc 中的 `default` 片段。当您恢复 Tiptap 内容时，评论不会更改（除非您在 TiptapCollabProvider 中指定了不同的 `field`）。
+
+您可以集成 [比较快照](/docs/v2/collaboration/documents/snapshot-compare) 扩展以突出不同版本之间的差异，确保您选择正确的版本进行恢复。
+
+## 存储 [#storage]
+
+| 键               | 类型                   | 描述                                                                     |
+| ----------------- | ---------------------- | ------------------------------------------------------------------------------- |
+| currentVersion    | `number`               | 当前版本。                                                            |
+| lastSaved         | `Date`                 | 上次保存的时间戳                                                        |
+| latestVersion     | `number`               | 最新版本。                                                             |
+| provider          | `TiptapCollabProvider` | Collaboration provider 实例                                             |
+| status            | `string`               | provider 的状态，可以是 `connecting`、`connected` 或 `disconnected` |
+| synced            | `boolean`              | 版本历史是否已与服务器同步                                   |
+| versioningEnabled | `boolean`              | 是否已启用版本管理                                                           |
+| versions          | `array<Version>`       | 存储在历史记录中的版本数组。                           |
+
+## 命令 [#commands]
+
+| 命令          | 描述                                                                       |
+| ---------------- | --------------------------------------------------------------------------------- |
+| saveVersion      | 使用给定标题创建新版本                                          |
+| toggleVersioning | 切换此文档的自动版本管理功能                                         |
+| revertToVersion  | 还原到指定版本，可选择创建一个带可选标题的新还原版本 |
+
+## 示例 [#examples]
+
+### 基本设置 [#basic-setup]
+
+```js
+const provider = new TiptapCollabProvider({
+  // ...
+})
+
+const editor = new Editor({
+  // ...
+  extensions: [
+    // ...
+    CollabHistory.configure({
+      provider,
+    }),
+  ],
+})
+```
+
+### 存储版本更新 [#store-version-updates]
+
+在此示例中，我们检索版本更新的数据并将其保存到变量中。
+
+```js
+let currentVersion = 0
+let latestVersion = 0
+let autoversioningEnabled = false
+let versions = []
+
+const provider = new TiptapCollabProvider({
+  // ...
+})
+
+const editor = new Editor({
+  // ...
+  extensions: [
+    // ...
+    CollabHistory.configure({
+      provider,
+      onUpdate(payload) {
+        currentVersion = payload.currentVersion
+        latestVersion = payload.version
+        versions = payload.versions
+        autoversioningEnabled = payload.autoVersioning
+      },
+    }),
+  ],
+})
+```
+
+### 直接从存储访问版本数据 [#access-version-data-directly-from-storage]
+
+```js
+const provider = new TiptapCollabProvider({
+  // ...
+})
+
+const editor = new Editor({
+  // ...
+  extensions: [
+    // ...
+    CollabHistory.configure({
+      provider,
+    }),
+  ],
+})
+
+const latestVersion = editor.storage.collabHistory.latestVersion
+const currentVersion = editor.storage.collabHistory.currentVersion
+const versions = editor.storage.collabHistory.versions
+const autoversioningEnabled = editor.storage.collabHistory.versioningEnabled
+```
+
+### 手动创建新版本 [#create-a-new-version-manually]
+
+```js
+editor.commands.saveVersion('My new custom version')
+```
+
+### 切换文档的自动版本管理功能 [#toggle-autoversioning-on-document]
+
+```js
+editor.commands.toggleVersioning()
+```
+
+### 通过版本 ID 恢复 [#revert-with-version-id]
+
+```js
+editor.commands.revertToVersion(4)
+```
+
+### 使用自定义名称恢复版本 ID [#revert-with-version-id-with-custom-name]
+
+在此示例中，编辑器命令帮助您回到版本 4。当您使用此命令时，它将带您回到版本 4 的状态，并且还将此旧版本保存为一个新版本，称为“恢复到版本”。这样，您可以继续从版本 4 开始工作，但它现在作为最新版本保存。
+
+```js
+editor.commands.revertToVersion(4, 'Revert to version')
+```
+
+### 恢复、命名和备份 [#revert-name-and-back-up]
+
+在此示例中，当您恢复到文档的版本 4 时，编辑器会自动创建两个新版本。第一个新版本记录并保存您在恢复之前文档的状态，作为备份。第二个新版本将文档恢复到版本 4，允许您从这里继续作为新的起点。
+
+```js
+editor.commands.revertToVersion(4, 'Revert to version', 'Unversioned changes before revert')
+```
+
+### 为编辑器实现版本预览 [#implementing-version-previews-for-your-editor]
+
+上述示例直接修改文档，不提供仅限本地的版本预览。因此，您需要自行实现满足此需求的前端方案。可以使用 `TiptapCloudProvider` 的无状态消息系统向服务器请求特定版本。
+
+首先，附加一个监听器到提供程序：
+
+```js
+// Import the getPreviewContentFromVersionPayload helper function (refer to details below)
+import { watchPreviewContent } from '@tiptap-pro/extension-collaboration-history'
+
+// Configure the provider
+const provider = new TiptapCollabProvider({ ... })
+
+// Use the watchPreviewContent util function to watch for content changes on the provider
+const unbindWatchContent = watchPreviewContent(provider, content => {
+  // set your editors content
+  editor.commands.setContent(content)
+})
+```
+
+如果您想解绑监听器，可以调用返回的 `unbindWatchContent` 函数：
+
+```js
+const unbindWatchContent = watchPreviewContent(provider, (content) => {
+  // set your editors content
+  editor.commands.setContent(content)
+})
+
+// unwatch
+unbindWatchContent()
+```
+
+配置完成后，您可以按如下方式触发 `version.preview` 请求：
+
+```js
+// Define a function that sends a version.preview request to the provider
+const requestVersion = (version) => {
+  provider.sendStateless(
+    JSON.stringify({
+      action: 'version.preview',
+      // Include your version number here
+      version,
+    }),
+  )
+}
+
+// Trigger the request
+requestVersion(1)
+
+// You can then link this function to button clicks or other UI elements to trigger the request.
+```
+
+要超越预览并以可视化方式比较不同版本，[比较快照](/docs/v2/collaboration/documents/snapshot-compare) 扩展提供了一种简单的方法来查看编辑器中任意两个版本之间的差异。
+
+## 实用函数 [#utility-functions]
+
+### getPreviewContentFromVersionPayload
+
+此函数将来自协作提供程序的有效负载转换为 Tiptap JSON 内容。
+
+| 参数 | 描述                                          |
+| -------- | ---------------------------------------------------- |
+| payload  | 版本预览事件的 Hocuspocus 载荷 |
+| field    | 要解析的字段。默认值：`default`      |
+
+```js
+const myContent = getPreviewContentFromVersionPayload(payload, 'default')
+```
+
+### watchPreviewContent
+
+此函数在您的提供程序上设置一个观察者，监控必要的事件以响应版本内容的更改。它还返回一个新函数，您可以用来取消观察这些事件。
+
+| 参数 | 描述                                                                   |
+| -------- | ----------------------------------------------------------------------------- |
+| provider | Collaboration provider                                                    |
+| callback | 被调用的回调函数，参数为 Tiptap JSON 内容 |
+| field    | 监听的字段，默认为 `default`                                     |
+
+```js
+const unwatchContent = watchPreviewContent(provider, editor.commands.setContent, 'default')
+
+// unwatch the version preview content
+unwatchContent()
+```
+
+## 可能的提供程序有效负载 [#possible-provider-payloads]
+
+以下是可以从提供程序发送或接收的有效负载列表：
+
+### 外发 [#outgoing]
+
+#### `document.revert`
+
+请求将文档恢复到给定版本，带有可选的标题设置。
+
+```js
+provider.sendStateless(
+  JSON.stringify({
+    action: 'document.revert',
+    version: 1,
+    currentVersionName: 'Before reverting to version 1',
+    newVersionName: 'Revert to version 1',
+  }),
+)
+```
+
+#### `version.create`
+
+创建新版本，标题可选。
+
+```js
+this.options.provider.sendStateless(
+  JSON.stringify({ action: 'version.create', name: 'My custom version' }),
+)
+```
+
+### 内发 [#incoming]
+
+#### `saved`
+
+此无状态消息可用于获取上次保存的时间戳。
+
+```js
+provider.on('stateless', (data) => {
+  const payload = JSON.parse(data.payload)
+
+  if (payload.action === 'saved') {
+    const lastSaved = new Date()
+  }
+})
+```
+
+#### `version.created`
+
+此无状态消息包含新建版本的信息。
+
+```js
+provider.on('stateless', (data) => {
+  const payload = JSON.parse(data.payload)
+
+  if (payload.action === 'version.created') {
+    const latestVersion = payload.version
+    const currentVersion = payload.version
+  }
+})
+```
+
+#### `document.reverted`
+
+此无状态消息包含有关文档恢复的信息。
+
+```js
+provider.on('stateless', (data) => {
+  const payload = JSON.parse(data.payload)
+
+  if (payload.action === 'document.reverted') {
+    const currentVersion = payload.version
+  }
+})
+```

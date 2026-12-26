@@ -1,0 +1,116 @@
+---
+title: 页面颜色
+description: 为整份文档或某一节设置纸张颜色、文本颜色和强调色，并在 CSS 中使用强调色。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 页面颜色 | Tiptap Pages 文档
+  description: 为整份文档或某一节设置纸张颜色、文本颜色和强调色，并在 CSS 中使用强调色。
+  category: 页面
+---
+
+<Intro>
+为整份文档或某一节的纸张和文本设置颜色。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationPageColors" caption={<>在此演示中，为文档选择纸张颜色，再为其中一节单独设置颜色。</>} />
+
+## 纸张和文本颜色 [#paper-and-text-color]
+
+要为所有页面设置颜色，请将包含三种颜色的 `theme` 传入 `setPageSetup()`：
+
+```ts
+editor.commands.setPageSetup({
+  theme: { page: '#fdf6e3', text: '#3b2f2a', accent: '#b5341c' },
+})
+```
+
+强调色供[您的 CSS](#accent-color-in-css) 使用。请用十六进制值或 `null` 表示每种颜色。值为 `null` 时，Pages 会使用 `setup` 选项中的颜色，如果选项中没有颜色，则不设置颜色。传入其他值（例如 `'red'`）时，命令不会进行任何更改。如果纸张为深色且 `text` 为 `null`，Pages 会以白色显示文本。
+
+此命令会将颜色与页面大小和页边距一起保存在文档中。它会替换每一[节](#one-section)的颜色。在[无分页](/docs/pages/layout/page-format#pageless)编辑器中，此命令会开启分页。
+
+对于取色器，请读取当前颜色，仅更改其中一种：
+
+```ts
+function setPaperColor(page: string) {
+  const theme = editor.storage.pagination.engine?.getSections()[0]?.setup.theme
+
+  if (theme) {
+    editor.commands.setPageSetup({ theme: { ...theme, page } })
+  }
+}
+
+setPaperColor('#eef4ef')
+```
+
+浏览器打印时会略过纸张颜色。要打印纸张颜色，请参阅[打印](/docs/pages/layout/printing-and-pdf#colors)。
+
+## 单个节 [#one-section]
+
+[节](/docs/pages/layout/sections)是文档中有独立页面设置的部分。要只为光标所在的节设置颜色，请调用 `setSectionSetup()`：
+
+```ts
+const { engine } = editor.storage.pagination
+
+if (engine) {
+  editor.commands.setSectionSetup(engine.getActiveSectionIndex(), {
+    theme: { page: '#eef4ef', text: '#3b2f2a', accent: '#1f6b45' },
+  })
+}
+```
+
+第一节存储文档的颜色。要更改这些颜色并保留其他节的颜色，请传入索引 `0`。如果某一节的某种颜色与文档相同，Pages 会随文档一起更改该节的这种颜色。
+
+要让某一节的颜色重新随文档变化，请为它设置与第一节相同的颜色：
+
+```ts
+const { engine } = editor.storage.pagination
+const theme = engine?.getSections()[0]?.setup.theme
+
+if (engine && theme) {
+  editor.commands.setSectionSetup(engine.getActiveSectionIndex(), { theme })
+}
+```
+
+## 不设置颜色 [#no-color]
+
+要移除所有页面的颜色，请传入默认主题：
+
+```ts
+import { DEFAULT_PAGE_THEME } from '@tiptap-pro/extension-pagination'
+
+editor.commands.setPageSetup({ theme: DEFAULT_PAGE_THEME })
+```
+
+如果 `setup` 选项设置了颜色，页面会重新显示这些颜色。要使用白纸黑字，请改为传入 `{ page: '#ffffff', text: '#000000', accent: '#000000' }`。
+
+## 应用的默认颜色 [#default-colors-for-your-app]
+
+对于未保存颜色的文档，请在选项中设置应用的颜色：
+
+```ts
+import { pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+
+Pagination.configure({
+  setup: pageSetup('A4', {
+    theme: { page: '#fdf6e3', text: '#3b2f2a', accent: '#b5341c' },
+  }),
+})
+```
+
+Pages 不会保存这些颜色，因此在其他编辑器或导出结果中看不到它们。要保存这些颜色，请[将页面设置写入新文档](/docs/pages/layout/page-format#new-documents)。
+
+## 在 CSS 中使用强调色 [#accent-color-in-css]
+
+Pages 会在各节的页面上将该节的强调色设为 CSS 变量。要用它为标题着色，请将以下内容添加到 CSS 中：
+
+```css
+.my-editor .tiptap :is(h1, h2) {
+  color: var(--tt-page-accent, inherit);
+}
+```
+
+将 `.my-editor` 替换为编辑器外层元素的类名。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/layout/page-colors/README.md. Change it there: the next sync overwrites edits made here. */}

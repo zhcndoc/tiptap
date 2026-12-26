@@ -1,0 +1,130 @@
+---
+title: 编辑文档
+meta:
+  title: 编辑文档 | Tiptap AI 工具包
+  description: 以文本、HTML 或 JSON 格式插入并流式传输 AI 生成的内容。包含用于用户审批工作流的审核选项。
+  category: AI 工具包
+---
+
+AI 工具包提供了以不同格式编辑文档的方法。
+
+## `insertText`
+
+在编辑器中插入纯文本。
+
+### 参数 [#parameters]
+
+- `content` (`string`): 要插入的文本
+- `options?` (`InsertTextOptions`): `insertText` 方法的选项
+  - `position?` (`Range | number`): 插入位置。`Range`（`{ from, to }`）会替换该范围；`number` 会在该位置插入。默认：整个文档范围。
+  - `reviewOptions?` ([`ReviewOptions`](/docs/ai/ai-toolkit/client/api-reference/review-options)): 控制预览/审查行为。[查看可用选项](/docs/ai/ai-toolkit/client/api-reference/review-options)。
+
+### 返回 [#returns]
+
+`void`
+
+### 示例 [#example]
+
+```ts
+// Replace the entire document and show review markers
+toolkit.insertText('AI content', { reviewOptions: { mode: 'review' } })
+```
+
+## `insertHtml`
+
+在编辑器中插入 HTML。
+
+### 参数 [#parameters-1]
+
+- `content` (`string`): 要插入的 HTML
+- `options?` (`InsertHtmlOptions`): `insertHtml` 方法的选项
+  - `position?` (`Range | number`): 插入位置。`Range`（`{ from, to }`）会替换该范围；`number` 会在该位置插入。默认：整个文档范围。
+  - `reviewOptions?` ([`ReviewOptions`](/docs/ai/ai-toolkit/client/api-reference/review-options)): 控制预览/审阅行为。[查看可用选项](/docs/ai/ai-toolkit/client/api-reference/review-options)。
+
+### 返回 [#returns-1]
+
+`void`
+
+### 示例 [#example-1]
+
+```ts
+// Insert a paragraph at the end of the document
+toolkit.insertHtml('<p>AI paragraph</p>', { position: editor.state.doc.content.size })
+```
+
+## `insertJson`
+
+在编辑器中插入 ProseMirror JSON。
+
+### 参数 [#parameters-2]
+
+- `content` (`any`): ProseMirror JSON 节点或片段
+- `options?` (`InsertJsonOptions`): `insertJson` 方法的选项
+  - `position?` (`Range | number`): 插入位置。`Range`（`{ from, to }`）会替换该范围；`number` 会在该位置插入。默认：整个文档范围。
+  - `reviewOptions?` ([`ReviewOptions`](/docs/ai/ai-toolkit/client/api-reference/review-options)): 控制预览/审阅行为。[查看可用选项](/docs/ai/ai-toolkit/client/api-reference/review-options)。
+
+### 返回 [#returns-2]
+
+`void`
+
+### 示例 [#example-2]
+
+```ts
+// 插入一个段落节点
+toolkit.insertJson({ type: 'paragraph', content: [{ type: 'text', text: 'AI' }] })
+```
+
+## `streamText`
+
+实时将纯文本内容流式插入编辑器。
+
+### 参数 [#parameters-3]
+
+- `stream` (`AsyncIterable<string | Uint8Array>`): 文本内容流。它可以是任何实现了 [Async Iterable 协议](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Iteration_protocols#the_async_iterator_and_async_iterable_protocols) 的对象，例如 [生成器](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Iterators_and_generators)。
+- `options?` (`StreamTextOptions`): `streamText` 方法的选项
+  - `position?` (`Range | number`): 插入位置。`Range`（`{ from, to }`）会替换该范围；`number` 会在该位置插入。默认值：整个文档范围。
+  - `reviewOptions?` ([`ReviewOptions`](/docs/ai/ai-toolkit/client/api-reference/review-options)): 控制预览/审阅行为。[查看可用选项](/docs/ai/ai-toolkit/client/api-reference/review-options)。
+  - `checkChunkForError?` (`(status: { chunk: string; content: string; range: Range }) => boolean`): 用于检查分块是否包含错误的函数。如果分块包含错误，则返回 `true`，否则返回 `false`。如果返回 `true`，流将停止并抛出 `StreamingChunkCheckFailedError`。
+  - `onError?` (`(event: { error: unknown; chunk: string; content: string; range: Range }) => void`): 用于处理流式传输过程中发生的错误的函数。
+  - `onChunkInserted?` (`(event: { chunk: string; content: string; range: Range }) => void`): 用于处理分块被流式插入时的函数。在分块插入编辑器后调用。
+
+### 返回 [#returns-3]
+
+`Promise<void>`：流式传输完成时解析的 Promise。
+
+### 示例 [#example-3]
+
+```ts
+const response = await fetch('/api/generate-text')
+// API 返回一个文本内容流
+const stream = response.body
+
+toolkit.streamText(stream)
+```
+
+## `streamHtml`
+
+实时将 HTML 内容流式插入编辑器。
+
+### 参数 [#parameters-4]
+
+- `stream` (`AsyncIterable<string | Uint8Array> | ReadableStream<string | Uint8Array>`): HTML 内容流。它可以是任何实现了 [Async Iterable protocol](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Iteration_protocols#the_async_iterator_and_async_iterable_protocols) 的对象，例如 [ReadableStream](https://developer.mozilla.org/en-US/docs/Web/API/ReadableStream) 或 [generator](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Iterators_and_generators)。
+- `options?` (`StreamHtmlOptions`): `streamHtml` 方法的选项
+  - `position?` (`Range | number`): 插入位置。`Range`（`{ from, to }`）会替换该范围；`number` 则在该位置插入。默认值：整个文档范围。
+  - `reviewOptions?` ([`ReviewOptions`](/docs/ai/ai-toolkit/client/api-reference/review-options)): 控制预览/审阅行为。[查看可用选项](/docs/ai/ai-toolkit/client/api-reference/review-options)。
+  - `checkChunkForError?` (`(status: { chunk: string; content: string; range: Range }) => boolean`): 用于检查块是否包含错误的函数。如果块包含错误则返回 `true`，否则返回 `false`。如果为 `true`，流将停止并抛出 `StreamingChunkCheckFailedError`。
+  - `onError?` (`(event: { error: unknown; chunk: string; content: string; range: Range }) => void`): 用于处理流式传输过程中发生错误的函数。
+  - `onChunkInserted?` (`(event: { chunk: string; content: string; range: Range }) => void`): 用于处理块被流式插入时的函数。在块插入编辑器后调用。
+
+### 返回 [#returns-4]
+
+`Promise<void>`：流式传输完成时解析的 Promise。
+
+### 示例 [#example-4]
+
+```ts
+const response = await fetch('/api/generate-html')
+// API 返回一个 HTML 内容流
+const stream = response.body
+toolkit.streamHtml(stream)
+```

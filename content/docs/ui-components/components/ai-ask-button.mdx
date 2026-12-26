@@ -1,0 +1,252 @@
+---
+title: AI 问答按钮
+meta:
+  title: AI 问答按钮 | Tiptap UI 组件
+  description: 使用 AI 技术的按钮，用于触发所选文本的智能内容生成和编辑。更多内容请参阅文档。
+  category: UI 组件
+component:
+  name: AI 问答按钮
+  description: 添加一个按钮，用于触发所选文本的 AI 驱动内容生成和编辑。
+  type: component
+  isFree: false
+  isCloud: true
+  isOpen: false
+  isNew: false
+  icon: Sparkles
+tags:
+  - type: start
+---
+
+
+一个完全无障碍的 AI 驱动按钮，适用于 Tiptap 编辑器。支持键盘快捷键和灵活的自定义选项，可对选中文本触发智能内容生成和编辑。
+
+<Callout title="集成" type="info">
+  AI 问答按钮需要在你的 Tiptap 编辑器中安装 `ai-menu` 和 `ui-state-extension`。要查看演示，请访问 [Ai 菜单](/docs/ui-components/components/ai-menu)。
+</Callout>
+
+## 安装 [#installation]
+
+通过 Tiptap CLI 添加该组件：
+
+```bash
+npx @tiptap/cli@latest add ai-ask-button ai-menu
+```
+
+## 组件 [#components]
+
+### `<AiAskButton />` [#lessaiaskbutton-greater]
+
+预构建的 React 组件，用于触发所选内容的 AI 辅助。
+
+#### 使用方法 [#usage]
+
+```tsx
+import { EditorContent, EditorContext, useEditor } from '@tiptap/react'
+import { StarterKit } from '@tiptap/starter-kit'
+import { Ai } from '@tiptap-pro/extension-ai'
+import { AiMenu } from '@/components/tiptap-ui/ai-menu'
+import { AiAskButton } from '@/components/tiptap-ui/ai-ask-button'
+import { UiState } from '@/components/tiptap-extension/ui-state-extension'
+
+export default function MyEditor({ appId, token }: { appId: string; token: string }) {
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [
+      StarterKit,
+      UiState,
+      Ai.configure({
+        appId,
+        token,
+        autocompletion: false,
+        showDecorations: true,
+        onLoading: (context) => {
+          context.editor.commands.aiGenerationSetIsLoading(true)
+          context.editor.commands.aiGenerationHasMessage(false)
+        },
+        onSuccess: (context) => {
+          context.editor.commands.aiGenerationSetIsLoading(false)
+          context.editor.commands.aiGenerationHasMessage(!!context.response)
+        },
+      }),
+    ],
+    content: `
+      <p>Select some text and click the AI button to get intelligent suggestions and improvements.</p>
+      <p>The AI can help improve writing, fix grammar, translate, and much more!</p>
+    `,
+  })
+
+  return (
+    <EditorContext.Provider value={{ editor }}>
+      <AiAskButton
+        editor={editor}
+        text="Ask AI"
+        hideWhenUnavailable={true}
+        showShortcut={true}
+        onAiAsked={() => console.log('AI assistance triggered!')}
+      />
+
+      <EditorContent editor={editor} role="presentation" />
+      <AiMenu />
+    </EditorContext.Provider>
+  )
+}
+```
+
+#### 参数 [#props]
+
+| 名称                  | 类型             | 默认值     | 描述                                         |
+| --------------------- | ---------------- | ----------- | --------------------------------------------------- |
+| `editor`              | `Editor \| null` | `undefined` | Tiptap 编辑器实例                          |
+| `text`                | `string`         | `undefined` | 按钮上的可选文本标签                  |
+| `hideWhenUnavailable` | `boolean`        | `false`     | 当 AI 功能不可用时隐藏按钮 |
+| `onAiAsked`           | `() => void`     | `undefined` | 在触发 AI 辅助后调用的回调函数     |
+| `showShortcut`        | `boolean`        | `false`     | 显示键盘快捷键徽章（Cmd/Ctrl + J）      |
+
+## 钩子 [#hooks]
+
+### `useAiAsk()`
+
+一个自定义钩子，用于构建你自己的 AI 问答按钮，支持完全控制渲染和行为。
+
+#### 使用方法 [#usage-1]
+
+```tsx
+import { useAiAsk } from '@/components/tiptap-ui/ai-ask-button'
+
+function MyAiAskButton() {
+  const { isVisible, canAiAsk, handleAiAsk, label, shortcutKeys, Icon } = useAiAsk({
+    editor: myEditor,
+    hideWhenUnavailable: true,
+    onAiAsked: () => console.log('AI 辅助请求已发送！'),
+  })
+
+  if (!isVisible) return null
+
+  return (
+    <button
+      onClick={handleAiAsk}
+      disabled={!canAiAsk}
+      aria-label={label}
+      title={`${label} (${shortcutKeys})`}
+    >
+      <Icon />
+      {label}
+    </button>
+  )
+}
+```
+
+#### 参数 [#props-1]
+
+| 名称                  | 类型             | 默认值     | 描述                                     |
+| --------------------- | ---------------- | ----------- | ----------------------------------------------- |
+| `editor`              | `Editor \| null` | `undefined` | Tiptap 编辑器实例                      |
+| `hideWhenUnavailable` | `boolean`        | `false`     | 当 AI 功能不可用时隐藏按钮 |
+| `onAiAsked`           | `() => void`     | `undefined` | 触发 AI 辅助后调用的回调函数   |
+
+#### 返回值 [#return-values]
+
+| 名称           | 类型            | 描述                                 |
+| -------------- | --------------- | ------------------------------------------- |
+| `isVisible`    | `boolean`       | 按钮是否应该渲染       |
+| `canAiAsk`     | `boolean`       | 当前能否触发 AI 辅助 |
+| `handleAiAsk`  | `() => boolean` | 触发 AI 辅助的函数           |
+| `label`        | `string`        | 按钮的无障碍标签文本        |
+| `shortcutKeys` | `string`        | 键盘快捷键（Cmd/Ctrl + J）            |
+| `Icon`         | `React.FC`      | AI 问答按钮的图标组件        |
+
+## 工具函数 [#utilities]
+
+### `canPerformAiAsk(editor)`
+
+检查当前编辑器状态是否能触发 AI 辅助。
+
+```tsx
+import { canPerformAiAsk } from '@/components/tiptap-ui/ai-ask-button'
+
+const canTriggerAi = canPerformAiAsk(editor)
+if (canTriggerAi) {
+  console.log('当前选择支持 AI 辅助')
+}
+```
+
+#### 参数 [#parameters]
+
+| 名称     | 类型             | 描述                |
+| -------- | ---------------- | -------------------------- |
+| `editor` | `Editor \| null` | Tiptap 编辑器实例 |
+
+#### 返回值 [#returns]
+
+`boolean` - 当前选区是否支持执行 AI 辅助。
+
+### `shouldShowButton(props)`
+
+根据编辑器状态和配置判断是否显示 AI 问答按钮。
+
+```tsx
+import { shouldShowButton } from '@/components/tiptap-ui/ai-ask-button'
+
+const isVisible = shouldShowButton({
+  editor: myEditor,
+  hideWhenUnavailable: true,
+})
+```
+
+#### 参数 [#parameters-1]
+
+| 名称                        | 类型             | 描述                                      |
+| --------------------------- | ---------------- | ------------------------------------------------ |
+| `props.editor`              | `Editor \| null` | Tiptap 编辑器实例                       |
+| `props.hideWhenUnavailable` | `boolean`        | AI 功能不可用时是否隐藏按钮 |
+
+#### 返回值 [#returns-1]
+
+`boolean` - 是否应该显示按钮。
+
+## 行为与限制 [#behavior-and-constraints]
+
+### 选区要求 [#selection-requirements]
+
+AI 问答按钮针对文本选区，具有以下要求：
+
+- **需要文本选区**：仅当选中文本时按钮才激活
+- **支持的内容类型**：段落、标题、列表及大多数文本内容
+- **排除的内容类型**：
+  - 图片和图片上传
+  - 代码块
+  - 水平分隔线
+  - 空选区
+
+## 键盘快捷键 [#keyboard-shortcuts]
+
+AI 问答按钮支持以下快捷键：
+
+- **Cmd/Ctrl + J**：触发所选内容的 AI 辅助
+
+使用 `<AiAskButton />` 组件或 `useAiAsk()` 钩子时，快捷键会自动注册，只在以下条件下有效：
+
+- 按钮可见
+- 当前选区可触发 AI 辅助
+- 编辑器获得焦点且可编辑
+
+## 需求 [#requirements]
+
+### 依赖 [#dependencies]
+
+- `@tiptap/react` - Tiptap React 核心集成
+- `@tiptap-pro/extension-ai` - 内容生成的 AI 扩展
+- `react-hotkeys-hook` - 键盘快捷键管理
+
+### 扩展 [#extensions]
+
+- `ui-state-extension` - 管理 AI 操作的 UI 状态（推荐）
+- 以下之一：`@tiptap-pro/extension-ai` 或自定义的 `aiGeneration` 扩展
+
+### 相关组件 [#referenced-components]
+
+- `use-tiptap-editor`（钩子）
+- `button`（基础组件）
+- `badge`（基础组件）
+- `tiptap-utils`（库）
+- `ai-sparkles-icon`（图标）

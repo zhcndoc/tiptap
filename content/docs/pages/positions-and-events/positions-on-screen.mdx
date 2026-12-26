@@ -1,0 +1,80 @@
+---
+title: 屏幕上的位置
+description: 在文本旁放置弹窗，查找鼠标下方的文本，并获取绘制节点的元素。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 屏幕上的位置 | Tiptap Pages 文档
+  description: 在文本旁放置弹窗，查找鼠标下方的文本，并获取绘制节点的元素。
+  category: 页面
+---
+
+<Intro>
+在搜索匹配项旁放置弹窗、查找鼠标下方的文本或为表格绘制边框。本页函数使用文档中的位置，与[分页视图](/docs/pages/positions-and-events)中的位置不同。
+</Intro>
+
+## 放置弹窗 [#place-a-popup]
+
+要将弹窗放在某个位置下方，请查询该位置在浏览器窗口中的坐标：
+
+```ts
+import type { Editor } from '@tiptap/core'
+
+function placePopup(editor: Editor, popup: HTMLElement, position: number) {
+  const coords = editor.storage.pagination.engine?.coordsAtSourcePosition(position)
+
+  // The position is gone, or its page is too far away to be drawn
+  popup.hidden = !coords
+
+  if (coords) {
+    popup.style.position = 'fixed'
+    popup.style.left = `${coords.left}px`
+    popup.style.top = `${coords.bottom + 4}px`
+  }
+}
+```
+
+将弹窗添加到 `document.body`。请在 `onChange` 中以及用户滚动时再次调用此函数。编辑后，请先重新查找位置，因为用户可能更改了该位置之前的文本。
+
+对于分页视图中的位置，例如 `editor.state.selection.from`，请改用 `editor.view.coordsAtPos()`。
+
+## 鼠标下方的位置 [#position-under-the-mouse]
+
+要了解用户点击了什么，请在 `editor.view.dom` 上的 `click` 监听器中调用：
+
+```ts
+import type { Editor } from '@tiptap/core'
+
+function textUnderMouse(editor: Editor, event: MouseEvent) {
+  const { engine } = editor.storage.pagination
+  const found = engine?.sourcePositionAtCoords({ left: event.clientX, top: event.clientY })
+
+  // Nothing of the document is here, such as in a header or between two pages
+  if (!engine || !found) {
+    return null
+  }
+
+  const { parent } = engine.getSourceState().doc.resolve(found.pos)
+
+  // A click beside the text finds a place between two blocks
+  return parent.isTextblock ? parent.textContent : null
+}
+```
+
+要用 `insertContentAt()` 等命令在此处插入内容，请从 `editor.view.posAtCoords()` 获取位置。Tiptap 自带的命令[需要分页视图中的位置](/docs/pages/positions-and-events/writing)。
+
+## 节点的元素 [#element-of-a-node]
+
+要为表格或图像绘制边框，请获取渲染它的元素。`position` 是紧靠节点之前的位置：
+
+```ts
+const elements = editor.storage.pagination.engine?.domsOfSourceNode(position) ?? []
+const boxes = elements.map(element => element.getBoundingClientRect())
+```
+
+当节点跨页拆分时，列表会为每一页包含一个元素。如果编辑器尚未渲染节点所在的页面，列表为空。
+
+请勿更改这些元素，因为编辑器可能会移除您添加的类和样式。要设置节点的样式，请使用[装饰](https://prosemirror.net/docs/guide/#view.decorations)。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/positions-and-events/positions-on-screen.md. Change it there: the next sync overwrites edits made here. */}

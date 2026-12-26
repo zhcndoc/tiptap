@@ -1,0 +1,42 @@
+---
+title: '构建审阅侧边栏'
+description: '使用引用查询和订阅，让审阅侧边栏保持最新状态。'
+meta:
+  title: '构建审阅侧边栏 | Tiptap Smart Citations 文档'
+  description: '使用引用查询和订阅，让审阅侧边栏保持最新状态。'
+  category: Smart Citations
+---
+
+基于[已配置 Smart Citations 的编辑器](/docs/citations/getting-started/install)渲染审阅队列，引用发生变化时刷新队列。侧边栏卸载时，请调用返回的取消订阅函数。
+
+在 [Smart Citations 演示](/docs/citations/getting-started/overview)中试用侧边栏。使用**显示引用**筛选列表，然后打开一条引用，跳转到相应位置并查看可用的审阅操作。
+
+```ts
+import type { Editor } from '@tiptap/core'
+import { getCitation, getCitations, subscribeCitations } from '@tiptap-pro/extension-smart-citations'
+import type { Citation } from '@tiptap-pro/extension-smart-citations'
+
+function watchReviewQueue(editor: Editor, render: (citations: readonly Citation[]) => void) {
+  const refresh = () => render(getCitations({ editor, filter: { status: 'invalid' } }))
+  refresh()
+  return subscribeCitations({ editor, listener: refresh })
+}
+
+function goToCitation(editor: Editor, id: string) {
+  const citation = getCitation({ editor, id })
+  const range = citation?.ranges[0]
+  if (!citation || !range) return
+
+  const chain = editor.chain().focus()
+  if (citation.kind === 'node') {
+    chain.setNodeSelection(range.from)
+  } else {
+    chain.setTextSelection(range)
+  }
+  chain.scrollIntoView().run()
+}
+```
+
+在每一行保留引用 ID。多条引用可能共用一个来源 ID。将引用 ID 传给 `goToCitation` 和[审阅命令](/docs/citations/api-reference/commands)。编辑可能移动或移除引用，因此请在点击时重新读取范围。该示例跳转到第一个仍然存在的范围。
+
+使用[引用点击事件](/docs/citations/guides/rendering)，在用户点击引用时打开相应的审阅项。

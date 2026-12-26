@@ -1,0 +1,55 @@
+---
+title: '引用命令'
+description: '通过编辑器命令创建、批准、还原或移除引用。'
+meta:
+  title: '引用命令 | Tiptap Smart Citations 文档'
+  description: '通过编辑器命令创建、批准、还原或移除引用。'
+  category: Smart Citations
+---
+
+在[已配置的编辑器](/docs/citations/getting-started/install)上运行这些命令。命令成功时返回 `true`。遇到预期内的失败时，文档保持不变，命令返回 `false`，如已配置 `onError` 则会调用它。使用 `editor.can()` 可在不编辑文档、不调用 `onError` 的情况下执行校验。有关恢复步骤，请参阅[错误码](/docs/citations/api-reference/errors)。
+
+## createCitation
+
+将来源关联到选中文本、选中节点或指定位置的节点。该命令会记录初始确认的引用信息和创建者。
+
+```ts
+editor.commands.createCitation({ sourceId: 'manual' })
+```
+
+| `CreateCitationOptions` 中的字段 | 类型 | 描述 |
+| --- | --- | --- |
+| `sourceId` | `string` | 必填。已配置的来源集合中的一个 ID。 |
+| `position` | `number` | 可选。紧邻节点之前的 ProseMirror 位置。优先于当前选区。 |
+
+来源未知、不支持选区或位置、受到模式限制或用户无效时，返回 `false`。
+
+## approveCitation
+
+确认当前文本和来源修订版本，并记录批准人。传入从[查询](/docs/citations/api-reference/queries)获得的引用 ID，例如审阅界面中所选项目的 `id`。
+
+```ts
+editor.commands.approveCitation(citation.id)
+```
+
+引用未知、来源缺失或用户无效时，返回 `false`。
+
+## revertCitation
+
+还原行内引用中上次确认的文本，并重新评估受影响的引用。已确认的来源修订版本保持不变。
+
+```ts
+editor.commands.revertCitation(citation.id)
+```
+
+引用未知、引用对象为节点、不支持还原、受到模式限制或用户无效时，返回 `false`。如果更改只影响硬换行并触发了 `textChanged`，也会返回 `false`。请先直接编辑换行符，再重新审阅。
+
+## removeCitation
+
+移除一条引用，保留被引用的内容、来源及其他引用。
+
+```ts
+editor.commands.removeCitation(citation.id)
+```
+
+如果引用已不存在，则返回 `false`。

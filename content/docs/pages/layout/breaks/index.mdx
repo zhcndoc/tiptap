@@ -1,0 +1,98 @@
+---
+title: 分隔符
+description: 插入分页符让文本从新的一页开始，移除分页符，将表格分到两页上，并翻译分隔符标签。
+keywords:
+  - page break
+  - new page
+  - column break
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 分隔符 | Tiptap Pages 文档
+  description: 插入分页符让文本从新的一页开始，移除分页符，将表格分到两页上，并翻译分隔符标签。
+  category: 页面
+---
+
+<Intro>
+通过工具栏按钮或键盘快捷键，让章节或附录从新的一页开始。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationBreaks" caption={<>在此演示中，将光标放在标题前并插入分页符。然后切换到无分页模式（Pageless），查看分隔符的位置。</>} />
+
+## 如何选择分隔符 [#which-break-to-use]
+
+| 目标                                                                               | 插入                                                   | 使用                   |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------- |
+| 让文本从新的一页开始                                                     | [分页符](#start-on-a-new-page)                       | `insertPageBreak()`    |
+| 让文本接着排到下一栏，只有一栏时排到下一页      | [分栏符](/docs/pages/layout/section-columns#next-column) | `insertColumnBreak()`  |
+| 更改后续文本的纸张、页边距、分栏、页眉或页码 | [分节符](/docs/pages/layout/sections)                   | `insertSectionBreak()` |
+
+## 另起一页 [#start-on-a-new-page]
+
+要将光标后的文本移到新的一页，请在按钮中调用：
+
+```ts
+editor.chain().focus().insertPageBreak().run()
+```
+
+Mac 上的快捷键为 Cmd+Enter，其他平台为 Ctrl+Enter。与输入文字一样，插入分隔符也会替换选中的文本。
+
+## 移除分页符 [#remove-a-page-break]
+
+用户将光标放在分页符之后的文本开头，然后按 Backspace。
+
+如果分页符位于段落中间，且光标紧跟其后，也可以通过代码将其移除：
+
+```ts
+editor.chain().focus().removePageBreak().run()
+```
+
+如果分页符位于标题前或两个段落之间，该命令会因找不到分页符而返回 `false`。因此，请为用户提供按钮以外的移除方式。
+
+## 表格 [#tables]
+
+光标位于表格中时，`insertPageBreak()` 会在光标所在行之前拆分表格。该行将成为新页面上第二张表格的首行，原表头行不会重复出现。光标位于首行时，命令会在表格之前插入分页符。
+
+用户之后移除分页符时，两张表格仍然分开。只有撤销操作才能将它们重新合并。
+
+<Callout title="拆分共享表格可能导致文本丢失。" type="warning">
+如果此时其他用户正在拆分点下方输入文字，他们输入的文本可能会丢失。请在没有其他人编辑表格时插入分页符。
+</Callout>
+
+## 分隔符未生效 [#a-break-has-no-effect]
+
+代码块、页眉和页脚中不能包含分页符。要在这些位置禁用按钮，请检查 `editor.can().insertPageBreak()`。
+
+文档中的以下位置可以包含分页符，但 Pages 不会为其另起一页：
+
+- 表格单元格中，且分页符来自加载的内容
+- 即将推出的[分栏布局](/docs/pages/extension-behavior/columns)中，该布局会并排放置块
+- 页底的脚注中
+- 收起的[详情区域](/docs/pages/extension-behavior/details)中，直到该区域被展开
+- [禁止跨页拆分](/docs/pages/extension-behavior/custom-nodes/layout-rules)的节点中间
+
+在分栏布局和脚注中，`insertPageBreak()` 和 `insertColumnBreak()` 仍会添加分隔符并返回 `true`，`editor.can()` 也会返回相同的值。要在这些位置禁用按钮，请用 `editor.isActive('columnLayout')` 和 `editor.isActive('footnote', { placement: 'footnote' })` 检查光标的位置。
+
+## 使用其他语言的标签 [#labels-in-another-language]
+
+在[无分页](/docs/pages/layout/page-format#pageless)编辑器中，文档显示为一栏，Pages 会将每个分隔符显示为一条带有英文标签的线。要翻译标签，请设置 `breakLabels`：
+
+```ts
+Pagination.configure({
+  setup: pageSetup('A4'),
+  breakLabels: {
+    page: 'Seitenumbruch',
+    region: 'Spaltenumbruch',
+    sectionNextPage: 'Abschnittsumbruch (Nächste Seite)',
+    sectionContinuous: 'Abschnittsumbruch (Fortlaufend)',
+    sectionEvenPage: 'Abschnittsumbruch (Gerade Seite)',
+    sectionOddPage: 'Abschnittsumbruch (Ungerade Seite)',
+    sectionColumns: '{section} · {count} Spalten',
+  },
+})
+```
+
+对于分为多栏的节，`{section}` 会替换为分节符的标签，`{count}` 会替换为栏数。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/layout/breaks/README.md. Change it there: the next sync overwrites edits made here. */}

@@ -1,0 +1,594 @@
+---
+title: 拖拽手柄扩展
+keywords: [block handle, grip, drag and drop, dnd]
+extension:
+  name: 拖拽手柄
+  link: https://github.com/ueberdosis/tiptap/tree/main/packages/extension-drag-handle
+  description: '你是否曾经想在编辑器中拖拽节点？好吧，我们也想——所以这里有一个扩展。'
+  type: extension
+  icon: GripVertical
+  group: menus
+  package: '@tiptap/extension-drag-handle'
+tags:
+  - type: image
+    src: https://img.shields.io/npm/v/@tiptap/extension-drag-handle.svg?label=version
+    url: https://www.npmjs.com/package/@tiptap/extension-drag-handle
+    label: 版本
+  - type: image
+    src: https://img.shields.io/npm/dm/@tiptap/extension-drag-handle.svg
+    url: https://npmcharts.com/compare/@tiptap/extension-drag-handle?minimal=true
+    label: 下载量
+meta:
+  category: 编辑器
+  title: 拖拽手柄扩展 | Tiptap 编辑器文档
+  description: 使用拖拽手柄扩展在你的 Tiptap 编辑器中启用节点拖拽功能。可在文档中学习如何配置！
+---
+
+
+你是否曾经想在你的编辑器中拖拽节点？我们也是——因此这里有一个扩展来实现它。
+
+`DragHandle` 扩展允许你轻松地处理编辑器中的节点拖拽。你可以定义自定义渲染函数、位置等。
+
+<CodeDemo path="/Extensions/DragHandle" />
+
+## 安装 [#install]
+
+```bash
+npm install @tiptap/extension-drag-handle
+```
+
+## 设置 [#settings]
+
+### render
+
+渲染使用 floating-ui/dom 包定位的元素。该元素将在拖拽节点时作为手柄显示。
+
+```js
+DragHandle.configure({
+  render: () => {
+    const element = document.createElement('div')
+
+    // 用于 CSS 插入图标的钩子
+    element.classList.add('custom-drag-handle')
+
+    return element
+  },
+})
+```
+
+### computePositionConfig
+
+拖拽手柄位置计算的配置，使用 floating-ui/dom 包。你可以传入 [floating-ui 文档](https://floating-ui.com/docs/computePosition) 中的任意选项。
+
+默认值：`{ placement: 'left-start', strategy: 'absolute' }`
+
+```js
+DragHandle.configure({
+  computePositionConfig: {
+    placement: 'left',
+    strategy: 'fixed',
+  },
+})
+```
+
+### getReferencedVirtualElement
+
+返回拖拽手柄的虚拟元素的函数。当菜单需要相对于特定 DOM 元素定位时，这很有用。
+
+默认值：`undefined`
+
+```js
+DragHandle.configure({
+  getReferencedVirtualElement: () => {
+    // 返回自定义定位的虚拟元素
+    return null
+  },
+})
+```
+
+### locked
+
+锁定拖拽手柄的位置和可见性。如果拖拽手柄之前可见，保持可见直到解锁；若之前隐藏，保持隐藏直到解锁。
+
+默认值：`false`
+
+```js
+DragHandle.configure({
+  locked: true,
+})
+```
+
+### onNodeChange
+
+当鼠标悬停在某个节点时，返回该节点或 null。可用于高亮显示悬停的节点。
+
+默认值：`undefined`
+
+```js
+DragHandle.configure({
+  onNodeChange: ({ node, editor, pos }) => {
+    if (!node) {
+      selectedNode = null
+      return
+    }
+    // 处理悬停节点
+    selectedNode = node
+  },
+})
+```
+
+### onElementDragStart
+
+元素开始拖动时调用的函数。可用于在拖动开始时执行自定义逻辑。
+
+Signature: `(event: DragEvent) => void`
+
+Default: `undefined`
+
+```js
+DragHandle.configure({
+  onElementDragStart: (event) => {
+    // do something when dragging starts
+  },
+})
+```
+
+### onElementDragEnd
+
+元素停止拖动时调用的函数。可用于在拖动结束时执行自定义逻辑。
+
+Signature: `(event: DragEvent) => void`
+
+Default: `undefined`
+
+```js
+DragHandle.configure({
+  onElementDragEnd: (event) => {
+    // do something when dragging ends
+  },
+})
+```
+
+### nested
+
+启用嵌套内容的拖拽手柄，如列表项、引用段落和其他嵌套结构。
+
+启用后，拖拽手柄不仅仅出现在顶层块，还会出现在嵌套块。通过基于规则的评分系统，结合光标位置和配置规则，确定目标节点。
+
+默认值：`false`
+
+```js
+// 启用默认设置
+DragHandle.configure({
+  nested: true,
+})
+
+// 使用自定义边缘检测配置启用
+DragHandle.configure({
+  nested: {
+    edgeDetection: {
+      threshold: 20,
+    },
+  },
+})
+```
+
+详见下文 [Nested Drag Handle](#nested-drag-handle) 部分的详细配置。
+
+## 命令 [#commands]
+
+### lockDragHandle()
+
+锁定拖拽手柄，使其保持可见且被锁定状态。如果此前手柄是可见的，则保持可见直到解锁；如果之前隐藏，则保持隐藏直到解锁。
+
+如果希望在拖动手柄中放置菜单，并且无论鼠标是否悬停在手柄上都保持菜单可见，此设置就很有用。
+
+```js
+editor.commands.lockDragHandle()
+```
+
+### unlockDragHandle()
+
+解锁拖拽手柄，恢复默认的可见性和行为。
+
+```js
+editor.commands.unlockDragHandle()
+```
+
+### toggleDragHandle()
+
+切换拖拽手柄的锁定状态。若锁定，则解锁；若未锁定则锁定。
+
+```js
+editor.commands.toggleDragHandle()
+```
+
+## 嵌套拖拽手柄 [#nested-drag-handle]
+
+默认情况下，拖拽手柄仅对顶层块显示。启用 `nested` 后，它也会对嵌套内容如列表项、引用段落和其他结构生效。
+
+### 基本用法 [#basic-usage]
+
+```js
+// 按默认全部启用
+DragHandle.configure({
+  nested: true,
+})
+```
+
+### 配置选项 [#configuration-options]
+
+需要更多控制时，可以传入配置对象：
+
+```js
+DragHandle.configure({
+  nested: {
+    // 边缘检测配置
+    edgeDetection: 'left', // 可选 'right'、'both'、'none' 或自定义配置
+
+    // 自定义节点选择规则
+    rules: [],
+
+    // 是否使用默认规则
+    defaultRules: true,
+
+    // 限制允许的容器类型
+    allowedContainers: ['bulletList', 'orderedList'],
+  },
+})
+```
+
+### 边缘检测 [#edge-detection]
+
+边缘检测控制何时优先选择父节点。在光标靠近内容区域的边缘时，您通常希望选中父容器，而非其中的嵌套内容。
+
+#### 预设选项 [#presets]
+
+```js
+DragHandle.configure({
+  nested: {
+    // 'left'（默认）- 靠近左/上边缘时优先父节点
+    edgeDetection: 'left',
+
+    // 'right' - 靠近右/上边缘时优先父节点（适用于 RTL 布局）
+    edgeDetection: 'right',
+
+    // 'both' - 边缘任一侧横向边缘均优先父节点
+    edgeDetection: 'both',
+
+    // 'none' - 完全关闭边缘检测
+    edgeDetection: 'none',
+  },
+})
+```
+
+#### 自定义配置 [#custom-configuration]
+
+精细控制时传入配置对象：
+
+```js
+DragHandle.configure({
+  nested: {
+    edgeDetection: {
+      // 哪些边触发父节点优先
+      edges: ['left', 'top'],
+
+      // 触发边缘检测的距离阈值（像素，默认12）
+      threshold: 20,
+
+      // 优先父节点的强度（默认500）
+      strength: 500,
+    },
+  },
+})
+```
+
+您也可以传入部分配置来覆盖特定值，同时保留其他默认设置：
+
+```js
+DragHandle.configure({
+  nested: {
+    // 仅覆盖 threshold，保持 edges 和 strength 默认
+    edgeDetection: { threshold: -16 },
+  },
+})
+```
+
+#### 强度说明 [#how-strength-works]
+
+`strength` 决定光标靠近边缘时系统优先父节点的强度，结合评分系统生效：
+
+1. 每个候选节点初始基础分为 **1000**
+2. 光标靠近已配置边缘时，扣分为：`strength × depth`
+3. 最终得分最高的节点被选中
+
+以默认强度 **500** 为例：
+
+| 节点深度 | 扣分 | 剩余得分 | 效果 |
+|------------|-----------|-----------------|--------|
+| 1（浅层） | 500 | 500 | 可选，但优先级降低 |
+| 2 | 1000 | 0 | 较难选中，比 非边缘节点更低 |
+| 3+（深层） | 1500+ | 负分 | 实际上被排除 |
+
+这意味着深层嵌套的节点在边缘附近优先级更低，更容易选中它们的父容器。
+
+**举例：**
+- `strength: 250` —— 优先级更温和；深度3节点在边缘附近仍有一定被选中可能
+- `strength: 500` —— 默认；深度2及以上节点在边缘受到强烈优先级压制
+- `strength: 1000` —— 激进；任何嵌套节点在边缘附近几乎被排除
+
+<Callout title="负阈值" type="info">
+  使用负阈值（例如 `-16`）有效减少边缘检测触发区域，使得即使光标靠近边缘，嵌套项也更容易被选中。此时光标必须更靠近元素内部时边缘检测才生效。
+</Callout>
+
+### 允许的容器 [#allowed-containers]
+
+限制拖拽手柄只对特定容器类型生效：
+
+```js
+DragHandle.configure({
+  nested: {
+    // 仅允许在列表里启用嵌套拖拽
+    allowedContainers: ['bulletList', 'orderedList'],
+  },
+})
+```
+
+设置后，拖动手柄只会出现在指定容器类型中的嵌套内容上。无论该选项如何设置，顶层块始终可以拖动。
+
+### 自定义规则 [#custom-rules]
+
+拖拽手柄通过评分系统选中节点。每个候选节点初始得分 1000，规则对分数进行增减调整。最终最高分节点被选中。
+
+#### 创建自定义规则 [#creating-custom-rules]
+
+```js
+DragHandle.configure({
+  nested: {
+    rules: [
+      {
+        id: 'preferParagraphs',
+        evaluate: ({ node, parent, depth }) => {
+          // 返回得分调整：
+          // - 负数：增加节点概率（得分增加）
+          // - 0：无变化
+          // - 1-999：扣分，降低优先级
+          // - >= 1000：完全排除
+
+          if (node.type.name === 'paragraph') {
+            return -200 // 优先段落节点，增加200分
+          }
+          return 100 // 轻微扣分其他节点
+        },
+      },
+    ],
+  },
+})
+```
+
+#### 评分说明 [#score-modifiers-explained]
+
+| 返回值 | 效果 | 应用示例 |
+|--------------|--------|------------------|
+| `-500` | 分数增加 500 | 强烈优先选择此节点类型 |
+| `-100` | 分数增加 100 | 略微优先选择此节点 |
+| `0` | 不变 | 对节点没有偏好 |
+| `100` | 分数减少 100 | 略微降低优先级 |
+| `500` | 分数减少 500 | 大幅降低优先级 |
+| `1000+` | 实际上予以排除 | 永不选择此节点 |
+
+所有节点的初始分数都是 1000，因此加成值为 -200 的节点最终得分为 1200，惩罚值为 100 的节点最终得分为 900。得分为 1200 的节点胜出。
+
+#### 规则上下文 [#rule-context]
+
+每条规则接收一个上下文对象，属性如下：
+
+| 属性 | 类型 | 描述 |
+|----------|------|-------------|
+| `node` | `Node` | 正在评估的节点 |
+| `pos` | `number` | 文档中的绝对位置 |
+| `depth` | `number` | 节点深度（0 为根文档） |
+| `parent` | `Node \| null` | 父节点（根节点时为 null） |
+| `index` | `number` | 同级位置索引（0 开始） |
+| `isFirst` | `boolean` | 是否为父节点的第一个子节点 |
+| `isLast` | `boolean` | 是否为父节点的最后一个子节点 |
+| `$pos` | `ResolvedPos` | 用于高级查询的解析位置 |
+| `view` | `EditorView` | 编辑器视图，方便访问 DOM 元素 |
+
+#### 示例：自定义问答块 [#example-custom-question-block]
+
+如果您有一个包含多个选项的自定义问题块，可能希望只允许拖动选项：
+
+```js
+DragHandle.configure({
+  nested: {
+    rules: [
+      {
+        id: 'onlyAlternatives',
+        evaluate: ({ node, parent }) => {
+          // 只允许在问题内拖拽备选项
+          if (parent?.type.name === 'question') {
+            return node.type.name === 'alternative' ? 0 : 1000
+          }
+          return 0
+        },
+      },
+    ],
+  },
+})
+```
+
+#### 构建自定义列表样式节点 [#building-custom-list-like-nodes]
+
+如果你创建了类似列表的自定义节点（容纳可拖拽子项的容器），则拖拽手柄需要指示系统降低容器优先级，提升子项优先级，否则用户难以选中子项。
+
+默认规则会自动降低首个子节点为 `listItem` 或 `taskItem` 的节点优先级。对于自定义名称，需手动添加规则：
+
+**方案 1：** 将子项节点命名为 `listItem` 或 `taskItem`
+
+如果自定义项目扩展自标准列表项或行为与其类似，可以考虑使用相同的类型名称。默认规则会自动处理它们。
+
+**方案 2：** 添加自定义规则降低容器优先级
+
+对于自定义节点名称，请添加一条为包裹节点扣分的规则：
+
+```js
+DragHandle.configure({
+  nested: {
+    rules: [
+      {
+        id: 'deprioritizeCustomListWrapper',
+        evaluate: ({ node }) => {
+          // 降低容器优先级让子项更易选中
+          if (node.type.name === 'myCustomList') {
+            return 900
+          }
+          return 0
+        },
+      },
+    ],
+  },
+})
+```
+
+**自定义列表节点样式建议：**
+
+自定义列表容器须有足够的 padding 或 margin，给予边缘检测空间，从而让用户能在边缘选中容器而在中间方便选中子项。
+
+```css
+.my-custom-list {
+  /* 提供边缘检测空间 */
+  padding: 0.5rem;
+}
+
+.my-custom-list-item {
+  /* 子项间距，易于选中 */
+  margin: 0.25rem 0;
+  padding-left: 0.5rem;
+}
+```
+
+#### 禁用默认规则 [#disabling-default-rules]
+
+若想完全自定义规则，可关闭默认规则：
+
+```js
+DragHandle.configure({
+  nested: {
+    defaultRules: false,
+    rules: [
+      // 你的自定义规则
+    ],
+  },
+})
+```
+
+<Callout title="默认规则" type="warning">
+  默认规则处理了常见情况，如排除内联内容和正确处理列表项。只有在有明确需求且理解影响时才建议禁用。
+</Callout>
+
+### 样式建议 [#styling-considerations]
+
+要让嵌套拖动手柄正常工作，您可能需要调整编辑器样式。拖动手柄需要实际的显示空间，边缘检测阈值也需要一定的范围才能发挥作用。
+
+#### 左间距或内边距 [#add-left-margin-or-padding]
+
+拖拽手柄默认位于内容左侧。若无足够间距，将遮挡文本或显示在可视区域外。
+
+```css
+.ProseMirror {
+  /* 为拖拽手柄留出左侧空间 */
+  padding-left: 2rem;
+}
+
+/* 或对子元素添加左边距 */
+.ProseMirror > * {
+  margin-left: 2rem;
+}
+```
+
+#### 嵌套内容缩进 [#nested-content-spacing]
+
+确保嵌套元素如列表项有足够缩进，使每层嵌套均能显示拖拽手柄。
+
+```css
+.ProseMirror ul,
+.ProseMirror ol {
+  /* 列表缩进预留 */
+  padding-left: 1.5rem;
+}
+
+.ProseMirror li {
+  /* 额外间距 */
+  margin-left: 0.5rem;
+}
+```
+
+#### 边缘检测与阈值 [#edge-detection-and-threshold]
+
+边缘检测中的 `threshold` 值表示到元素边缘的距离，以像素为单位。如果内容没有内边距，阈值为 12px 就意味着光标必须位于距实际文本 12px 以内。为内容区域添加内边距，可以使边缘检测更自然：
+
+```css
+.ProseMirror blockquote {
+  /* padding 提供足够边缘检测空间 */
+  padding: 0.5rem 1rem;
+}
+
+.ProseMirror li > p {
+  /* 小额 padding 仍有帮助 */
+  padding-left: 0.25rem;
+}
+```
+
+#### 完整示例：嵌套拖拽手柄样式 [#example-complete-nested-drag-handle-styles]
+
+```css
+.ProseMirror {
+  /* 基础内边距给拖拽手柄空间 */
+  padding: 1rem 1rem 1rem 3rem;
+}
+
+.ProseMirror > * {
+  /* 顶层块无额外左边距 */
+  margin-left: 0;
+}
+
+.ProseMirror ul,
+.ProseMirror ol {
+  /* 列表缩进 */
+  padding-left: 1.5rem;
+}
+
+.ProseMirror li {
+  /* 列标与内容间距 */
+  padding-left: 0.25rem;
+}
+
+.ProseMirror blockquote {
+  /* 引用块内边距，适合拖拽 */
+  padding: 0.5rem 1rem;
+  margin-left: 0;
+  border-left: 3px solid #ccc;
+}
+
+/* 拖拽节点选中高亮 */
+.ProseMirror-selectednode,
+.ProseMirror-selectednoderange {
+  position: relative;
+}
+
+.ProseMirror-selectednode::before,
+.ProseMirror-selectednoderange::before {
+  content: '';
+  position: absolute;
+  inset: -0.25rem;
+  background-color: rgba(112, 207, 248, 0.3);
+  border-radius: 0.2rem;
+  pointer-events: none;
+  z-index: -1;
+}
+```
+
+<Callout title="负阈值" type="info">
+  如果无法添加内边距，可以使用负的 `threshold` 值（如 `-16`）缩小边缘检测区域。这样系统就不太容易优先选择父节点，即使光标靠近边缘也能选中嵌套项目。
+</Callout>

@@ -1,0 +1,94 @@
+---
+title: React 节点视图
+description: 在页面中显示 React 组件，移动到其他页面时保留其状态，并确定它绘制的是拆分后节点的哪一部分。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: React 节点视图 | Tiptap Pages 文档
+  description: 在页面中显示 React 组件，移动到其他页面时保留其状态，并确定它绘制的是拆分后节点的哪一部分。
+  category: 页面
+---
+
+<Intro>
+在分页视图中显示自定义 React 组件。和其他 Tiptap 编辑器一样，通过 `ReactNodeViewRenderer` 编写组件，并通过 [`PaginationContent`](/docs/pages/install/react) 渲染编辑器。当组件高度发生变化时，Pages 会为它留出空间。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationReactNodeViews" caption={<>在此演示中，点击插图的计数器，然后增加插图的高度，直到它移到下一页。计数器将重新从 0 开始。</>} />
+
+## 状态 [#state]
+
+组件随时可能丢失 `useState()` 中的状态，例如节点移到其他页面，或用户滚动到别处再返回时。节点被拆分到两页时，每页都有自己的组件，每个组件也有自己的状态。
+
+将随文档保存的状态放在属性中，并用 `updateAttributes()` 修改。其他状态保存在 `PaginationContent` 的上层，通过上下文向下传递。此处用户将某条款标记为已读：
+
+```tsx
+import { NodeViewContent, NodeViewWrapper } from '@tiptap/react'
+import type { ReactNodeViewProps } from '@tiptap/react'
+import { createContext, useContext, useState } from 'react'
+import type { ReactNode } from 'react'
+
+const ReadClauses = createContext({
+  ids: new Set<string>(),
+  markAsRead: (_id: string) => {},
+})
+
+// Wrap PaginationContent in this component
+export function ReadClausesProvider({ children }: { children: ReactNode }) {
+  const [ids, setIds] = useState(new Set<string>())
+  const markAsRead = (id: string) => setIds(current => new Set(current).add(id))
+
+  return <ReadClauses.Provider value={{ ids, markAsRead }}>{children}</ReadClauses.Provider>
+}
+
+export function ClauseView({ node }: ReactNodeViewProps) {
+  const { ids, markAsRead } = useContext(ReadClauses)
+  const id: string = node.attrs.clauseId
+
+  return (
+    <NodeViewWrapper className={ids.has(id) ? 'is-read' : ''}>
+      <button type="button" contentEditable={false} onClick={() => markAsRead(id)}>
+        Mark as read
+      </button>
+      <NodeViewContent />
+    </NodeViewWrapper>
+  )
+}
+```
+
+`clauseId` 是一个属性，每个条款的值都不同。
+
+## 被拆分节点的一部分 [#part-of-a-split-node]
+
+要仅在节点所在的第一页显示标题，或显示“共 3 部分，第 2 部分”，请查询引擎，了解组件正在绘制哪一部分：
+
+```tsx
+import { useEditorState } from '@tiptap/react'
+import type { ReactNodeViewProps } from '@tiptap/react'
+
+function PartLabel({ editor, getPos }: Pick<ReactNodeViewProps, 'editor' | 'getPos'>) {
+  const part = useEditorState({
+    editor,
+    selector: () => {
+      const position = getPos()
+      const { engine } = editor.storage.pagination
+
+      return position === undefined ? null : (engine?.sourceNodeOfView(position)?.piece ?? null)
+    },
+  })
+
+  if (!part || part.count === 1) {
+    return null
+  }
+
+  return (
+    <span contentEditable={false}>
+      Part {part.index + 1} of {part.count}
+    </span>
+  )
+}
+```
+
+在组件中、`NodeViewContent` 之外渲染 `<PartLabel editor={editor} getPos={getPos} />`。第一部分的 `index` 为 0。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/extension-behavior/custom-nodes/react-nodeviews.md. Change it there: the next sync overwrites edits made here. */}

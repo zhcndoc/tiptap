@@ -1,0 +1,109 @@
+---
+title: 详情扩展
+keywords: [accordion, collapsible]
+extension:
+  name: Details
+  description: 在编辑器内容中添加可折叠的详情节点。
+  link: https://github.com/ueberdosis/tiptap/tree/main/packages/extension-details
+  type: node
+  icon: ListCollapse
+  group: text-blocks
+  package: '@tiptap/extension-details'
+tags:
+  - type: image
+    src: https://img.shields.io/npm/v/@tiptap/extension-details.svg?label=version
+    url: https://www.npmjs.com/package/@tiptap/extension-details
+    label: 版本
+  - type: image
+    src: https://img.shields.io/npm/dm/@tiptap/extension-details.svg
+    url: https://npmcharts.com/compare/@tiptap/extension-details?minimal=true
+    label: 下载量
+meta:
+  title: 详情扩展 | Tiptap 编辑器文档
+  description: 使用 Tiptap 的 Details 扩展启用 <details> HTML 标签，以显示和隐藏内容。详情请参阅文档！
+  category: 编辑器
+---
+
+
+详情扩展使您能够在编辑器中使用 `<details>` HTML 标签。这非常适合显示和隐藏内容。
+
+<CodeDemo path="/Nodes/Details" />
+
+## 安装 [#install]
+
+```bash
+npm install @tiptap/extension-details
+```
+
+此扩展要求 [`DetailsSummary`](/docs/editor/extensions/nodes/details-summary) 和 [`DetailsContent`](/docs/editor/extensions/nodes/details-content) 节点。
+
+## 设置 [#settings]
+
+### persist
+
+指定打开状态是否应保存在文档中。默认为 `false`。
+
+```js
+Details.configure({
+  persist: true,
+})
+```
+
+### openClassName
+
+指定切换内容时设置的 CSS 类。默认为 `is-open`。
+
+```js
+Details.configure({
+  openClassName: 'is-open',
+})
+```
+
+### renderToggleButton
+
+自定义切换详情节点的按钮。回调接收按钮 `element`、当前 `isOpen` 状态以及应用于推导标签的 `node`。
+
+当您想要更改按钮的可访问标签或直接更新按钮元素时，这很有用。
+
+```js
+Details.configure({
+  renderToggleButton: ({ element, isOpen, node }) => {
+    element.setAttribute(
+      'aria-label',
+      isOpen
+        ? `Collapse details: ${node.textContent || 'details'}`
+        : `Expand details: ${node.textContent || 'details'}`,
+    )
+  },
+})
+```
+
+### HTMLAttributes
+
+应添加到渲染的 HTML 标签中的自定义 HTML 属性。
+
+```js
+Details.configure({
+  HTMLAttributes: {
+    class: 'my-custom-class',
+  },
+})
+```
+
+## 命令 [#commands]
+
+### setDetails()
+
+将内容包装在一个详情节点中。
+
+```js
+editor.commands.setDetails()
+```
+
+### unsetDetails()
+
+解包详情节点。
+
+```js
+editor.commands.unsetDetails()
+```

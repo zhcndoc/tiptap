@@ -1,0 +1,381 @@
+---
+tags:
+  - type: editor
+title: 旧版 DOCX 导入与导出
+meta:
+    title: 旧版 DOCX | Tiptap 编辑器文档
+    description: 查看如何配置旧版导入和导出扩展以及 REST API 端点。更多内容请参阅文档。
+    category: 编辑器
+---
+
+
+Tiptap 原始的 `extension-import` 和 `extension-export` 包提供了可靠的方法来导入和导出 DOCX 文件。
+
+所有拥有 Tiptap 账号的用户仍然可以使用这些扩展和相关端点，但我们已不再积极开发它们。
+
+它们将于 2025 年晚些时候正式停用，由新的 [Tiptap Conversion](/docs/v2/conversion/getting-started/overview) 扩展和服务取代。
+
+以下指南重点介绍如何配置旧版扩展。
+
+## 导入旧版扩展 [#import-legacy-extension]
+
+<Callout title="旧版导入扩展弃用通知" type="warning">
+    **extension-import** 包将在 2025 年晚些时候停止支持。请在此之前计划迁移到我们的[新版解决方案](/docs/v2/conversion/getting-started/overview)或替代端点，确保服务不中断。
+</Callout>
+
+```js
+// Start with importing the extension
+import { Import } from '@tiptap-pro/extension-import'
+
+const editor = new Editor({
+  // ...
+  extensions: [
+    // ...
+    Import.configure({
+      // The Convert App-ID from the Convert settings page: https://cloud.tiptap.dev/convert-settings
+      appId: 'your-app-id',
+
+      // The JWT token you generated in the previous step
+      token: 'your-jwt',
+
+      // The URL to upload images to, if not provided, images will be stripped from the document
+      imageUploadCallbackUrl: 'https://your-image-upload-url.com',
+
+      // Enables the experimental DOCX import which should better preserve content styling
+      experimentalDocxImport: true,
+    }),
+  ],
+})
+```
+
+### 导入您的第一个文档 [#import-your-first-document]
+
+```js
+// The most simple way to import a file
+// This will import the uploaded file, replace the editor content
+// and focus the editor
+editor.chain().focus().import({ file }).run()
+```
+
+#### 自定义导入行为 [#customize-the-import-behavior]
+
+```js
+// You can also use the onImport callback to customize the import behavior
+editor
+  .chain()
+  .import({
+    file,
+    onImport(context) {
+      const { setEditorContent, content, error } = context
+
+      // add error handling
+      if (error) {
+        showErrorToast({ message: error.message })
+      }
+
+      // You could also modify the content before inserting it
+      content.doc.content.push({ type: 'paragraph', content: [{ type: 'text', text: 'Hello!' }] })
+
+      // you can change the loading state of your application for example
+      isLoading = false
+
+      // make sure you call the setEditorContent function if you want to run
+      // the default insertion behavior of the extension
+      // setEditorContent()
+      // but since we modified the content, we need to do the insertion manually
+      editor.commands.setContent(content)
+    },
+  })
+  .focus()
+  .run()
+```
+
+### 导入选项 [#import-options]
+
+| 名称                     | 类型       | 默认值     | 描述                                                                                                                                                                                     |
+| ------------------------ | ---------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `appId`                  | `string`   | `undefined` | 转换设置页面中的 Convert 应用 ID：[https://cloud.tiptap.dev/convert-settings](https://cloud.tiptap.dev/convert-settings)                                                       |
+| `token`                  | `string`   | `undefined` | 服务器使用密钥生成的 JWT 令牌                                                                                                                                             |
+| `imageUploadCallbackUrl` | `string`   | `undefined` | 上传图像的目标 URL，如果未提供，图像将从文档中移除，[了解更多信息](/docs/v2/conversion/getting-started/overview#image-uploading)                                   |
+| `experimentalDocxImport` | `boolean ` | `false`     | 启用实验性的 DOCX 导入，以更好地保留内容样式（实验性功能，此 API 在 alpha 阶段可能并不完全稳定），仅适用于上传的 DOCX 文件 |
+
+### 命令 [#commands]
+
+| 名称     | 描述                   |
+| -------- | ----------------------------- |
+| `import` | 将文件导入编辑器 |
+
+#### `import`
+
+##### 参数 [#arguments]
+
+| 名称       | 类型       | 默认值     | 选项       | 描述                                                                                                                                                                   |
+| ---------- | ---------- | ----------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `file`     | `File`     | `undefined` | 任意文件      | 要导入的文件                                                                                                                                                            |
+| `format`   | `string`   | `undefined` | `gfm`         | 用于格式不明确的特殊情况，比如 GitHub Flavored Markdown                                                                                             |
+| `onImport` | `Function` | `undefined` | `fn(context)` | 用于自定义导入行为的回调。上下文参数包含内容和错误信息，以及用于修改内容的 `setEditorContent` 函数 |
+
+### 支持的格式 [#supported-formats]
+
+- `docx` - Microsoft Word、Google Docs、OpenOffice、LibreOffice 等
+- `odt` - OpenDocument 文本文档格式，OpenOffice、LibreOffice 等使用
+- `rtf` - Microsoft Word、Google Docs 等使用的富文本格式
+- Commonmark `markdown` - 多种编辑器和平台使用的 Markdown 格式
+- GFM `markdown` - GitHub 风格 Markdown 格式
+
+### 注意事项与限制 [#caveats-and-limitations]
+
+- **图片上传** - 假设图片是文档内联的，因此需要编辑器配置 `Image.configure({ inline: true })` 以正确显示，否则会被移除
+- **导入时不支持的 DOCX 元素** - 当前导入时不支持分页符、页眉页脚、水平分割线或文本样式
+- **通过建议模式添加的内容** - 导入的 ProseMirror 文档不包含通过建议模式添加的内容
+- **PDF 导入与导出** - 目前不支持 PDF 文件的导入和导出
+- **内联样式** - 当前不解析内联样式，导入导出中不可用
+
+## 导出旧版扩展 [#export-legacy-extension]
+
+
+<Callout title="旧版导出扩展弃用通知" type="warning">
+    **extension-export** 包将在 2025 年晚些时候停止支持。我们强烈建议迁移到更新后的[导出扩展](/docs/v2/conversion/getting-started/overview)，以获得更好的自定义能力和持续支持。
+</Callout>
+
+```js
+// Start with importing the extension
+import { Export } from '@tiptap-pro/extension-export'
+
+const editor = new Editor({
+  // ...
+  extensions: [
+    // ...
+    Export.configure({
+      // The Convert App-ID from the convert settings page: https://cloud.tiptap.dev/convert-settings
+      appId: 'your-app-id',
+
+      // The JWT token you generated in the previous step
+      token: 'your-jwt',
+    }),
+  ],
+})
+```
+
+### 导出文档 [#export-a-document]
+
+```js
+// Do a simple export to docx
+// Supported formats: docx, odt, md and gfm
+editor.chain().focus().export({ format: 'docx' }).run()
+```
+
+### 自定义导出行为 [#customize-the-export-behavior]
+
+```js
+// You can also use the onExport callback to customize the export behavior
+editor.chain().export({
+  format: 'docx',
+  onExport(context) {
+    const { blob, error, download, filename } = context
+
+    // add error handling
+    if (error) {
+      showErrorToast({ message: error.message })
+    }
+
+    // you can change the loading state of your application for example
+    isLoading = false
+
+    // you could modify the filename or handle the blob differently here
+    // but we will keep them as they are
+
+    // you can trigger a download directly by calling the download method
+    download()
+
+    // keep in mind that the download method will only work in the browser
+    // and if the blob and filename was changed before must be managed manually
+  },
+})
+```
+
+### 导出选项 [#export-options]
+
+| 名称    | 类型     | 默认值     | 描述                                                                                                                               |
+| ------- | -------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `appId` | `string` | `undefined` | 转换设置页面中的 Convert 应用 ID：[https://cloud.tiptap.dev/convert-settings](https://cloud.tiptap.dev/convert-settings) |
+| `token` | `string` | `undefined` | 服务器使用密钥生成的 JWT 令牌                                                                                       |
+
+### 命令 [#commands-1]
+
+| 名称     | 描述               |
+| -------- | ------------------------- |
+| `export` | 导出编辑器内容 |
+
+#### `export`
+
+##### 参数 [#arguments-1]
+
+| 名称       | 类型          | 默认值     | 选项           | 描述                                                                                                                                                                              |
+| ---------- | ------------- | ----------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`   | `string`      | `undefined` | `docx,odt,md,gfm` | 您希望导出的格式                                                                                                                                                         |
+| `content`  | `JSONContent` | `undefined` | 任意 Tiptap JSON   | 要导出的 Tiptap JSON 内容                                                                                                                                               |
+| `onExport` | `Function`    | `undefined` | `fn(context)`     | 用于自定义导出行为的回调。上下文参数包含 Blob、文件名和错误信息，以及用于直接下载文档的 `download` 函数 |
+
+### 支持的格式 [#supported-formats-1]
+
+- `docx` - Microsoft Word、Google Docs、OpenOffice、LibreOffice 等
+- `odt` - OpenDocument 文本文档格式，OpenOffice、LibreOffice 等使用
+- Commonmark `markdown` - 多种编辑器和平台使用的 Markdown 格式
+- GFM `markdown` - GitHub 风格 Markdown 格式
+
+### 注意事项与限制 [#caveats-and-limitations-1]
+
+- **自定义节点导出** - 自定义节点或标记的导出支持请参考新版 [Conversion](/docs/v2/conversion/getting-started/overview) 扩展和端点
+- **自定义 DOCX 模板** - 请查看我们的新版 [Conversion](/docs/v2/conversion/getting-started/overview) 扩展和端点以集成 DOCX 模板
+- **PDF 导入与导出** - 目前不支持 PDF 文件的导入和导出
+- **内联样式** - 详情请参考新版 [Conversion](/docs/v2/conversion/getting-started/overview) 扩展和端点以集成内联样式
+
+## 旧版 REST API [#legacy-rest-api]
+
+<Callout title="旧版 /v1/ 转换 REST API 弃用通知" type="warning">
+    **/v1/ 文档转换 REST API** 将在 2025 年晚些时候停止支持。要继续获得更新和维护，请迁移到新版 [API 端点](/docs/v2/conversion/getting-started/overview)，或查看我们的 [Postman 集合](https://www.postman.com/docking-module-explorer-14290287/workspace/tiptap-collaboration-public/collection/33042171-cc186a66-df41-4df8-9c6e-e91b20deffe5?action=share&creator=32651125)获取最新资源。
+</Callout>
+
+旧版文档转换 API 支持 DOCX、ODT 和 Markdown 与 Tiptap JSON 格式之间的转换。
+
+### /import 端点 [#import-endpoint]
+
+`/import` 端点支持将 `docx`、`odt` 或 `markdown` 文件转换为 Tiptap 的 JSON 格式。用户可以向该端点 POST 文档，并使用多种参数自定义不同文档元素在转换过程中的处理方式。
+
+- **请求方法**：`POST`
+
+#### 必需的请求头 [#required-headers]
+
+| 名称            | 描述                                                                                                                                     |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Authorization` | 用于验证请求的 JWT 令牌。示例：`Bearer your-jwt-token`                                                                     |
+| `X-App-Id`      | 来自协作设置页面的 Convert App-ID：[https://cloud.tiptap.dev/convert-settings](https://cloud.tiptap.dev/convert-settings) |
+
+#### 请求体 [#body]
+
+| 名称                     | 类型     | 描述                                                                                                                  |
+| ------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `file`                   | `File`   | 要转换的文件                                                                                                          |
+| `imageUploadCallbackUrl` | `string` | 用于上传所提交文档中图像的回调端点，[了解更多信息](#image-uploading) |
+
+#### 查询参数 [#query-parameters]
+
+指定源文档元素如何映射到 ProseMirror 的节点或标记，并调整转换以满足具体的样式和结构偏好。
+
+| 名称             | 默认值          | 描述                                                          |
+| ---------------- | ---------------- | -------------------------------------------------------------------- |
+| `paragraph`      | `paragraph`      | 定义转换段落时使用的 ProseMirror 类型      |
+| `heading`        | `heading`        | 定义转换标题时使用的 ProseMirror 类型        |
+| `blockquote`     | `blockquote`     | 定义转换引用块时使用的 ProseMirror 类型     |
+| `codeblock`      | `codeblock`      | 定义转换代码块时使用的 ProseMirror 类型      |
+| `bulletlist`     | `bulletlist`     | 定义转换无序列表时使用的 ProseMirror 类型     |
+| `orderedlist`    | `orderedlist`    | 定义转换有序列表时使用的 ProseMirror 类型    |
+| `listitem`       | `listitem`       | 定义转换列表项时使用的 ProseMirror 类型       |
+| `hardbreak`      | `hardbreak`      | 定义转换硬换行时使用的 ProseMirror 类型      |
+| `horizontalrule` | `horizontalrule` | 定义转换水平分隔线时使用的 ProseMirror 类型 |
+| `table`          | `table`          | 定义转换表格时使用的 ProseMirror 类型          |
+| `tablecell`      | `tablecell`      | 定义转换表格单元格时使用的 ProseMirror 类型      |
+| `tableheader`    | `tableheader`    | 定义转换表头时使用的 ProseMirror 类型    |
+| `tablerow`       | `tablerow`       | 定义转换表格行时使用的 ProseMirror 类型       |
+| `bold`           | `bold`           | 定义转换粗体时使用的 ProseMirror 标记           |
+| `italic`         | `italic`         | 定义转换斜体时使用的 ProseMirror 标记         |
+| `underline`      | `underline`      | 定义转换下划线时使用的 ProseMirror 标记      |
+| `strikethrough`  | `strike`         | 定义转换删除线时使用的 ProseMirror 标记  |
+| `link`           | `link`           | 定义转换链接时使用的 ProseMirror 标记           |
+| `code`           | `code`           | 定义转换代码时使用的 ProseMirror 标记           |
+| `image`          | `image`          | 定义转换图像时使用的 ProseMirror 标记          |
+
+### /import-docx 端点（实验性） [#import-docx-endpoint-experimental]
+
+`/import-docx` 端点可将 docx 文件转换为 Tiptap 的 JSON 格式，并提供比 /import 端点更多的 docx 专用功能。用户可通过 POST 将文档发送到此端点，并使用各种参数自定义转换过程中处理不同文档元素的方式。
+
+- **请求方法**：`POST`
+
+#### 必需的请求头 [#required-headers-1]
+
+| 名称            | 描述                                                                                                                                     |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Authorization` | 用于验证请求的 JWT 令牌。示例：`Bearer your-jwt-token`                                                                     |
+| `X-App-Id`      | 来自协作设置页面的 Convert App-ID：[https://cloud.tiptap.dev/convert-settings](https://cloud.tiptap.dev/convert-settings) |
+
+#### 请求体 [#body-1]
+
+| 名称                     | 类型     | 描述                                                                                                                  |
+| ------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `file`                   | `File`   | 要转换的文件                                                                                                          |
+| `imageUploadCallbackUrl` | `string` | 用于上传所提交文档中图像的回调端点，[了解更多信息](#image-uploading) |
+
+#### 查询参数 [#query-parameters-1]
+
+指定源文档元素如何映射到 ProseMirror 的节点或标记，并调整转换以满足具体的样式和结构偏好。
+
+| 名称             | 默认值          | 描述                                                          |
+| ---------------- | ---------------- | -------------------------------------------------------------------- |
+| `paragraph`      | `paragraph`      | 定义转换段落时使用的 ProseMirror 类型      |
+| `heading`        | `heading`        | 定义转换标题时使用的 ProseMirror 类型        |
+| `blockquote`     | `blockquote`     | 定义转换引用块时使用的 ProseMirror 类型     |
+| `codeblock`      | `codeblock`      | 定义转换代码块时使用的 ProseMirror 类型      |
+| `bulletlist`     | `bulletlist`     | 定义转换无序列表时使用的 ProseMirror 类型     |
+| `orderedlist`    | `orderedlist`    | 定义转换有序列表时使用的 ProseMirror 类型    |
+| `listitem`       | `listitem`       | 定义转换列表项时使用的 ProseMirror 类型       |
+| `hardbreak`      | `hardbreak`      | 定义转换硬换行时使用的 ProseMirror 类型      |
+| `horizontalrule` | `horizontalrule` | 定义转换水平分隔线时使用的 ProseMirror 类型 |
+| `table`          | `table`          | 定义转换表格时使用的 ProseMirror 类型          |
+| `tablecell`      | `tablecell`      | 定义转换表格单元格时使用的 ProseMirror 类型      |
+| `tableheader`    | `tableheader`    | 定义转换表头时使用的 ProseMirror 类型    |
+| `tablerow`       | `tablerow`       | 定义转换表格行时使用的 ProseMirror 类型       |
+| `bold`           | `bold`           | 定义转换粗体时使用的 ProseMirror 标记           |
+| `italic`         | `italic`         | 定义转换斜体时使用的 ProseMirror 标记         |
+| `underline`      | `underline`      | 定义转换下划线时使用的 ProseMirror 标记      |
+| `strikethrough`  | `strike`         | 定义转换删除线时使用的 ProseMirror 标记  |
+| `link`           | `link`           | 定义转换链接时使用的 ProseMirror 标记           |
+| `code`           | `code`           | 定义转换代码时使用的 ProseMirror 标记           |
+| `image`          | `image`          | 定义转换图像时使用的 ProseMirror 标记          |
+
+### /export 端点 [#export-endpoint]
+
+`/export` 端点支持将 Tiptap 文档转换回 `docx`、`odt` 或 `markdown` 等格式。
+
+- **请求方法**：`POST`
+
+将 Tiptap 文档转换为指定格式。
+
+#### 必需的请求头 [#required-headers-2]
+
+| 名称            | 描述                                                                                                                                     |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Authorization` | 用于验证请求的 JWT 令牌。示例：`Bearer your-jwt-token`                                                                     |
+| `X-App-Id`      | 来自协作设置页面的 Convert App-ID：[https://cloud.tiptap.dev/convert-settings](https://cloud.tiptap.dev/convert-settings) |
+
+#### 请求体 [#body-2]
+
+| 名称      | 类型     | 描述                                                  |
+| --------- | -------- | ------------------------------------------------------------ |
+| `content` | `Object` | Tiptap 文档                                          |
+| `format`  | `string` | 要转换的格式，可为 `docx`、`odt` 或 `markdown` |
+
+#### 查询参数 [#query-parameters-2]
+
+| 名称             | 默认值          | 描述                                                          |
+| ---------------- | ---------------- | -------------------------------------------------------------------- |
+| `gfm`            | `0`              | 使用 GitHub 风格 Markdown 导出                     |
+| `paragraph`      | `paragraph`      | 定义转换段落时使用的 ProseMirror 类型      |
+| `heading`        | `heading`        | 定义转换标题时使用的 ProseMirror 类型        |
+| `blockquote`     | `blockquote`     | 定义转换引用块时使用的 ProseMirror 类型     |
+| `codeblock`      | `codeblock`      | 定义转换代码块时使用的 ProseMirror 类型      |
+| `bulletlist`     | `bulletlist`     | 定义转换无序列表时使用的 ProseMirror 类型     |
+| `orderedlist`    | `orderedlist`    | 定义转换有序列表时使用的 ProseMirror 类型    |
+| `listitem`       | `listitem`       | 定义转换列表项时使用的 ProseMirror 类型       |
+| `hardbreak`      | `hardbreak`      | 定义转换硬换行时使用的 ProseMirror 类型      |
+| `horizontalrule` | `horizontalrule` | 定义转换水平分隔线时使用的 ProseMirror 类型 |
+| `table`          | `table`          | 定义转换表格时使用的 ProseMirror 类型          |
+| `tablecell`      | `tablecell`      | 定义转换表格单元格时使用的 ProseMirror 类型      |
+| `tableheader`    | `tableheader`    | 定义转换表头时使用的 ProseMirror 类型    |
+| `tablerow`       | `tablerow`       | 定义转换表格行时使用的 ProseMirror 类型       |
+| `bold`           | `bold`           | 定义转换粗体时使用的 ProseMirror 标记           |
+| `italic`         | `italic`         | 定义转换斜体时使用的 ProseMirror 标记         |
+| `underline`      | `underline`      | 定义转换下划线时使用的 ProseMirror 标记      |
+| `strikethrough`  | `strike`         | 定义转换删除线时使用的 ProseMirror 标记  |
+| `link`           | `link`           | 定义转换链接时使用的 ProseMirror 标记           |
+| `code`           | `code`           | 定义转换代码时使用的 ProseMirror 标记           |

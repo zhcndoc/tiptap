@@ -1,0 +1,130 @@
+---
+tags:
+  - type: editor
+meta:
+  title: Tiptap 中的无效架构处理 | Tiptap 编辑器文档
+  description: 调整并配置在 Tiptap 和 Tiptap 协作中处理无效架构的方式。更多信息请查阅文档！
+  category: 编辑器
+title: Tiptap 中的无效架构处理
+---
+
+内容完整性在协作编辑环境中可能是一个重大挑战。想象一下这样一个场景：拥有不同版本应用的用户试图编辑同一份文档。或者另一种常见场景：单页面应用中，一些用户长时间保持浏览器标签打开而不刷新，而另一些用户在最近一次页面加载后总是使用最新版本的编辑器。
+
+在这两种情况下，版本较新的用户可能会创造包含新功能的内容，而这些功能对旧版用户而言并不可用。当旧版本用户尝试访问此类文档时，我们如何防止数据丢失、保持文档结构完整，以及确保用户体验顺畅？
+
+这时，无效架构处理变得尤为重要。它让开发者可以优雅地管理内容结构与编辑器预期不符的场景，防止出现数据损坏、意外内容被剥除或编辑器崩溃等问题。
+
+无论你是在构建笔记应用、内容管理系统，还是任何具有丰富文本编辑功能的应用，理解并正确实现架构处理都能显著提升你应用的稳定性和用户体验。
+
+## 引入内容校验 [#introducing-content-checking]
+
+Tiptap 提供了一个名为 `enableContentCheck` 的选项。当将其设为 `true` 时，会激活一套机制，用于根据已注册扩展的架构验证内容。这对于在内容出现错误时提前检测并处理尤为有用，可以避免错误带来的不良影响。
+
+### 启用内容校验 [#enable-content-checking]
+
+要启用此功能，只需在初始化 Tiptap 编辑器时添加 `enableContentCheck` 选项：
+
+```jsx
+new Editor({
+  enableContentCheck: true,
+  // ... 其他选项
+})
+```
+
+## contentError 事件 [#the-contenterror-event]
+
+启用内容检查后，如果在编辑器初始化时提供的初始内容与模式不兼容，Tiptap 会触发 `contentError` 事件。使用 Collaboration 扩展时，共享文档中包含不符合模式的内容也会触发该事件。参阅[协作编辑](#for-collaborative-editing)。此事件提供有用的信息，帮助您妥善处理错误。
+
+### 处理 contentError 事件 [#handle-contenterror-events]
+
+你可以通过两种方式处理这些事件：
+
+一种是使用 `onContentError` 回调：
+
+```jsx
+new Editor({
+  enableContentCheck: true,
+  content: 可能包含错误的内容,
+  onContentError({ editor, error, disableCollaboration }) {
+    // 你的错误处理逻辑
+  },
+  // ... 其他选项
+})
+```
+
+另一种是监听 `contentError` 事件：
+
+```jsx
+const editor = new Editor({
+  enableContentCheck: true,
+  content: 有问题的内容,
+  // ... 其他选项
+})
+
+editor.on('contentError', ({ editor, error, disableCollaboration }) => {
+  // 你的错误处理逻辑
+})
+```
+
+## 在不启用内容校验时监听 contentError 事件 [#listen-to-the-contenterror-event-without-enabling-content-checking]
+
+如果你想在不启用内容校验的情况下监听 `contentError` 事件，可以在初始化 Tiptap 编辑器时将 `emitContentError` 设置为 `true`：
+
+```jsx
+new Editor({
+  enableContentCheck: false,
+  emitContentError: true,
+  // ... 其他选项
+})
+```
+
+此设置允许运行带有无效内容的编辑器，但依然会在内容无效时通知你。
+
+## 关于内容类型的说明 [#a-note-on-content-types]
+
+需要注意的是，Tiptap 在处理 JSON 内容类型时，内容校验的准确率达 100%。但在处理 HTML 内容时，可能存在一些局限。虽然 Tiptap 会尽最大努力提示缺失的节点，但某些与标记相关的问题可能在某些情况下未被检测到。
+
+## 推荐的错误处理策略 [#recommended-error-handling-strategies]
+
+你应如何应对架构错误，取决于你的具体应用和需求。以下提供一些常用的建议：
+
+### 非协作编辑 [#for-non-collaborative-editing]
+
+如果你没有使用协作编辑功能，默认证的未知内容剥除行为可能已足够。这会确保内容保持在一个已知的有效状态，便于未来编辑。
+
+### 协作编辑 [#for-collaborative-editing]
+
+共享文档可能包含您的编辑器无法显示的内容。例如，另一位用户使用的应用版本添加了您的模式中没有的节点。[Collaboration 扩展](/docs/editor/extensions/functionality/collaboration)根据 `enableContentCheck` 的设置处理这些内容：
+
+- 使用 `enableContentCheck: false`（默认值）时，编辑器会移除无法显示的内容，并补齐缺失的必需节点。这些更改会同步，因此其他用户也会丢失相应内容。只读用户的客户端同样会发送这些更改，您的服务器可能会拒绝它们。
+- 设置 `enableContentCheck: true` 后，编辑器将这些内容保留在共享文档中，尽可能显示可呈现的内容，暂停编辑且不发送更改。然后它会触发 `contentError` 事件。请使用 `onContentError` 处理该事件，因为默认处理程序会抛出错误。当其他用户的更改使内容重新符合模式时，编辑会恢复。
+
+此功能需要 `@tiptap/extension-collaboration` 3.33.0 和 `@tiptap/y-tiptap` 3.2.0 或更高版本。使用旧版本时，即使设置了 `enableContentCheck: true`，编辑器仍会移除内容，而且不会触发 `contentError`。只有 `@tiptap/y-tiptap` 3.0.10 和 3.0.11 的行为不同：无论哪种设置，这两个版本都会将编辑器设为只读，可能显示空文档或过时的文档，同样不会触发 `contentError`。
+
+如果使用协作功能，处理内容错误尤为重要，以防同步出现问题。以下是在协作环境中处理内容错误的示例方案：
+
+```jsx
+new Editor({
+  extensions: [
+    StarterKit.configure({ undoRedo: false }),
+    Collaboration.configure({ document: ydoc }),
+  ],
+  editable: canEdit,
+  enableContentCheck: !canEdit,
+  onContentError() {
+    // Tell the user why the editor is paused
+    notifyUser(
+      'This document contains content this app cannot show. Please refresh the application.',
+    )
+  },
+})
+```
+
+如需完全停止与其他用户同步，请在处理程序中调用 `disableCollaboration()`。它会销毁传给 Collaboration 扩展的 Y.Doc，因此其他使用同一 Y.Doc 的编辑器也会停止同步。此后编辑器将无法再接收更改，因此不会自行恢复：
+
+```jsx
+onContentError({ disableCollaboration }) {
+  disableCollaboration()
+  notifyUser('An error occurred. Please refresh the application.')
+}
+```

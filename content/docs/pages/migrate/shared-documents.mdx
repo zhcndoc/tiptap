@@ -1,0 +1,250 @@
+---
+title: 迁移共享文档
+description: 在 Tiptap Cloud 或自有 Hocuspocus 服务器上迁移用户共同编辑的 Pages v1 文档。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 迁移共享文档 | Tiptap Pages 文档
+  description: 在 Tiptap Cloud 或自有 Hocuspocus 服务器上迁移用户共同编辑的 Pages v1 文档。
+  category: 页面
+---
+
+<Intro>
+转换用户共同编辑的文档，使 Pages 能够打开它们。在 Tiptap Cloud 上由脚本执行此操作。Hocuspocus 服务器可以在打开文档时执行转换。
+</Intro>
+
+## 运行前 [#before-the-run]
+
+以下步骤可防止内容丢失：
+
+{/* steps */}
+1. **为所有人关闭旧编辑器**，包括仍处于打开状态的标签页，并保持关闭。旧编辑器打开迁移后的文档时，会删除其中的部分内容。
+2. **创建备份。** Tiptap Cloud 脚本会为每份文档保存一份备份。如果使用 Hocuspocus，请备份数据库。
+3. 在示例列出 `ConvertKit` 和 `Footnotes` 的位置**列出编辑器使用的所有扩展**。如果编辑器使用 `StarterKit`，请用它替换 `ConvertKit`，并加上表格扩展。如果缺少 TextAlign 等扩展，迁移会删除对应的格式，且不会报错。
+4. **收集未包含在共享文档中的页眉、页脚和注释。** 请将它们作为 [`legacy`](#headers-and-notes-outside-the-shared-document) 传入，否则这些内容会丢失。
+
+## 运行期间 [#during-the-run]
+
+在所有文档迁移完成之前：
+
+- **每次只运行一个迁移任务，切勿在浏览器中运行。** 如果两个迁移任务同时运行，它们会重复写入文档的页眉、注释和部分段落。
+- **在 Tiptap Cloud 上，请勿发布新编辑器。** 如果新编辑器打开尚未迁移的文档，它会删除其中的尾注。
+
+## 共享文档之外的页眉和注释 [#headers-and-notes-outside-the-shared-document]
+
+如果您以选项形式将页眉或页脚传给旧编辑器，共享文档中就不包含这些内容。只有将 Collaboration 扩展添加到 `headerFooterExtensions` 以及 `footnotes` 和 `endnotes` 的 `extensions` 中，共享文档才会包含用户写入的内容。
+
+请使用[已保存文档的字段](/docs/pages/migrate/documents#headers-notes-and-page-size)，将其他所有内容作为 `legacy` 传入。还需传入 `pageFormat` 和重命名后的 `placeholders`。如果共享文档有自己的值，迁移时会使用该值，即使用户将页眉留空也是如此。
+
+对于 HTML 格式的页眉，还请传入 [`parseHTML`](/docs/pages/migrate/documents#convert-a-document)。
+
+迁移只会对包含 Pages v1 内容的共享文档使用 `legacy`，这些内容包括分页符、注释、已启用且有内容的页眉或页脚，以及页面格式。`legacy` 中的值会补充共享文档中缺少的内容。其他文档会保持原样，迁移会返回 `notLegacy`，不会添加 `legacy` 中的任何内容。
+
+### 结果为 `notLegacy` 的文档 [#documents-with-the-result-notlegacy]
+
+如果某份文档的结果为 `notLegacy`，但应用曾为其保存页眉、页脚或页面大小，请自行转换该文档。以下函数会读取共享文档，运行已保存文档指南中的 [`migrateDocument()`](/docs/pages/migrate/documents#convert-a-document)，然后写回结果。函数中的 `migrateFromPages()` 会对每份文档使用 `legacy`：
+
+```ts
+import { initProseMirrorDoc, updateYFragment } from '@tiptap/y-tiptap'
+import type { LegacyPagesData } from '@tiptap-pro/extension-pagination-migration'
+import type { Doc } from 'yjs'
+import { migrateDocument, schema } from './migrateDocument.js'
+
+// Pass the field of your Collaboration extension, if you changed it
+export function addLegacyValues(document: Doc, legacy: LegacyPagesData, field = 'default') {
+  const fragment = document.getXmlFragment(field)
+  const { doc, meta } = initProseMirrorDoc(fragment, schema)
+  const migrated = schema.nodeFromJSON(migrateDocument(doc.toJSON(), legacy))
+
+  updateYFragment(document, fragment, migrated, meta)
+}
+```
+
+请在备份之后、发布新编辑器之前，对每份此类文档调用一次。系统不会记录此次运行，因此请勿对同一份文档调用两次。[在服务器上](/docs/pages/guides/on-a-server#change-a-shared-document)介绍了如何加载共享文档。
+
+## 在 Tiptap Cloud 上 [#on-tiptap-cloud]
+
+安装脚本所需的软件包：
+
+```bash
+npm install @tiptap-pro/extension-pagination @tiptap-pro/extension-pagination-migration @tiptap-pro/extension-footnotes @tiptap-pro/extension-number-formats @tiptap-pro/extension-convert-kit @tiptap/core @tiptap/pm @tiptap/y-tiptap yjs
+```
+
+将 `YOUR_APP_ID` 替换为您的 Tiptap Cloud 应用 ID，并将环境变量 `TIPTAP_TOKEN` 设为 [REST API](/docs/collaboration/documents/rest-api) 的令牌：
+
+```ts title="migrate.mts"
+import { mkdir, writeFile } from 'node:fs/promises'
+
+import { ConvertKit } from '@tiptap-pro/extension-convert-kit'
+import { Footnotes } from '@tiptap-pro/extension-footnotes'
+import { createSourceSchema } from '@tiptap-pro/extension-pagination'
+import { migratePagesSharedDocument } from '@tiptap-pro/extension-pagination-migration/collaboration'
+import * as Y from 'yjs'
+
+const write = process.argv.includes('--write')
+const api = 'https://YOUR_APP_ID.collab.tiptap.cloud/api/documents'
+const backups = `backup-${Date.now()}`
+
+// The extensions of your new editor
+const schema = createSourceSchema([ConvertKit.configure({ pageBreak: false }), Footnotes])
+
+async function request(url: string, options: RequestInit = {}) {
+  const response = await fetch(url, {
+    ...options,
+    headers: { Authorization: `Bearer ${process.env.TIPTAP_TOKEN}` },
+  })
+
+  if (!response.ok) {
+    throw new Error(`${response.status} ${await response.text()}`)
+  }
+
+  return response
+}
+
+async function listNames() {
+  const names: string[] = []
+
+  while (true) {
+    const response = await request(`${api}?take=100&skip=${names.length}`)
+    const page: { name: string }[] = await response.json()
+
+    if (page.length === 0) {
+      return names
+    }
+
+    names.push(...page.map(({ name }) => name))
+  }
+}
+
+async function migrate(name: string) {
+  const id = encodeURIComponent(name)
+  const stored = await (await request(`${api}/${id}?format=yjs`)).arrayBuffer()
+  // 'wx' stops here if the names of two documents differ only in case, such as on a Mac
+  await writeFile(`${backups}/${id}.yjs`, new Uint8Array(stored), { flag: 'wx', mode: 0o600 })
+
+  const document = new Y.Doc()
+  Y.applyUpdate(document, new Uint8Array(stored))
+  const before = Y.encodeStateVector(document)
+
+  const result = migratePagesSharedDocument({
+    document,
+    schema,
+    // What is not in the shared document
+    legacy: { header: 'Lease agreement', footer: 'Page {page} of {total}' },
+  })
+
+  if (write && result === 'migrated') {
+    const changes = new Uint8Array(Y.encodeStateAsUpdate(document, before))
+    await request(`${api}/${id}`, { method: 'PATCH', body: changes })
+  }
+
+  return result
+}
+
+await mkdir(backups, { mode: 0o700 })
+
+for (const name of await listNames()) {
+  try {
+    console.log(name, await migrate(name))
+  } catch (error) {
+    console.error(name, 'not migrated:', error)
+  }
+}
+```
+
+如果每份文档都在共享文档之外保存了自己的页眉或注释，请在 `migrate()` 中按 `name` 查找它们。如果在 Collaboration 扩展中设置过 `field`，请向 `migratePagesSharedDocument()` 传入相同的 `field`。
+
+首次运行脚本时请省略 `--write`，这样只会保存备份。可以使用 `tsx` 运行 TypeScript：
+
+```bash
+npx tsx migrate.mts
+```
+
+修复每份状态为 `not migrated` 的文档。`Unknown node type` 或 `There is no mark type` 表示缺少扩展。然后迁移文档：
+
+```bash
+npx tsx migrate.mts --write
+```
+
+## 在 Hocuspocus 服务器上 [#on-a-hocuspocus-server]
+
+Hocuspocus 4 可以在首次打开每份文档时迁移它。在服务器上安装相同的软件包，并添加 `hocuspocusPagesMigration()`：
+
+```ts
+import { Database } from '@hocuspocus/extension-database'
+import { Server } from '@hocuspocus/server'
+import { ConvertKit } from '@tiptap-pro/extension-convert-kit'
+import { Footnotes } from '@tiptap-pro/extension-footnotes'
+import { createSourceSchema } from '@tiptap-pro/extension-pagination'
+import { hocuspocusPagesMigration } from '@tiptap-pro/extension-pagination-migration/collaboration'
+
+import { loadDocument, storeDocument } from './database'
+
+const server = new Server({
+  extensions: [
+    new Database({
+      fetch: ({ documentName }) => loadDocument(documentName),
+      store: ({ documentName, state }) => storeDocument(documentName, state),
+    }),
+    hocuspocusPagesMigration({
+      // The extensions of your new editor
+      schema: createSourceSchema([ConvertKit.configure({ pageBreak: false }), Footnotes]),
+      legacy: { header: 'Lease agreement', footer: 'Page {page} of {total}' },
+    }),
+  ],
+})
+
+server.listen()
+```
+
+启动此服务器的同时启用新编辑器。如果某份文档迁移失败，服务器将不会打开该文档，并会将其保持原样。
+
+在以下情况下，请改用脚本处理数据库，像在 Tiptap Cloud 上一样使用 `migratePagesSharedDocument()`：
+
+- 每份文档都在共享文档之外保存了自己的页眉或注释。
+- 多台服务器共享文档，例如通过 Redis 共享，可能同时迁移同一份文档。
+- 您希望确保内容绝不重复。如果服务器在文档打开后的最初几秒内崩溃，内容就可能重复。
+
+## 检查结果 [#check-the-result]
+
+运行后，请完成以下步骤：
+
+1. 在 Tiptap Cloud 上，再次运行脚本，省略 `--write`。脚本会为每份文档输出以下某个结果：
+
+   | 结果            | 说明                                                                                                                                                                                                                               |
+   | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `alreadyMigrated` | 文档已在之前的运行中转换。脚本不会再次检查它                                                                                                                                                               |
+   | `notLegacy`       | 文档不包含任何 Pages v1 的内容。迁移会保留其原样，不会写入 `legacy` 中的值。如果应用为它保存了页眉、页脚或页面大小，请[自行转换](#documents-with-the-result-notlegacy) |
+   | `migrated`        | 脚本没有保存更改，请带上 `--write` 再次运行脚本                                                                                                                                                           |
+
+2. 在新编辑器中打开几份文档。对照旧文档检查页眉、注释、格式和分页符。如果某份文档中有重复的页眉、注释或段落，请[恢复文档](#go-back)并重新迁移。
+
+请勿从版本历史记录中恢复迁移前的版本。脚本不会再次迁移该版本，新编辑器会删除其中的部分内容。
+
+## 回退 [#go-back]
+
+要恢复 Tiptap Cloud 上的文档，请为所有人关闭该文档，将其删除，再从备份重新创建。复制一份脚本，将从 `await mkdir(backups, { mode: 0o700 })` 开始的所有内容替换为以下代码。传入文档名称和迁移前的备份文件夹：
+
+```ts
+import { readFile } from 'node:fs/promises'
+
+async function restore(name: string, folder: string) {
+  const id = encodeURIComponent(name)
+  const body = new Uint8Array(await readFile(`${folder}/${id}.yjs`))
+
+  // A document that an earlier try already deleted answers 404
+  await request(`${api}/${id}`, { method: 'DELETE' }).catch((error: Error) => {
+    if (!error.message.startsWith('404')) {
+      throw error
+    }
+  })
+  await request(`${api}/${id}`, { method: 'POST', body })
+}
+
+await restore('lease-2026-014', 'backup-1797452660853')
+```
+
+恢复操作会移除用户在备份后所做的全部编辑，以及文档已保存的各个版本。在 Hocuspocus 服务器上，请停止服务器并恢复数据库。只有旧编辑器能打开恢复后的文档。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/migrate/shared-documents.md. Change it there: the next sync overwrites edits made here. */}

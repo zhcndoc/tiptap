@@ -1,0 +1,51 @@
+---
+title: 'Smart Citations 扩展'
+description: '配置 Smart Citations 并自定义文本审阅、引用标注和回调。'
+meta:
+  title: 'Smart Citations 扩展 | Tiptap Smart Citations 文档'
+  description: '配置 Smart Citations 并自定义文本审阅、引用标注和回调。'
+  category: Smart Citations
+---
+
+从 `@tiptap-pro/extension-smart-citations` 导入 `SmartCitations` 及其公开类型。该包还导出 `createSources`、`defaultShouldReviewCitation` 和[查询函数](/docs/citations/api-reference/queries)。通过 `editor.commands` 运行[引用命令](/docs/citations/api-reference/commands)。
+
+扩展的运行时名称为 `smartCitations`。行内引用使用 `citation` 标记。节点引用使用 `smartCitations` 节点属性，该属性是一个 `CitationAttributes` 数组，在 HTML 中序列化为 `data-node-citations`。
+
+## 配置 [#configuration]
+
+`SmartCitations` 的配置类型是 `SmartCitationsOptions`。
+
+| 选项 | 类型 | 必填项或默认值 |
+| --- | --- | --- |
+| `sources` | `SourceCollection \| null` | 提供由应用管理的[来源集合](/docs/citations/api-reference/sources)。使用默认值 `null` 会导致编辑器初始化失败。 |
+| `user` | `CitationUser \| (() => CitationUser)` | 必填。提供非空字符串 `id` 和可选的字符串 `name`。 |
+| `shouldReviewCitation` | `ShouldReviewCitation` | 可选。默认为 [`defaultShouldReviewCitation`](#text-review-rule)。 |
+| `renderCitation` | `(context: CitationRenderContext) => CitationRenderResult` | 默认为来源标签或 `Missing source`。请参阅[引用标注的渲染](/docs/citations/guides/rendering)。 |
+| `formatCopiedReference` | `(context: CopiedReferenceContext) => string \| null` | 默认将复制的引用标注格式化为 ` [Label]`。请参阅[复制和粘贴](/docs/citations/guides/copy-and-paste)。 |
+| `onCitationClick` | `(context: CitationClickContext) => void` | 可选。请参阅[引用标注与点击](/docs/citations/guides/rendering)。 |
+| `onError` | `(error: CitationError) => void` | 可选。接收预期内的命令失败信息。 |
+
+如果当前用户可能发生变化，请传入同步的 `user` 回调，读取应用的当前状态。请确保它没有副作用。Smart Citations 会在初始化、本地编辑以及校验创建、批准和还原操作时调用它。
+
+如果回调在编辑期间返回无效用户，Smart Citations 会保留本次编辑和原有的署名信息，并报告 `invalidUser`。
+
+### 文本审阅规则 [#text-review-rule]
+
+`ShouldReviewCitation` 的类型是 `(context: CitationReviewContext) => boolean`。当行内引用的当前比较字符串与已确认的比较字符串不同时，Smart Citations 会调用它。上下文包含四个只读字段。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `text` | `string` | 当前用于比较的文本。引用范围之间的硬换行可能表示为 `\n`。 |
+| `confirmedText` | `string` | 已确认的比较文本。如果有 `citation.confirmedReviewText` 则使用它，否则使用 `citation.confirmedText`。 |
+| `citation` | `Readonly<Omit<Citation, 'status' \| 'invalidReasons'>>` | 计算状态和无效原因之前的当前引用。 |
+| `source` | `SourceSnapshot \| undefined` | 当前来源（如果存在）。 |
+
+返回 `true` 会添加 `textChanged`。返回 `false` 则跳过该原因，并保留已确认的文本供今后比较。来源变更或缺失仍会导致两种引用中的任一种失效。
+
+`defaultShouldReviewCitation` 接受 `{ text, confirmedText }`。它会去除两个字符串首尾的空白，并把连续的空白符压缩成一个空格。如果已确认的文本为 `10 samples`，那么 `10  samples` 会返回 `false`。`10samples`、`10 sam ples`、`12 samples` 和 `10 Samples` 会返回 `true`。
+
+请确保回调同步执行且没有副作用。各协作编辑器应使用相同的规则和等效的来源快照，以便推导出一致的引用状态。
+
+### 复制引用标注的格式 [#copied-reference-format]
+
+`CopiedReferenceContext` 包含只读字段 `citation: Citation` 和 `label: string`。标签是所显示引用标注的纯文本。请返回要追加的完整字符串，包括所有间距，或返回 `null` 以省略标签。该格式同时适用于剪贴板中的纯文本和 HTML 内容。

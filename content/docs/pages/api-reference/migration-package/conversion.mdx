@@ -1,0 +1,65 @@
+---
+title: 转换会改变哪些内容
+description: 了解转换 Pages v1 文档时，分页符、页眉、页码、注释和页面大小会发生哪些变化。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 转换会改变哪些内容 | Tiptap Pages 文档
+  description: 了解转换 Pages v1 文档时，分页符、页眉、页码、注释和页面大小会发生哪些变化。
+  category: 页面
+---
+
+<Intro>
+在此查看 Pages v1 文档[转换后](/docs/pages/migrate/documents)的外观，以及转换后的 JSON 中包含哪些节点。
+</Intro>
+
+转换只会更改以下部分，文档的其余部分保持原样：
+
+| 部分                  | 在 Pages v1 中                                                            | 转换后                                                                       |
+| --------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 分页符            | 位于两个块之间的 `pageBreak`                                         | 位于前一个段落内的 `pageBreak`                                                 |
+| 页眉、页脚        | 文档外部                                                   | 文档的第一个节点 `sectionBreak` 中的 `pageFurniture`                        |
+| 页码           | 文本 `{page}` 或 `{total}`                                         | `pageNumber`                                                                               |
+| 脚注              | 带有 `noteId` 的 `footnoteReference`，文本位于文档外部 | 带有 `footnoteId` 的 `footnoteReference`，文本位于文档末尾的 `footnoteCollection` 中 |
+| 尾注               | `endnoteReference`，文本位于文档外部                  | 与脚注相同，注释及其集合上设有 `placement: 'endnote'`         |
+| 页面大小和页边距 | 文档外部                                                   | `sectionBreak` 的属性                                                           |
+
+## 分页符 [#page-breaks]
+
+分页符之后的文本仍从新的一页开始。如果分页符在表格或列表之后，转换时会将它放入单独的空段落中。如果两个分页符相邻，它们之间的空白页会保留在文档中。
+
+## 页眉和页脚 [#headers-and-footers]
+
+页面会显示 Pages v1 中原有的页眉和页脚，与边缘的距离也保持不变。转换会将奇数页页眉设为常规页眉。如果 Pages v1 中关闭了某个页眉（例如首页页眉），并且您传入了相应的[开关](/docs/pages/api-reference/migration-package/types#switches)，转换就会丢弃该页眉。
+
+如果没有通过 `legacy` 传入某个页眉或页脚，转换后的文档中就不会包含它。要补上它，请传入相应内容并重新转换原始文档。
+
+Pages v1 分别用两个开关控制首页是否采用不同的页眉和页脚。Pages 用一个开关同时控制两者。如果只有页眉不同，转换会将常规页脚复制一份放到首页，使页面外观与之前相同。
+
+以后若要修改该页脚，用户还需在首页上再修改一次。偶数页的情况也相同。
+
+## 页码 [#page-numbers]
+
+在页眉和页脚中，转换会将 `{page}` 变为当前页码，将 `{total}` 变为总页数。
+
+由于代码块不能包含页码，转换时会在代码块中原样保留 `{page}` 文本，并报告 `pageNumberTokenKept` 警告。请打开页眉、删除该文本，然后在段落中[插入页码](/docs/pages/layout/page-numbers#page-3-of-12)。
+
+## 脚注和尾注 [#footnotes-and-endnotes]
+
+转换后，每条注释都位于相同位置，文本也相同。请将 [Footnotes 扩展](/docs/pages/migrate/editor#footnotes-and-endnotes)添加到编辑器中。没有该扩展，编辑器就无法打开带有注释的文档。
+
+以下情况下可能缺少文本：
+
+- **注释没有对应文本。** 如果 `legacy` 中没有某条注释的文本，转换会创建一条空注释。请[传入文本](/docs/pages/migrate/documents#headers-notes-and-page-size)并重新转换原始文档。
+- **文本没有对应注释。** 如果没有注释指向 `legacy` 中的某段文本，转换会略过该文本。
+
+## 页面大小和页边距 [#page-size-and-margins]
+
+转换后的文档使用与 Pages v1 中相同的尺寸和页边距。如果应用未保存页面大小，则采用 A4 纸及 Pages v1 的页边距，即上下各 2.5 厘米、左右各 2 厘米。
+
+转换会将两者都存入文档，因此 `setup` 选项不会更改它们。如需更改，请调用 [`setPageSetup()`](/docs/pages/layout/page-format#size-and-margins-from-a-toolbar)。
+
+新建 A4 文档的四边页边距均为 2.54 厘米。若要让其页边距与转换后的文档相同，请[手动设置页边距](/docs/pages/migrate/editor#page-size-and-margins)。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination-migration/docs/conversion.md. Change it there: the next sync overwrites edits made here. */}

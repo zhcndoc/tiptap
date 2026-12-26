@@ -1,0 +1,137 @@
+---
+title: '轴'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '轴 | Tiptap 图表文档'
+  description: '设置图表的坐标轴标题、范围、刻度、网格线和类别标签。'
+  category: 图表
+---
+
+`spec.axes` 保存图表的坐标轴标题、范围、网格线、轴线和刻度，以及要显示哪些类别标签和它们的角度。使用 `updateChartAxis` 可修改它。
+
+<HeaderDemo viewer view="preview" isLarge path="/Extensions/DiagramsAxes" isPro />
+
+## 快速入门 [#quick-start]
+
+选中图表后（例如完成[图表快速入门](/docs/diagrams/charts/overview#quick-start)后），以下代码会每隔 25 个单位放置一个刻度，并旋转类别标签：
+
+```ts
+editor.commands.updateChartAxis({ axis: 'y', changes: { step: 25 } })
+editor.commands.updateChartAxis({ axis: 'x', changes: { labels: { angle: 45 } } })
+```
+
+## 轴字段 [#axis-fields]
+
+`x` 为类别轴，`y` 为数值轴，即使柱条横向排列也是如此：
+
+| 字段        | 坐标轴 | 类型             | 描述                                                                                                                                                                      |
+| ------------ | ---- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`      | 两者 | `string`         | 坐标轴标题                                                                                                                                                                   |
+| `min`, `max` | 两者 | `number`         | 数值范围。在 `x` 上仅适用于标签为数字的散点图。默认从零开始（有负数时从零以下开始）到最大值，必要时扩大范围以包含参考线 |
+| `step`       | `y`  | `number`         | 刻度间距，参阅[刻度步长](/docs/diagrams/charts/axes#tick-step)                                                                                                                          |
+| `grid`       | 两者 | `ChartStroke`    | 各类别或各数值处的网格线，参阅[网格线和轴线](/docs/diagrams/charts/axes#grid-and-axis-lines)                                                                                            |
+| `line`       | 两者 | `ChartStroke`    | 轴线                                                                                                                                                                    |
+| `labels`     | `x`  | `CategoryLabels` | 请参阅[类别标签](/docs/diagrams/charts/axes#category-labels)                                                                                                                                          |
+
+## 网格和轴线 [#grid-and-axis-lines]
+
+`grid` 和 `line` 各是一个 `ChartStroke`，用于描述单条线的绘制方式：
+
+| 字段   | 类型                                        | 默认值                        | 描述                                                               |
+| ------- | ------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------- |
+| `line`  | `'none' \| 'solid' \| 'dashed' \| 'dotted'` | 见下一段       | `'none'` 表示不绘制                                                    |
+| `width` | `number`                                    | `1`                            | 限制在 0.5 到 4 个 CSS 像素之间                                              |
+| `color` | `string`                                    | 主题的网格线或轴线颜色 | CSS 颜色                                                               |
+| `every` | `number`                                    | `1`                            | 仅适用于类别网格线，参阅[部分类别](/docs/diagrams/charts/axes#grid-lines-at-some-categories) |
+| `at`    | `number[]`                                  | 无                           | 仅适用于类别网格线，参阅[部分类别](/docs/diagrams/charts/axes#grid-lines-at-some-categories) |
+
+默认情况下，数值网格线和类别轴线为实线，数值轴线不显示。只有标签为数字的散点图默认绘制类别网格线。
+
+```ts
+editor.commands.updateChartAxis({
+  axis: 'y',
+  changes: { grid: { line: 'dotted', color: '#94a3b8' } },
+})
+editor.commands.updateChartAxis({ axis: 'x', changes: { grid: { line: 'solid', width: 0.5 } } })
+```
+
+### 当网格线被省略时 [#where-a-grid-line-is-left-out]
+
+如果网格线和轴线重叠，则只绘制轴线。因此，使用 `x.line: { line: 'none' }` 隐藏类别轴后，图表底部就没有线了。
+
+当数值小于 0 时，类别轴会在 0 处穿过绘图区，而数值网格会保留最低值处的线。
+
+### 某些类别的网格线 [#grid-lines-at-some-categories]
+
+类别网格（`x.grid`）还接受 `every` 和 `at`：
+
+| 字段   | 描述                                                                                           |
+| ------- | ----------------------------------------------------------------------------------------------------- |
+| `every` | `every: 3`：从第一个类别开始，每隔三个类别绘制一条线。上限为 10,000                           |
+| `at`    | `at: [1, 4, 5]`：仅在这些位置画线，从 0 开始计数。优先于 `every`。超过 10,000 的索引会被丢弃 |
+
+```ts
+editor.commands.updateChartAxis({ axis: 'x', changes: { grid: { line: 'solid', every: 3 } } })
+```
+
+在柱状图上，类别网格线沿柱条边缘排列，因此线条数比类别数多一条。从左边缘的第 0 条线开始编号，因此有 4 根柱条时，右边缘是第 4 条线。数值网格和散点图的数值型 x 轴均不接受这两个字段。
+
+## 类别标签 [#category-labels]
+
+`x.labels` 是一个 `CategoryLabels` 对象，通过省略或旋转类别标签来容纳较长的标签。`every` 和 `at` 与[网格线](/docs/diagrams/charts/axes#grid-lines-at-some-categories)一样用于选取类别：
+
+| 字段   | 类型       | 描述                                               |
+| ------- | ---------- | --------------------------------------------------------- |
+| `every` | `number`   | `{ every: 2 }` 从第一个标签开始，每两个显示一个  |
+| `at`    | `number[]` | `{ at: [0, 5, 11] }` 仅显示这些标签，从 0 开始计数    |
+| `angle` | `number`   | 逆时针旋转标签，角度在 -90 到 90 度之间，四舍五入为整数 |
+
+```ts
+editor.commands.updateChartAxis({ axis: 'x', changes: { labels: { every: 3 } } })
+```
+
+仅省略标签，绝不会省略对应柱条或数据点。未设置 `every` 或 `at` 时，重叠的标签会被省略。
+
+设置 `angle: 45` 时，标签向右上方倾斜，末端位于对应的类别处。ECharts 不旋转横向柱条的标签，D3 不旋转数值型 x 轴的标签。
+
+## 勾选步骤 [#tick-step]
+
+`y.step: 25` 在 0、25、50 等位置放置刻度、标签和数值网格线。除非用 `min` 或 `max` 固定两端，否则坐标轴两端会向外取整到步长的整数倍。
+
+如果某个步长会产生超过 100 个刻度，则忽略该步长。对于带第二条轴的组合图，步长应用于左轴。
+
+## 哪些图表绘制轴 [#which-charts-draw-axes]
+
+折线图、柱状图、面积图、散点图和组合图接受所有字段。雷达图接受两个字段：`y.grid` 设置环线，`x.line` 设置辐射线，两者默认都会绘制。
+
+ECharts 和 D3 会绘制所有字段。Mermaid 不支持设置了网格线、轴线、`y.step` 或 `x.labels` 的图表，详见其[限制](/docs/diagrams/renderers/mermaid#limits)。自定义渲染器可以使用 `valueAxisScale` 和 `valueExtent`，参阅[规范中应遵循的设置](/docs/diagrams/renderers/custom#what-to-honor-in-the-spec)。
+
+### 在 Word 文档中 [#in-a-word-document]
+
+除以下情况外，Word 都会按照规范绘制：
+
+- 会使用 `#94a3b8` 或 `#ccc` 等十六进制描边颜色。对于其他颜色，Word 使用自己的颜色，导出的[说明](/docs/diagrams/export#notes)（即警告列表）中会注明这一点。未设置颜色的描边会使用主题颜色。
+- 将类别轴线设为 `'none'` 时，与轴线重合的网格线仍会保留。
+- `step` 转换为 Word 的主要刻度单位，`labels.every` 转换为标签间隔，`labels.angle` 转换为标签旋转角度。
+- Word 中没有与 `at` 对应的设置，因此 Word 会绘制所有网格线和标签。`every` 仍然有效。
+- Word 忽略 x 轴的范围，说明中会注明这一点。
+
+## 命令 [#commands]
+
+### updateChartAxis
+
+修改 `spec.axes.x` 或 `spec.axes.y` 的字段并保留其他字段。设为 `undefined` 的字段会被移除，移除后为空的轴也会被移除。`grid`、`line` 和 `labels` 都会整体替换。
+
+```ts
+editor.commands.updateChartAxis({ axis: 'y', changes: { title: 'EUR', min: 0 } })
+```
+
+| 选项    | 类型                 | 默认值            | 描述                                     |
+| --------- | -------------------- | ------------------ | ----------------------------------------------- |
+| `axis`    | `'x' \| 'y'`         | 必填           | 类别轴（`x`）或数值轴（`y`） |
+| `changes` | `Partial<ChartAxis>` | 必填           | 要更改的[字段](/docs/diagrams/charts/axes#axis-fields)            |
+| `pos`     | `number`             | 选中的图表 | 图表的位置                            |
+
+如果 `pos` 处没有图表，或没有选中图表，则返回 `false`。

@@ -1,0 +1,135 @@
+---
+title: Redis
+meta:
+  title: Redis | Hocuspocus 文档
+  category: Hocuspocus
+tags:
+  - type: image
+    src: https://img.shields.io/npm/v/@hocuspocus/extension-redis.svg?label=version
+    url: https://www.npmjs.com/package/@hocuspocus/extension-redis
+    label: 版本
+  - type: image
+    src: https://img.shields.io/npm/dm/@hocuspocus/extension-redis.svg
+    url: https://npmcharts.com/compare/@hocuspocus/extension-redis?minimal=true
+    label: 下载量
+  - type: image
+    src: https://img.shields.io/npm/l/@hocuspocus/extension-redis.svg
+    url: https://www.npmjs.com/package/@hocuspocus/extension-redis
+    label: 许可协议
+  - type: image
+    src: https://img.shields.io/badge/chat-on%20discord-7289da.svg?sanitize=true
+    url: https://discord.gg/WtJ49jGshW
+    label: 聊天
+---
+
+Hocuspocus 可以通过 Redis 扩展进行水平扩展。你可以在负载均衡器后启动多个服务器实例，通过 Redis 同步更改和状态感知。Hocuspocus 会使用 Redis 将接收到的所有更新传播给其他所有实例，从而将更新转发给所有 Hocuspocus 实例的客户端。
+
+Redis 扩展不负责持久化数据；它仅在实例间同步数据。请使用 [数据库](/docs/hocuspocus/server/extensions/database) 扩展来存储你的文档。
+
+请注意，所有消息都会在所有 Hocuspocus 实例上处理，因此如果你想通过启动多个服务器来降低 CPU 负载，就不应该通过 Redis 将它们连接起来。
+
+感谢 [@tommoor](https://github.com/tommoor) 编写了该扩展的初始实现。
+
+## 安装 [#installation]
+
+使用以下命令安装 Redis 扩展：
+
+```bash
+npm install @hocuspocus/extension-redis
+```
+
+## 配置 [#configuration]
+
+关于所有可用的 Redis 和 Redis 集群选项的完整文档，请参考  
+[ioredis API 文档](https://github.com/luin/ioredis/blob/master/API.md)。
+
+```js
+import { Server } from "@hocuspocus/server";
+import { Redis } from "@hocuspocus/extension-redis";
+
+const server = new Server({
+  extensions: [
+    new Redis({
+      // [required] Hostname of your Redis instance
+      host: "127.0.0.1",
+
+      // [required] Port of your Redis instance
+      port: 6379,
+
+      // [optional] Maximum time in milliseconds to wait for the current state
+      // from another instance when loading a document. Defaults to 1000.
+      awaitInitialSyncTimeout: 1000,
+
+      // [optional] Time in milliseconds to wait before a document is unloaded,
+      // so pending updates can sync to other instances. Defaults to 1000.
+      disconnectDelay: 1000,
+
+      // [optional] Time in milliseconds to wait after storing a change made on
+      // this instance (for example through a DirectConnection). Defaults to
+      // the value of disconnectDelay. Available since v4.10.0.
+      storeDelay: 1000,
+    }),
+  ],
+});
+
+server.listen();
+```
+
+### 加载时保持一致的状态 [#consistent-state-on-load]
+
+当某个实例加载一个已经在另一个实例中打开的文档时，Redis 扩展会等待该实例发送其当前状态。这样可以确保新连接的客户端以及直接连接能够收到可能尚未持久化的更改。如果没有其他实例打开该文档，加载过程不会被延迟。
+
+`awaitInitialSyncTimeout` 选项用于限制扩展等待的时间，单位为毫秒。其默认值为 `1000`。将其设置为 `0` 可禁用等待，改为使用 fire-and-forget 同步。
+
+### 卸载前和存储后的延时 [#delays-before-unloading-and-after-storing]
+
+在实例卸载文档之前，Redis 扩展会等待一段时间，让最后时刻的更新同步到其他实例。`disconnectDelay` 选项以毫秒为单位设置这段宽限期。默认值为 `1000`。
+
+在实例自身进行的更改（例如通过 `DirectConnection` 进行的更改）没有对应的客户端连接可断开。对于这些更改，`afterStoreDocument` 会在存储文档后等待一段时间，让其他实例完成同步后再继续。`storeDelay` 选项（自 v4.10.0 起提供）以毫秒为单位设置这段等待时间。默认采用 `disconnectDelay` 的值。
+
+将 `storeDelay` 设为 `0`，即可取消通过 `DirectConnection` 写入后的等待时间，同时保留文档卸载前的宽限期。
+
+等待期间，扩展会查询 Redis 是否有其他实例订阅该文档。如果 Redis 确认没有，等待就会提前结束。如果 Redis 连接尚未就绪或检查失败，则会等待完整时长。该检查不会延长等待时间，但如果应答缓慢，提前结束的时间也会推迟，甚至无法提前结束。使用 Redis Cluster 时总会等待完整时长，因为每个节点只统计自身的订阅者。
+
+## 使用 [#usage]
+
+Redis 扩展与数据库扩展配合良好。一旦某个实例存储了文档，文档会在其他实例被锁定，以避免写冲突。
+
+```js
+import { Server } from "@hocuspocus/server";
+import { Logger } from "@hocuspocus/extension-logger";
+import { Redis } from "@hocuspocus/extension-redis";
+import { SQLite } from "@hocuspocus/extension-sqlite";
+
+// 服务器 1
+const server = new Server({
+  name: "server-1", // 请确保使用唯一的服务器名称
+  port: 1234,
+  extensions: [
+    new Logger(),
+    new Redis({
+      host: "127.0.0.1", // 请确保使用相同的 Redis 实例 :-)
+      port: 6379,
+    }),
+    new SQLite(),
+  ],
+});
+
+server.listen();
+
+// 服务器 2
+const anotherServer = new Server({
+  name: "server-2",
+  port: 1235,
+  extensions: [
+    new Logger(),
+    new Redis({
+      host: "127.0.0.1",
+      port: 6379,
+    }),
+    new SQLite(),
+  ],
+});
+
+anotherServer.listen();
+```

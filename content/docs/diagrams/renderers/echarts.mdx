@@ -1,0 +1,81 @@
+---
+title: 'ECharts 渲染器'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 'ECharts 渲染器 | Tiptap 图表文档'
+  description: '通过 ECharts 绘制图表并设置其选项。'
+  category: 图表
+---
+
+ECharts 渲染器使用图表库 ECharts 将图表绘制为 SVG。它支持所有内置图表类型。
+
+## 快速入门 [#quick-start]
+
+安装 ECharts（`^6.0.0`）并注册渲染器：
+
+```bash
+npm install echarts
+```
+
+```ts
+import { Diagrams } from '@tiptap-pro/extension-diagrams'
+import { echartsRenderer } from '@tiptap-pro/extension-diagrams/echarts'
+
+Diagrams.configure({ renderers: [echartsRenderer()] })
+```
+
+[安装 Diagrams](/docs/diagrams/getting-started/install) 提供了包含这些代码的完整编辑器示例。
+
+## 图表类型 [#chart-types]
+
+ECharts 渲染器支持折线图、柱状图、面积图、散点图、饼图、环形图、矩阵、雷达图、漏斗图、仪表盘、矩形树图、组合图、树图、桑基图和网络图。它在柱状图和组合图中支持 `orientation: 'horizontal'`，并支持[系列线条样式](/docs/diagrams/charts/appearance#series-line-styles)、[坐标轴](/docs/diagrams/charts/axes)和[参考线](/docs/diagrams/charts/references)的所有选项。
+
+- **矩阵**是由彩色单元格组成的热力图，单元格中显示文本。图例会列出每个值。
+- **网络图**采用环形布局，因此每次的外观都相同。
+
+双击文本即可重命名，参阅[在图表中编辑](/docs/diagrams/charts/editing)。除非关闭 [`animation`](/docs/diagrams/api-reference/options#animation) 或用户的系统要求减少动态效果，否则编辑器中的图表会播放动画。
+
+## 选项 [#options]
+
+| 选项  | 类型     | 默认值     | 描述         |
+| ------- | -------- | ----------- | ------------------- |
+| `id`    | `string` | `'echarts'` | 图表存储的 ID |
+| `label` | `string` | `'ECharts'` | 菜单中使用的名称 |
+
+## 图表可以存储的选项 [#options-a-chart-can-store]
+
+图表可以在 `spec.renderer.echarts` 下存储 ECharts 选项。渲染器会按顶层键逐一将它们合并到生成的 ECharts 选项中：
+
+```ts
+editor.commands.updateChartSpec({
+  spec: { renderer: { echarts: { grid: { left: 80 }, legend: { icon: 'circle' } } } },
+})
+```
+
+对象会与同名选项合并，其他值则将其替换。渲染器会略过以下值，保留其余内容：
+
+- 工具提示的 `formatter` 和 `extraCssText`，
+- 不符合 CSS 颜色格式的颜色（CSS 颜色示例包括 `#1d3557`、`rgb(…)` 和 `var(…)`），
+- 含有双引号的文本值，以及含有 `;`、`<`、`>`、`\` 或括号的字体系列，
+- 非 `http:` 或 `https:` 地址的 `link` 或 `sublink`。
+
+## 导出和服务器 [#export-and-servers]
+
+在编辑器中，通过 [`editor.storage.diagrams.export`](/docs/diagrams/export#files) 导出图表。在服务端，请自行调用渲染器的 `toSVG`。它不依赖 DOM，因此能在 Node.js 中运行。`chart` 代表已存储的 JSON 中的图表节点，即 `{ type: 'chart', attrs: { data, spec } }`：
+
+```ts
+import { defaultChartTheme, encodeChartData } from '@tiptap-pro/extension-diagrams'
+import { echartsRenderer } from '@tiptap-pro/extension-diagrams/echarts'
+
+const { data, spec } = chart.attrs
+const svg = await echartsRenderer().toSVG({
+  data: encodeChartData(data, spec.encoding),
+  spec,
+  theme: defaultChartTheme,
+  size: { width: 800, height: 450 },
+})
+```
+
+`encodeChartData` 选出图表显示的列。`defaultChartTheme` 包含默认颜色和字体。如需使用自己的 ECharts 配置绘图，同一入口提供的 `toEChartsOption(data, spec, theme)` 会返回不含 `spec.renderer.echarts` 的 ECharts 选项。

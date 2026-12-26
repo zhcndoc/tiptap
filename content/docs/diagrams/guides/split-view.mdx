@@ -1,0 +1,107 @@
+---
+title: '图片旁边的文本'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '图片旁边的文字 | Tiptap 图表文档'
+  description: '在文档旁边的自定义输入框中显示并编辑图表或示意图的文本。'
+  category: 图表
+---
+
+在文档旁边的自定义文本框中显示图表或示意图的文本。在任意一处更改都会更新另一处。扩展负责读写文本，您负责构建文本框和布局。
+
+<HeaderDemo viewer view="preview" isLarge path="/Extensions/DiagramsSplitView" isPro />
+
+## 快速入门 [#quick-start]
+
+使用[第一张图表](/docs/diagrams/getting-started/install#a-first-chart)中的编辑器，以下代码从第一张图表开始，让 `<textarea>` 与选中的图表或示意图保持同步。每次事务后都会重新读取文本，只有自身输入触发的事务例外，这样就可以保留用户的输入原文。如果其他更改替换或删除了图表或示意图，文本框会解除关联，直到用户再次选中图形：
+
+```ts
+const textField = document.createElement('textarea')
+document.body.append(textField)
+
+let pos = editor.storage.diagrams.listCharts()[0]?.pos ?? null
+if (pos !== null) textField.value = editor.storage.diagrams.readText({ pos })?.text ?? ''
+let typing = false
+
+editor.on('transaction', ({ transaction }) => {
+  // Typing replaces the node. Mapping with -1 keeps pos at its start; any other replacement or a
+  // deletion lets go, so the next figure is never changed instead.
+  if (pos !== null) {
+    const mapped = transaction.mapping.mapResult(pos, -1)
+    pos = mapped.deletedAfter && !typing ? null : mapped.pos
+  }
+  const { node, from } = editor.state.selection
+  if (node && ['chart', 'flowDiagram'].includes(node.type.name)) pos = from
+  if (!typing && pos !== null) {
+    textField.value = editor.storage.diagrams.readText({ pos })?.text ?? ''
+  }
+})
+
+textField.addEventListener('input', () => {
+  if (pos === null) return
+  typing = true
+  const valid = editor.commands.updateFromText({ pos, text: textField.value })
+  typing = false
+  textField.toggleAttribute('data-invalid', !valid)
+})
+```
+
+## 读取文本 [#reading-the-text]
+
+`editor.storage.diagrams.readText({ pos })` 返回文本及其格式，即 `{ format, text }`：
+
+```ts
+const current = editor.storage.diagrams.readText({ pos })
+// { format: 'chart-syntax', text: 'bar\nMonth | Revenue\nJan | 120' }
+```
+
+图表的格式为 `'chart-syntax'`。文本包含图表的类型行和按[图表语法](/docs/diagrams/data/chart-syntax)编写的数据行，使用图表自身的分隔符（例如 `|`）拆分。对于示意图，文本是其原生格式的源码：`'mermaid'`、`'drawio'` 或 `'bpmn'`。
+
+未提供 `pos` 时，`readText` 读取选中的图表或示意图。如果未选中，则返回 `null`。
+
+## 写回文本 [#writing-it-back]
+
+`updateFromText` 将文本写回图表或示意图。
+
+### updateFromText
+
+根据文本更改图表或示意图，文本与 `readText` 返回的内容相同。
+
+```ts
+editor.commands.updateFromText({ pos, text: 'pie\nDogs, 3\nCats, 2' })
+```
+
+| 选项 | 类型     | 默认值          | 描述                          |
+| ------ | -------- | ---------------- | ------------------------------------ |
+| `text` | `string` | 必填         | 文本                             |
+| `pos`  | `number` | 选中的图形 | 图表或示意图的位置 |
+
+图表读取文本的方式与[快速输入框](/docs/diagrams/data/quick-input)（输入 `:::` 后打开的文本框）相同。文本可以是可选类型行下的数据行，也可以是 [Mermaid 图表](/docs/diagrams/charts/overview#importmermaidchart)。数据会更改，如果有类型行，类型也会更改。
+
+Mermaid 图表还会设置源码中指定的内容，例如标题。图表规范的其他部分（如颜色）保持不变。与 [`updateFlowDiagram`](/docs/diagrams/flow-diagrams/overview#updateflowdiagram) 一样，示意图会将文本作为新的源码。
+
+如果没有图表或示意图，或命令无法读取文本（例如出现未闭合的引号），则返回 `false`。请将这段文本保留在输入框中并标为无效，以免丢失用户输入的内容。
+
+如果图表关联到只读数据源，传入新数据时也会返回 `false`。
+
+## 为文本着色 [#coloring-the-text]
+
+`@tiptap-pro/extension-diagrams/core` 中的 `highlightSource(text, format)` 会将文本转换为转义后的 HTML 返回，每一部分都包在具有 `tiptap-diagram-source-keyword` 等类名的 `<span>` 中。它可为图表语法和 Mermaid 着色。draw.io 和 BPMN XML 请保留为纯文本。
+
+```ts
+import { highlightSource } from '@tiptap-pro/extension-diagrams/core'
+
+const { delimiters, chartTypes } = editor.storage.diagrams.describeCapabilities()
+code.innerHTML = highlightSource(text, 'chart-syntax', {
+  delimiters,
+  types: chartTypes.map(type => type.id),
+})
+```
+
+`code` 表示包裹 HTML 的元素。为它添加 `tiptap-diagram-source` 类，即可在浅色和深色模式下应用[源码高亮](/docs/diagrams/api-reference/selectors#highlighted-source)颜色。
+
+对于用户可以编辑的输入框，将透明的 `<textarea>` 覆盖在包含 HTML 的 `<pre>` 上方，两者使用相同的字体、内边距和行高。演示就是这样实现的。
+
+[`sourceHighlighting`](/docs/diagrams/api-reference/options#sourcehighlighting) 选项只会关闭快速输入框和示意图代码视图中的着色，不影响您自己的文本框。

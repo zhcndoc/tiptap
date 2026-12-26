@@ -1,0 +1,116 @@
+---
+title: '模型工具'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '模型工具 | Tiptap 图表文档'
+  description: '为 AI 模型提供插入、读取和修改图表及示意图的工具。'
+  category: 图表
+---
+
+AI 模型（例如大语言模型 LLM）可以通过工具调用来插入、读取和修改图表及示意图。扩展根据编辑器支持的功能构建工具定义，每个工具都通过与用户编辑时相同的命令写入。
+
+
+执行模型的工具调用，查看每次的回答与效果：
+
+<CodeDemo isPro viewer view="preview" path="/Extensions/DiagramsModelTools" />
+
+[Tiptap AI Toolkit](/docs/ai/ai-toolkit/overview) 也能通过自己的文档工具读取、添加和修改图表与 Mermaid 示意图。本页的工具补充了该工具包尚未提供的功能：更改 draw.io 和 BPMN 示意图、将图表关联到数据源、列出当前编辑器可绘制的图表类型，以及在写入前检查图表。有关 Server AI Toolkit，请参阅[结合 Diagrams 使用](/docs/ai/ai-toolkit/agents/diagrams)；有关 Client AI Toolkit，请参阅[模式感知](/docs/ai/ai-toolkit/client/agents/schema-awareness)。
+
+## 快速入门 [#quick-start]
+
+使用[第一张图表](/docs/diagrams/getting-started/install#a-first-chart)中的编辑器，向模型提供图表和示意图工具，并用相应的执行函数响应每次调用。`name` 和 `input` 分别表示模型调用的工具名称和输入：
+
+```ts
+import {
+  getChartToolDefinitions,
+  getDiagramToolDefinitions,
+  runChartTool,
+  runDiagramTool,
+} from '@tiptap-pro/extension-diagrams'
+
+// Pass these to the model as its tools
+const chartTools = getChartToolDefinitions(editor)
+const tools = [...chartTools, ...getDiagramToolDefinitions(editor)]
+
+// Answer one tool call, and send result.output back to the model
+const result = chartTools.some(tool => tool.name === name)
+  ? runChartTool(editor, name, input)
+  : runDiagramTool(editor, name, input)
+```
+
+## 函数 [#functions]
+
+这些函数无需 AI SDK：
+
+| 函数                              | 返回值                                                                                |
+| ------------------------------------- | -------------------------------------------------------------------------------------- |
+| `getChartToolDefinitions(editor)`     | [图表工具](/docs/diagrams/guides/ai#charts)的工具定义（`name`、`description`、`inputSchema`） |
+| `runChartTool(editor, name, input)`   | 执行一个图表工具后的 `{ ok, output, pos? }`                                    |
+| `getDiagramToolDefinitions(editor)`   | [示意图工具](/docs/diagrams/guides/ai#diagrams)的工具定义                                    |
+| `runDiagramTool(editor, name, input)` | 执行一个示意图工具后的 `{ ok, output, pos? }`                                  |
+
+## 调用返回什么 [#what-a-call-returns]
+
+| 字段    | 类型      | 描述                                                       |
+| -------- | --------- | ----------------------------------------------------------------- |
+| `ok`     | `boolean` | 调用是否成功。调用被拒绝时不会写入任何内容         |
+| `output` | `string`  | 供模型使用的 JSON 或文本。失败时说明如何修正调用       |
+| `pos`    | `number`  | 插入或更新的写入位置。`output` 的末尾也会注明此位置 |
+
+插入和更新操作会返回一句话，例如 `Inserted. pos: 12.`，读取操作则返回文本。`listCharts`、`listDiagrams` 和 `describeChartCapabilities` 返回 JSON。
+
+## 图表 [#charts]
+
+图表工具包括 `insertChart`、`insertLinkedChart`、`updateChart`、`readChart`、`listCharts` 和 `describeChartCapabilities`。它们的定义以枚举形式列出编辑器的文本格式（如 `chart-syntax`）和渲染器（即图表库适配器）。
+
+### 仅此编辑器可以绘制的内容 [#only-what-this-editor-can-draw]
+
+`type` 枚举列出已注册渲染器能够绘制的图表类型，`describeChartCapabilities` 则列出各渲染器支持的类型。以下调用会被拒绝，且不会写入任何内容：
+
+- 插入没有渲染器能绘制或尚未注册的类型，
+- 指定未注册或无法绘制该图表类型的 `renderer`，
+- 调用 `updateChart` 将类型更改为没有渲染器能绘制的类型，
+- 调用 `updateChart` 为使用只读数据源的图表提供新数据。
+
+响应会指出应改用哪些类型或渲染器：
+
+```json
+{
+  "ok": false,
+  "output": "No Renderer here draws \"sankey\" charts. Use one of these types: line, bar, pie."
+}
+```
+
+### 读取数据源的图表 [#a-chart-that-reads-a-data-source]
+
+`insertLinkedChart` 工具插入一张图表，并将其关联到[数据源](/docs/diagrams/data/sources)，例如某个 URL 指向的 CSV 文件。[`insertLinkedChart`](/docs/diagrams/data/tables#insertlinkedchart) 命令的功能不同，它会创建与文档中表格保持同步的图表，这是该工具做不到的。
+
+| 参数  | 类型      | 描述                                                         |
+| ---------- | --------- | ------------------------------------------------------------------- |
+| `provider` | `string`  | 必填。除 `document-table` 之外的已注册数据源      |
+| `address`  | `object`  | 必填。例如，CSV 或 JSON 文件使用 `{ url }`                  |
+| `type`     | `string`  | 可选。默认为 [`chart.defaultType`](/docs/diagrams/api-reference/options#defaulttype) |
+| `title`    | `string`  | 可选                                                            |
+| `readOnly` | `boolean` | 除非该值为 `false`，否则图表为只读                       |
+
+数据会在调用返回后到达，读取失败时会将错误传给 [`onSourceError`](/docs/diagrams/api-reference/options#onsourceerror) 选项。
+
+此工具仅将 `url-csv` 和 `url-json` 关联到 [`allowSourceUrl`](/docs/diagrams/api-reference/options#allowsourceurl) 允许的 URL。它决定请求发往何处，但不限制请求内容：模型仍可能将文档文本放入允许的 URL 的查询参数中。因此，只应允许您信任其处理文档内容的主机。
+
+## 图表 [#diagrams]
+
+示意图工具包括 `insertDiagram`、`updateDiagram`、`readDiagram` 和 `listDiagrams`。模型会编写其熟悉的示意图文本格式 Mermaid，其中的 `%%{init}%%` 指令会被移除。
+
+`listDiagrams` 会指出每张示意图的 `format`。draw.io 或 BPMN 示意图以完整的 XML 形式读取和修改，因此请传回完整的源码。缺少根元素及其闭合标签的更新会被拒绝。
+
+饼图等 [Mermaid 图表类型](/docs/diagrams/charts/overview#importmermaidchart)属于图表，因此示意图工具会拒绝它，并提示模型使用 `insertChart`。
+
+### 格式和渲染器 [#formats-and-renderers]
+
+示意图工具写入的格式取决于调用方式：
+
+- **`insertDiagram` 可以创建 Mermaid 或 BPMN**（`format: 'bpmn'`）。未提供 `format` 时，它会创建 Mermaid，除非编辑器能绘制 BPMN 却不能绘制 Mermaid。
+- **`insertDiagram` 不提供 draw.io 选项。** 模型可以通过 `readDiagram` 和 `updateDiagram` 读取和修改现有的 draw.io 示意图。
+- **无论注册了哪些渲染器，工具都会写入源码。** 如果当前没有能绘制相应格式或类型的渲染器，`output` 会告诉模型该内容将显示为不可用。

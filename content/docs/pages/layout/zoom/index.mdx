@@ -1,0 +1,187 @@
+---
+title: 缩放
+description: 让页面适应应用宽度，并排显示两页，添加缩放菜单或使用触控板捏合缩放。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 缩放 | Tiptap Pages 文档
+  description: 让页面适应应用宽度，并排显示两页，添加缩放菜单或使用触控板捏合缩放。
+  category: 页面
+---
+
+<Intro>
+缩小或放大页面，或让页面适应应用的宽度。Pages 不会将缩放比例保存在文档中，浏览器会按原始尺寸打印页面。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationZoom" caption={<>在此演示中，让两页并排适应窗口宽度，再调整窗口大小，或在触控板上捏合。</>} />
+
+## 适应宽度 [#fit-to-width]
+
+要让页面适应滚动容器的宽度，请在创建编辑器后调用 `setZoom('fit')`：
+
+```ts tab="Vanilla"
+editor.storage.pagination.engine?.setZoom('fit')
+```
+
+```tsx tab="React"
+import { useEffect } from 'react'
+
+useEffect(() => {
+  editor?.storage.pagination.engine?.setZoom('fit')
+}, [editor])
+```
+
+可用空间变窄时，Pages 会缩小页面，空间增大时最多恢复到 100%。要固定缩放比例，请改为传入数字，例如传入 `0.75` 表示 75%。
+
+## 缩放菜单 [#zoom-menu]
+
+此菜单用于设置缩放比例，并在旁边显示当前百分比。在原生 JavaScript 中，需要以下 HTML：
+
+```html
+<select id="zoom" aria-label="Zoom">
+  <option value="fit">Fit width</option>
+  <option value="0.5">50%</option>
+  <option value="0.75">75%</option>
+  <option value="1">100%</option>
+  <option value="1.5">150%</option>
+</select>
+<output id="zoom-percent"></output>
+```
+
+创建编辑器后调用 `addZoomMenu(editor)`。在 React 中，请改为渲染 `ZoomMenu`：
+
+```ts tab="Vanilla"
+import type { Editor } from '@tiptap/core'
+
+function addZoomMenu(editor: Editor) {
+  const { engine } = editor.storage.pagination
+  const menu = document.querySelector<HTMLSelectElement>('#zoom')
+  const percent = document.querySelector('#zoom-percent')
+
+  if (!engine || !menu || !percent) {
+    return
+  }
+
+  const update = () => {
+    menu.value = String(engine.getZoom())
+    percent.textContent = `${Math.round(engine.getScale() * 100)}%`
+  }
+
+  menu.addEventListener('change', () => {
+    engine.setZoom(menu.value === 'fit' ? 'fit' : Number(menu.value))
+  })
+  engine.onZoomChange(update)
+  update()
+}
+```
+
+```tsx tab="React"
+import type { Editor } from '@tiptap/core'
+import { useEffect, useState } from 'react'
+
+const levels = ['0.5', '0.75', '1', '1.5']
+
+export function ZoomMenu({ editor }: { editor: Editor | null }) {
+  const [level, setLevel] = useState('1')
+  const [percent, setPercent] = useState(100)
+  const engine = editor?.storage.pagination.engine
+
+  useEffect(() => {
+    if (!engine) {
+      return
+    }
+
+    const update = () => {
+      setLevel(String(engine.getZoom()))
+      setPercent(Math.round(engine.getScale() * 100))
+    }
+
+    update()
+
+    return engine.onZoomChange(update)
+  }, [engine])
+
+  return (
+    <>
+      <select
+        aria-label="Zoom"
+        value={level === 'fit' || levels.includes(level) ? level : ''}
+        onChange={({ target }) =>
+          engine?.setZoom(target.value === 'fit' ? 'fit' : Number(target.value))
+        }
+      >
+        <option value="" hidden />
+        <option value="fit">Fit width</option>
+        {levels.map(value => (
+          <option key={value} value={value}>
+            {Number(value) * 100}%
+          </option>
+        ))}
+      </select>
+      <output>{percent}%</output>
+    </>
+  )
+}
+```
+
+`getZoom()` 返回您设置的值，可能为 `'fit'`。`getScale()` 以数字形式返回实际缩放比例，例如 `0.61`。用户通过捏合或调整窗口大小改变缩放比例时，Pages 也会调用您传给 `onZoomChange()` 的监听器。
+
+## 并排显示两页 [#two-pages-side-by-side]
+
+要让两页并排适应容器宽度，请传入页数：
+
+```ts
+editor.storage.pagination.engine?.setZoom('fit', 2)
+```
+
+还需添加以下 CSS，让页面按行排列。将 `.my-editor` 替换为编辑器外层元素的类名：
+
+```css
+@media screen {
+  .my-editor {
+    --tt-page-sheet-gap: 24px;
+  }
+
+  .my-editor .tiptap:has(> .tiptap-pagination-page) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--tt-page-sheet-gap);
+    justify-content: safe center;
+  }
+
+  .my-editor .tiptap-pagination-page {
+    margin: 0;
+  }
+}
+```
+
+之后调用 `setZoom('fit')` 时，Pages 仍会让两页适应容器宽度。要恢复单页显示，请调用 `setZoom('fit', 1)`。
+
+## 捏合 [#pinch]
+
+要让用户通过触控板捏合或按住 Ctrl 滚动鼠标滚轮来缩放，请开启 `pinchZoom`：
+
+```ts
+import { pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+
+Pagination.configure({ setup: pageSetup('A4'), pinchZoom: true })
+```
+
+要更改 25% 和 500% 的缩放限制，请用自定义值替换 `true`，例如 `{ min: 0.5, max: 2 }`。
+
+## 自定义 CSS 变换 [#your-own-css-transform]
+
+如果应用已通过 CSS `transform` 缩放页面，请在创建编辑器后以及每次缩放比例变化时告知 Pages 当前比例。否则，Pages 的分页位置会有偏差：
+
+```ts
+const { engine } = editor.storage.pagination
+
+engine?.setScale(0.75)
+// Measures the text again with the new factor
+engine?.refresh()
+```
+
+自定义变换与 `setZoom()` 只能选用其一。调用 `setZoom()` 后，Pages 会忽略 `setScale()`。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/layout/zoom/README.md. Change it there: the next sync overwrites edits made here. */}

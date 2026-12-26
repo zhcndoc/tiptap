@@ -1,0 +1,178 @@
+---
+title: 在注释间移动
+description: 通过点击编号跳转到注释并返回，并构建能识别光标所在注释的工具栏。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 在注释间移动 | Tiptap Footnotes 文档
+  description: 通过点击编号跳转到注释并返回，并构建能识别光标所在注释的工具栏。
+  category: 脚注
+---
+
+<Intro>
+让用户通过点击或工具栏在正文中的编号与其对应的注释之间往返。
+</Intro>
+
+## 点击编号 [#click-on-a-number]
+
+为正文中的编号设置 `onReferenceClick`，为注释前的编号设置 `onNoteMarkClick`。编辑器向这两个函数传入 `footnoteId`，即注释和正文中的编号共用的 ID。在 React 中，这两个函数从 ref 读取编辑器。
+
+此示例替换[安装 Footnotes](/docs/footnotes/install#first-editor) 中的编辑器。请保留其中对 `mountFootnoteStyles(document)` 的调用，否则编辑器不会显示可点击的编号：
+
+```ts tab="Vanilla"
+import { Editor } from '@tiptap/core'
+import { Footnotes } from '@tiptap-pro/extension-footnotes'
+import StarterKit from '@tiptap/starter-kit'
+
+const editor: Editor = new Editor({
+  element: document.querySelector('#editor'),
+  extensions: [
+    StarterKit,
+    Footnotes.configure({
+      defaultPlacement: 'footnote',
+      onReferenceClick: ({ footnoteId }) => editor.chain().focus().focusFootnote(footnoteId).run(),
+      onNoteMarkClick: ({ footnoteId }) =>
+        editor.chain().focus().focusFootnoteReference(footnoteId).run(),
+    }),
+  ],
+  content: '<p>The bridge opened in 1893.</p>',
+})
+```
+
+```tsx tab="React"
+'use client'
+
+import type { Editor } from '@tiptap/core'
+import { Footnotes } from '@tiptap-pro/extension-footnotes'
+import { EditorContent, useEditor } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+import { useRef } from 'react'
+
+export function BridgeEditor() {
+  const editorRef = useRef<Editor | null>(null)
+
+  const editor = useEditor({
+    extensions: [
+      StarterKit,
+      Footnotes.configure({
+        defaultPlacement: 'footnote',
+        onReferenceClick: ({ footnoteId }) =>
+          editorRef.current?.chain().focus().focusFootnote(footnoteId).run() ?? false,
+        onNoteMarkClick: ({ footnoteId }) =>
+          editorRef.current?.chain().focus().focusFootnoteReference(footnoteId).run() ?? false,
+      }),
+    ],
+    content: '<p>The bridge opened in 1893.</p>',
+    immediatelyRender: false,
+    onCreate: ({ editor }) => {
+      editorRef.current = editor
+    },
+  })
+
+  return <EditorContent editor={editor} />
+}
+```
+
+如果函数已处理点击，请返回 `true`，如本例中的 `run()`。如果函数返回 `false`，编辑器会将其作为普通点击处理。
+
+使用 [Pages](/docs/pages/extension-behavior/footnotes) 时无需设置这些选项。用户点击正文中的编号时，Pages 会将光标移到注释内，点击注释前的编号时则会将光标移回。只有希望点击执行其他操作时才需设置这些选项。
+
+如需改为在编号旁显示注释，请[添加悬停预览](/docs/footnotes/guides/hover-preview)。
+
+## 工具栏 [#toolbar]
+
+此工具栏有一个用于插入脚注的按钮，还有一个在注释和正文之间移动光标的按钮。`footnoteAtSelection()` 返回光标所在的注释，或 `null`。光标在注释内时，其 `in` 为 `'note'`，光标在正文中紧邻编号时则为 `'reference'`。
+
+在原生 JavaScript 中，HTML 需要两个按钮，ID 分别为 `insert-footnote` 和 `follow-note`：
+
+```ts tab="Vanilla"
+import { footnoteAtSelection } from '@tiptap-pro/extension-footnotes'
+
+const insertButton = document.querySelector<HTMLButtonElement>('#insert-footnote')
+const followButton = document.querySelector<HTMLButtonElement>('#follow-note')
+
+if (!insertButton || !followButton) {
+  throw new Error('The page has no buttons for the notes')
+}
+
+insertButton.addEventListener('click', () => {
+  editor.chain().focus().insertFootnote().run()
+})
+
+followButton.addEventListener('click', () => {
+  const note = footnoteAtSelection(editor.state.selection)
+
+  if (note?.in === 'note') {
+    editor.chain().focus().focusFootnoteReference(note.footnoteId).run()
+  } else if (note) {
+    editor.chain().focus().focusFootnote(note.footnoteId).run()
+  }
+})
+
+const updateToolbar = () => {
+  const note = footnoteAtSelection(editor.state.selection)
+
+  insertButton.disabled = !editor.can().insertFootnote()
+  followButton.disabled = !note
+  followButton.textContent = note?.in === 'note' ? 'Back to text' : 'Go to note'
+}
+
+editor.on('transaction', updateToolbar)
+updateToolbar()
+```
+
+```tsx tab="React"
+import type { Editor } from '@tiptap/core'
+import { footnoteAtSelection } from '@tiptap-pro/extension-footnotes'
+import { useEditorState } from '@tiptap/react'
+
+// Render it with {editor && <NoteToolbar editor={editor} />}
+export function NoteToolbar({ editor }: { editor: Editor }) {
+  const { note, canInsert } = useEditorState({
+    editor,
+    selector: ({ editor }) => ({
+      note: footnoteAtSelection(editor.state.selection),
+      canInsert: editor.can().insertFootnote(),
+    }),
+  })
+
+  const followNote = () => {
+    if (note?.in === 'note') {
+      editor.chain().focus().focusFootnoteReference(note.footnoteId).run()
+    } else if (note) {
+      editor.chain().focus().focusFootnote(note.footnoteId).run()
+    }
+  }
+
+  return (
+    <div role="toolbar" aria-label="Notes">
+      <button
+        type="button"
+        disabled={!canInsert}
+        onClick={() => editor.chain().focus().insertFootnote().run()}
+      >
+        Footnote
+      </button>
+      <button type="button" disabled={!note} onClick={followNote}>
+        {note?.in === 'note' ? 'Back to text' : 'Go to note'}
+      </button>
+    </div>
+  )
+}
+```
+
+## 下一条和上一条注释 [#next-and-previous-note]
+
+要将光标移至正文中的下一个或上一个编号，请分别通过两个按钮执行以下调用：
+
+```ts
+editor.chain().focus().focusNextFootnote().run()
+editor.chain().focus().focusPreviousFootnote().run()
+```
+
+当光标位于注释中时，两条命令都从该注释在正文中的编号处开始查找。
+
+要在最后一条或第一条注释处禁用相应按钮，请在工具栏中检查 `editor.can().focusNextFootnote()` 或 `editor.can().focusPreviousFootnote()`。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-footnotes/docs/notes/navigation.md. Change it there: the next sync overwrites edits made here. */}

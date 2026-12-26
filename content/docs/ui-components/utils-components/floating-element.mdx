@@ -1,0 +1,257 @@
+---
+title: 浮动元素
+meta:
+  title: 浮动元素 | Tiptap UI 组件
+  description: 一个用于 Tiptap 编辑器的基础浮动 UI 组件，具备智能定位、选区跟踪和自动显示管理功能。
+  category: UI 组件
+component:
+  name: 浮动元素
+  description: 一个多功能 React 组件，可创建相对于 Tiptap 编辑器文本选区定位的浮动 UI 元素。
+  type: utils-component
+  isFree: false
+  isCloud: false
+  isOpen: false
+  isNew: false
+  icon: ArrowUpRightIcon
+tags:
+  - type: start
+---
+
+
+一个浮动的 UI 元素，会根据当前 Tiptap 编辑器中的选区位置自行定位。用于浮动工具栏、菜单及其它需出现在文本光标附近的 UI 元素，具备智能定位和交互处理功能。
+
+<CodeDemo
+  isScrollable
+  isSmall
+  src="https://template.tiptap.dev/preview/tiptap-ui-utils/floating-element"
+/>
+
+## 安装 [#installation]
+
+安装浮动元素以及示例中使用的控件和断点 Hook。
+
+```bash
+npx @tiptap/cli@latest add floating-element mark-button toolbar button-group use-is-breakpoint
+```
+
+## 组件 [#components]
+
+### `<FloatingElement />` [#lessfloatingelement-greater]
+
+一个多功能 React 组件，可创建相对于 Tiptap 编辑器文本选区定位的浮动 UI 元素。
+
+#### 使用示例 [#usage]
+
+```tsx
+'use client'
+import { EditorContent, EditorContext, useEditor } from '@tiptap/react'
+
+import { StarterKit } from '@tiptap/starter-kit'
+
+import { FloatingElement } from '@/components/tiptap-ui-utils/floating-element'
+import { MarkButton } from '@/components/tiptap-ui/mark-button'
+
+import { ButtonGroup } from '@/components/tiptap-ui-primitive/button-group'
+import { Toolbar } from '@/components/tiptap-ui-primitive/toolbar'
+
+
+export const FloatingElementExample = () => {
+  const editor = useEditor({
+    immediatelyRender: false,
+    content: `<h2>Floating Element Example</h2>
+      <p>Try selecting some text in this editor. A simple formatting toolbar will appear above your selection. 
+      The FloatingElement component positions UI elements relative to the text selection or cursor position. 
+      It's commonly used for contextual toolbars, menus, and other elements that should appear near the current editing context.</p>`,
+    extensions: [StarterKit],
+  })
+
+  return (
+    <EditorContext.Provider value={{ editor }}>
+      <EditorContent editor={editor} role="presentation" />
+
+      <FloatingElement editor={editor}>
+        <Toolbar variant="floating">
+          <ButtonGroup orientation="horizontal">
+            <MarkButton type="bold" />
+            <MarkButton type="italic" />
+          </ButtonGroup>
+        </Toolbar>
+      </FloatingElement>
+    </EditorContext.Provider>
+  )
+}
+```
+
+#### 属性说明 [#props]
+
+| 名称                        | 类型                                  | 默认值                    | 描述                                                                                                                   |
+| --------------------------- | ------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `editor`                    | `Editor \| null`                      | `undefined`                | 需绑定的 Tiptap 编辑器实例                                                                                       |
+| `shouldShow`                | `boolean`                             | `undefined`                | 是否显示浮动元素的控制开关                                                                       |
+| `floatingOptions`           | `Partial<UseFloatingOptions>`         | `undefined`                | 传递给浮动 UI 的额外配置项                                                                                 |
+| `zIndex`                    | `number`                              | `50`                       | 浮动元素的 z-index                                                                                              |
+| `onOpenChange`              | `(open: boolean) => void`             | `undefined`                | 显示状态变化时触发的回调                                                                              |
+| `referenceElement`          | `HTMLElement \| null`                 | `undefined`                | 定位用的参考元素，若提供则优先于 getBoundingClientRect |
+| `getBoundingClientRect`     | `(editor: Editor) => DOMRect \| null` | `getSelectionBoundingRect` | 自定义获取浮动元素定位的函数，仅在未提供 referenceElement 时生效              |
+| `closeOnEscape`             | `boolean`                             | `true`                     | 是否在按下 Esc 键时关闭浮动元素                                                              |
+| `resetTextSelectionOnClose` | `boolean`                             | `true`                     | 当为 `true`（默认）时，浮动元素关闭后会重置/清除编辑器的文本选区；为 `false` 则保留选区    |
+| `children`                  | `React.ReactNode`                     | `undefined`                | 浮动元素内部显示的内容                                                                                |
+
+## 位置和可见性 [#position-and-visibility]
+
+### 工具栏位置 [#toolbar-placement]
+
+```tsx
+'use client'
+
+import type { Editor } from '@tiptap/react'
+import { shift, flip, offset } from '@floating-ui/react'
+import { FloatingElement } from '@/components/tiptap-ui-utils/floating-element'
+
+function FloatingToolbar({ editor }: { editor: Editor }) {
+  return (
+    <FloatingElement
+      editor={editor}
+      floatingOptions={{
+        placement: 'top',
+        middleware: [shift(), flip(), offset(8)],
+      }}
+    >
+      {/* Floating content here */}
+    </FloatingElement>
+  )
+}
+```
+
+### 移动设备上的光标位置 [#cursor-position-on-mobile]
+
+```tsx
+'use client'
+
+import type { Editor } from '@tiptap/react'
+import { FloatingElement } from '@/components/tiptap-ui-utils/floating-element'
+import { useIsBreakpoint } from '@/hooks/use-is-breakpoint'
+
+function ResponsiveFloatingMenu({ editor, isMenuVisible }: { editor: Editor; isMenuVisible: boolean }) {
+  const isMobile = useIsBreakpoint('max', 768)
+
+  const getCustomRect = (editor: Editor) => {
+    const { left, top, right, bottom } = editor.view.coordsAtPos(editor.state.selection.from)
+    return new DOMRect(left, top, right - left, bottom - top)
+  }
+
+  return (
+    <FloatingElement
+      editor={editor}
+      shouldShow={isMenuVisible}
+      getBoundingClientRect={getCustomRect}
+      {...(isMobile
+        ? {
+            style: {
+              position: 'fixed',
+              left: 0,
+              right: 0,
+              bottom: 0,
+              margin: '.5rem',
+              zIndex: 50,
+            },
+          }
+        : {})}
+    >
+      {/* Floating content here */}
+    </FloatingElement>
+  )
+}
+```
+
+### 选区可见性 [#selection-visibility]
+
+```tsx
+'use client'
+
+import type { Editor } from '@tiptap/react'
+import { useState, useEffect } from 'react'
+import { FloatingElement } from '@/components/tiptap-ui-utils/floating-element'
+import { isSelectionValid } from '@/lib/tiptap-collab-utils'
+
+function SelectionMenu({ editor }: { editor: Editor }) {
+  const [isVisible, setIsVisible] = useState(false)
+
+  useEffect(() => {
+    if (!editor) return
+
+    const updateVisibility = () => {
+      const hasSelection = !editor.state.selection.empty
+      const isValidSelection = isSelectionValid(editor)
+      setIsVisible(hasSelection && isValidSelection)
+    }
+
+    updateVisibility()
+    editor.on('selectionUpdate', updateVisibility)
+    return () => {
+      editor.off('selectionUpdate', updateVisibility)
+    }
+  }, [editor])
+
+  return (
+    <FloatingElement editor={editor} shouldShow={isVisible}>
+      {/* Your floating content here */}
+    </FloatingElement>
+  )
+}
+```
+
+### 元素引用 [#element-reference]
+
+将浮动元素绑定到某个特定 DOM 元素，而不是文本选区：
+
+```tsx
+'use client'
+
+import type { Editor } from '@tiptap/react'
+import { useState } from 'react'
+import { offset, flip, shift } from '@floating-ui/react'
+import { FloatingElement } from '@/components/tiptap-ui-utils/floating-element'
+
+function ButtonWithTooltip({ editor }: { editor: Editor }) {
+  const [buttonRef, setButtonRef] = useState<HTMLElement | null>(null)
+  const [isHovered, setIsHovered] = useState(false)
+  const [isFocused, setIsFocused] = useState(false)
+
+  return (
+    <>
+      <button
+        ref={setButtonRef}
+        onFocus={() => setIsFocused(true)}
+        onBlur={() => setIsFocused(false)}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+      >
+        Hover me
+      </button>
+
+      <FloatingElement
+        editor={editor}
+        referenceElement={buttonRef}
+        shouldShow={isHovered || isFocused}
+        floatingOptions={{
+          placement: 'top',
+          middleware: [offset(8), flip(), shift()],
+        }}
+      >
+        <div className="tooltip">Helpful tooltip content</div>
+      </FloatingElement>
+    </>
+  )
+}
+```
+
+## 选区工具函数 [#selection-utilities]
+
+从 `@/lib/tiptap-collab-utils` 导入 `getSelectionBoundingRect`、`isSelectionValid` 和 `isTextSelectionValid`。
+
+- `getSelectionBoundingRect(editor)` 以 `DOMRect` 的形式返回选区边界。对于节点选区，它会测量节点对应的元素，其他情况下则测量选中的范围。
+- `isSelectionValid(editor, selection?, excludedNodeTypes?)` 默认检查当前选区。它会排除空选区、不含任何文本的文本选区、代码块、表格单元格选区，以及类型为 `imageUpload` 或 `horizontalRule` 的选中节点。传入节点名称列表即可替换这些排除项。
+- `isTextSelectionValid(editor)` 检查代码块之外是否存在非空文本选区。
+
+从 `@/components/tiptap-ui-utils/floating-element` 导入 `isElementWithinEditor`。传入编辑器和一个 DOM 节点，检查编辑器的外层元素是否包含该节点。外层元素本身也符合条件。

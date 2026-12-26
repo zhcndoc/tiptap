@@ -1,0 +1,98 @@
+---
+title: Word 文件
+description: 打开带有脚注和尾注的 Word 文件，将文档导出为包含真正 Word 注释的 .docx 文件，并控制 Word 如何为它们编号。
+keywords:
+  - DOCX
+  - Word footnotes
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: Word 文件 | Tiptap Footnotes 文档
+  description: 打开带有脚注和尾注的 Word 文件，将文档导出为包含真正 Word 注释的 .docx 文件，并控制 Word 如何为它们编号。
+  category: 脚注
+---
+
+<Intro>
+打开带脚注和尾注的 Word 文件，并将文档导出为含有可在 Word 中编辑的注释的文件。两项操作都使用 Tiptap 即将推出的转换服务 Conversion v3。您的应用需要该服务的令牌。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/FootnotesImportDocx" caption={<>在此演示中，比较 Word 文件 XML 中的注释与编辑器中的相同注释。</>} />
+
+如果编辑器[分页](/docs/pages/overview)显示文档，请改为参阅 [Pages 中的 Word 文档](/docs/pages/guides/word)。其中包含 Pages 所需的代码，并通过[表格](/docs/pages/guides/word#what-a-word-file-keeps)列出 Word 文件还会保留哪些内容。
+
+## 设置扩展 [#set-up-the-extensions]
+
+在[编辑器](/docs/footnotes/install)中使用这些扩展。ConvertKit 替代 StarterKit 以及表格和图片扩展：
+
+```ts
+import { ConvertKit } from '@tiptap-pro/extension-convert-kit'
+import { ExportDocx } from '@tiptap-pro/extension-export-docx'
+import { Footnotes } from '@tiptap-pro/extension-footnotes'
+import { ImportDocx } from '@tiptap-pro/extension-import-docx'
+
+const token = 'YOUR_CONVERSION_TOKEN'
+
+const extensions = [
+  ConvertKit,
+  Footnotes.configure({ defaultPlacement: 'footnote' }),
+  ImportDocx.configure({ token }),
+  ExportDocx.configure({ token }),
+]
+```
+
+要导入图片，请在 ImportDocx 中设置 `imageUploadConfig: { url }`，将 URL 指向允许服务上传图片的地址。否则导入的文档中不会包含图片。服务通过 POST 请求逐张发送图片，您的服务器以 `{ "url": "https://example.com/bridge.png" }` 这样的 JSON 响应。
+
+## 打开 Word 文件 [#open-a-word-file]
+
+将从 `<input type="file" accept=".docx">` 获得的文件传给以下函数：
+
+```ts
+function openWordFile(file: File) {
+  editor.commands.importDocx({
+    file,
+    onError: error => console.error('The file could not be opened', error),
+  })
+}
+```
+
+该命令会用文件替换整份文档。随后，编辑器处理文件中的脚注和尾注时，与处理用户插入的注释相同。撤销一次即可恢复原来的文档。
+
+## 导出 Word 文件 [#export-a-word-file]
+
+要下载文档，请从按钮调用以下函数：
+
+```ts
+function downloadWordFile(fileName: string) {
+  editor.commands.exportDocx({
+    onCompleteExport: file => {
+      if (!(file instanceof Blob)) {
+        return
+      }
+
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(file)
+      link.download = fileName
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+    },
+    onError: error => console.error('The export failed', error),
+  })
+}
+
+downloadWordFile('river-bridge.docx')
+```
+
+导出时会将编辑器的颜色写入 Word 文件。如果编辑器采用深色模式，请在 `exportDocx()` 的选项中添加 `documentStyles: false`，让 Word 在白色页面上显示其自己的样式。
+
+<Callout title="导出时会略过注释中的表格。" type="warning">
+请在导出前将此类表格移到正文中。
+</Callout>
+
+## Word 中的编号 [#numbers-in-word]
+
+Word 会自行给注释编号。要为 Word 也设置编号格式和起始编号，请使用 [`footnoteNumbers` 和 `endnoteNumbers`](/docs/footnotes/notes/numbering) 选项。对于希腊字母和大多数自定义格式，Word 会改用 1、2、3 为注释编号。
+
+导入的文件会在 Word 中保留其原有格式，例如 a、b、c。要让编辑器显示相同的格式，请在这些选项中设置该格式。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-footnotes/docs/guides/word-files.md. Change it there: the next sync overwrites edits made here. */}

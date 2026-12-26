@@ -1,0 +1,300 @@
+---
+title: 添加下拉菜单以选择列表类型
+meta:
+  title: 列表菜单 | Tiptap UI 组件
+  description: 添加一个下拉菜单，以帮助在您的 Tiptap 编辑器中选择不同的列表类型。更多内容请参见文档。
+  category: UI 组件
+component:
+  name: 列表下拉菜单
+  description: 从下拉菜单中选择列表类型。
+  type: component
+  isFree: true
+  isCloud: false
+  isOpen: true
+  isNew: false
+  icon: LayoutList
+tags:
+  - type: mit
+---
+
+
+专为 Tiptap 编辑器设计、提供完整无障碍支持的列表下拉菜单。轻松切换不同类型的列表（无序、有序、任务），支持键盘快捷键和灵活的自定义选项。
+
+<CodeDemo isScrollable src="https://template.tiptap.dev/preview/tiptap-ui/list-dropdown-menu" />
+
+## 安装 [#installation]
+
+通过 Tiptap CLI 添加该组件：
+
+```bash
+npx @tiptap/cli@latest add list-dropdown-menu
+```
+
+## 组件 [#components]
+
+### `<ListDropdownMenu />` [#lesslistdropdownmenu-greater]
+
+一个预构建的 React 组件，提供一个下拉菜单，用于选择不同的列表类型。
+
+#### 使用示例 [#usage]
+
+```tsx
+import { EditorContent, EditorContext, useEditor } from '@tiptap/react'
+import { StarterKit } from '@tiptap/starter-kit'
+import { TaskItem, TaskList } from '@tiptap/extension-list'
+import { ListDropdownMenu } from '@/components/tiptap-ui/list-dropdown-menu'
+
+export default function MyEditor() {
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [StarterKit, TaskList, TaskItem.configure({ nested: true })],
+    content: `
+        <ul>
+            <li>
+                <strong>Bold</strong> for emphasis with <code>**</code> or <code>⌘+B</code> or the <code>B</code> button.
+            </li>
+            <li>
+                <em>Italic</em> for subtle nuances with <code>*</code> or <code>⌘+I</code> or the <code>I</code> button.
+            </li>
+            <li>
+                <s>Strikethrough</s> to show revisions with <code>~~</code> or the <code>~~S~~</code> button.
+            </li>
+        </ul>
+        <ul data-type="taskList">
+            <li data-type="taskItem" data-checked="true">
+                <div>
+                    Test template
+                </div>
+            </li>
+            <li data-type="taskItem" data-checked="false">
+                <div>
+                    <a target="_blank" rel="noopener noreferrer nofollow" href="https://tiptap.dev/pricing">Create account</a>
+                </div>
+            </li>
+            <li data-type="taskItem" data-checked="false">
+                <div>
+                   Download free template
+                </div>
+            </li>
+        </ul>
+        `,
+  })
+
+  return (
+    <EditorContext.Provider value={{ editor }}>
+      <ListDropdownMenu
+        types={['bulletList', 'orderedList', 'taskList']}
+        hideWhenUnavailable={true}
+        modal={false}
+        onOpenChange={(isOpen) => console.log('Dropdown opened:', isOpen)}
+      />
+
+      <EditorContent editor={editor} role="presentation" />
+    </EditorContext.Provider>
+  )
+}
+```
+
+#### 属性 [#props]
+
+| 名称                  | 类型                        | 默认值                                     | 描述                                         |
+| --------------------- | --------------------------- | ------------------------------------------- | --------------------------------------------------- |
+| `editor`              | `Editor`            | `undefined`                                 | Tiptap 编辑器实例                          |
+| `types`               | `ListType[]`                | `["bulletList", "orderedList", "taskList"]` | 下拉菜单中显示的列表类型           |
+| `hideWhenUnavailable` | `boolean`                   | `false`                                     | 没有可用的列表类型时隐藏下拉菜单 |
+| `onOpenChange`        | `(isOpen: boolean) => void` | `undefined`                                 | 打开或关闭下拉菜单时触发的回调    |
+| `modal`              | `boolean`                   | `true`                                     | 菜单打开时是否将焦点限制在菜单内 |
+
+## 钩子 [#hooks]
+
+### `useListDropdownMenu()`
+
+一个自定义 Hook，用于管理列表下拉菜单的状态并确定可用的选项。
+
+#### 使用示例 [#usage-1]
+
+```tsx
+import { useListDropdownMenu } from '@/components/tiptap-ui/list-dropdown-menu'
+import { ListButton } from '@/components/tiptap-ui/list-button'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from '@/components/tiptap-ui-primitive/dropdown-menu'
+
+function MyListDropdown() {
+  const { filteredLists, canToggle, isActive, isVisible, Icon, activeType } = useListDropdownMenu({
+    editor,
+    types: ['bulletList', 'orderedList', 'taskList'],
+    hideWhenUnavailable: true,
+  })
+
+  if (!isVisible) return null
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button disabled={!canToggle}>
+          <Icon />
+          Lists {isActive ? '(Active)' : ''}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <div role="group" aria-label="List styles">
+          {filteredLists.map((option) => (
+            <DropdownMenuItem key={option.type} asChild>
+              <ListButton editor={editor} type={option.type} text={option.label} />
+            </DropdownMenuItem>
+          ))}
+        </div>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+```
+
+#### 属性 [#props-1]
+
+| 名称                  | 类型             | 默认值                                     | 描述                                    |
+| --------------------- | ---------------- | ------------------------------------------- | ---------------------------------------------- |
+| `editor`              | `Editor \| null` | `undefined`                                 | Tiptap 编辑器实例                     |
+| `types`               | `ListType[]`     | `["bulletList", "orderedList", "taskList"]` | 下拉菜单中显示的列表类型数组 |
+| `hideWhenUnavailable` | `boolean`        | `false`                                     | 是否在没有可用列表类型时隐藏下拉菜单   |
+
+#### 返回值 [#return-values]
+
+| 名称            | 类型                    | 描述                                   |
+| --------------- | ----------------------- | --------------------------------------------- |
+| `isVisible`     | `boolean`               | 是否应渲染下拉菜单       |
+| `activeType`    | `ListType \| undefined` | 当前启用的列表类型                    |
+| `isActive`      | `boolean`               | 下拉菜单是否应该显示          |
+| `canToggle`     | `boolean`               | 是否有可切换的列表类型               |
+| `types`         | `ListType[]`            | 配置中的列表类型数组        |
+| `filteredLists` | `ListOption[]`          | 当前激活的列表类型      |
+| `label`         | `string`                | 下拉菜单的无障碍标签文本        |
+| `Icon`          | `React.FC`              | 用于当前激活列表类型或默认图标的组件 |
+
+## 工具函数 [#utilities]
+
+### `canToggleAnyList(editor, listTypes)`
+
+检查指定的列表类型中是否有任何可以在当前编辑器状态下切换的。
+
+```tsx
+import { canToggleAnyList } from '@/components/tiptap-ui/list-dropdown-menu'
+
+const canToggle = canToggleAnyList(editor, ['bulletList', 'orderedList'])
+if (canToggle) {
+  console.log('至少有一种列表类型可以切换')
+}
+```
+
+#### 参数 [#parameters]
+
+| 名称        | 类型             | 描述                  |
+| ----------- | ---------------- | ---------------------------- |
+| `editor`    | `Editor \| null` | Tiptap 编辑器实例   |
+| `listTypes` | `ListType[]`     | 要检查的列表类型数组 |
+
+#### 返回值 [#returns]
+
+`boolean` - 是否至少有一种列表类型可以切换。
+
+### `isAnyListActive(editor, listTypes)`
+
+检查指定的列表类型中是否有任何当前处于激活状态的。
+
+```tsx
+import { isAnyListActive } from '@/components/tiptap-ui/list-dropdown-menu'
+
+const isActive = isAnyListActive(editor, ['bulletList', 'orderedList', 'taskList'])
+if (isActive) {
+  console.log('至少有一种列表类型当前处于激活状态')
+}
+```
+
+#### 参数 [#parameters-1]
+
+| 名称        | 类型             | 描述                  |
+| ----------- | ---------------- | ---------------------------- |
+| `editor`    | `Editor \| null` | Tiptap 编辑器实例   |
+| `listTypes` | `ListType[]`     | 要检查的列表类型数组 |
+
+#### 返回值 [#returns-1]
+
+`boolean` - 是否至少有一种列表类型当前处于激活状态。
+
+### `getFilteredListOptions(availableTypes)`
+
+根据可用类型过滤预定义的列表选项。
+
+```tsx
+import { getFilteredListOptions } from '@/components/tiptap-ui/list-dropdown-menu'
+
+const availableOptions = getFilteredListOptions(['bulletList', 'taskList'])
+// 只返回项目符号列表和任务列表的选项
+```
+
+#### 参数 [#parameters-2]
+
+| 名称             | 类型         | 描述                    |
+| ---------------- | ------------ | ------------------------------ |
+| `availableTypes` | `ListType[]` | 要包含的列表类型数组 |
+
+#### 返回值 [#returns-2]
+
+`ListOption[]` - 过滤后的列表选项数组。
+
+### `getActiveListType(editor, availableTypes)`
+
+获取可用类型中当前激活的列表类型。
+
+```tsx
+import { getActiveListType } from '@/components/tiptap-ui/list-dropdown-menu'
+
+const activeType = getActiveListType(editor, ['bulletList', 'orderedList', 'taskList'])
+console.log('当前列表类型:', activeType)
+```
+
+#### 参数 [#parameters-3]
+
+| 名称             | 类型             | 描述                  |
+| ---------------- | ---------------- | ---------------------------- |
+| `editor`         | `Editor \| null` | Tiptap 编辑器实例   |
+| `availableTypes` | `ListType[]`     | 要检查的列表类型数组 |
+
+#### 返回值 [#returns-3]
+
+`ListType | undefined` - 当前激活的列表类型，如果没有激活则为 `undefined`。
+
+## 快捷键 [#keyboard-shortcuts]
+
+每个列表类型支持以下快捷键（继承自底层的 `ListButton` 组件）：
+
+- **Cmd/Ctrl + Shift + 8**：切换项目符号列表
+- **Cmd/Ctrl + Shift + 7**：切换有序列表
+- **Cmd/Ctrl + Shift + 9**：切换任务列表
+
+当编辑器的 schema 中包含对应的列表类型时，这些快捷键会自动注册。
+
+## 依赖 [#requirements]
+
+### Dependencies
+
+- `@tiptap/react` — 核心 Tiptap React 集成
+- `@tiptap/starter-kit` — 包含列表支持的基础扩展包
+- `@tiptap/extension-list` - TaskList 和 TaskItem 扩展
+
+### 参考组件 [#referenced-components]
+
+- `use-tiptap-editor` (hook)
+- `list-button` (组件)
+- `button` (基础组件)
+- `dropdown-menu` (基础组件)
+- `card` (基础组件)
+- `tiptap-utils` (工具库)
+- `chevron-down-icon` (图标)
+- `list-icon` (图标)
+- `list-ordered-icon` (图标)
+- `list-todo-icon` (图标)

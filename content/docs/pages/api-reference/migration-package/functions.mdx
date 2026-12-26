@@ -1,0 +1,144 @@
+---
+title: 函数
+description: 查找、统计和转换 Pages v1 文档的函数，以及它们的选项、返回结果、错误和警告。
+keywords:
+  - migrateFromPages
+  - dry run
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 函数 | Tiptap Pages 文档
+  description: 查找、统计和转换 Pages v1 文档的函数，以及它们的选项、返回结果、错误和警告。
+  category: 页面
+---
+
+<Intro>
+查找、统计和转换应用使用 Pages v1 保存的文档。[迁移已保存的文档](/docs/pages/migrate/documents)提供了用于数据库的完整脚本。
+</Intro>
+
+每个函数都接收 `editor.getJSON()` 返回的 JSON 格式文档。如果应用保存的是 HTML，请[先将它转换为 JSON](/docs/pages/migrate/documents#documents-saved-as-html)。这些函数可以在 Node.js 和浏览器中运行，不会修改传入的内容。
+
+## 查找 Pages v1 文档 [#find-documents-from-pages-v1]
+
+如果文档有来自 Pages v1 的分页符、脚注或尾注，`isLegacyPagesDocument(document)` 就会返回 `true`：
+
+```ts
+import { isLegacyPagesDocument } from '@tiptap-pro/extension-pagination-migration'
+
+const savedDocument = {
+  type: 'doc',
+  content: [
+    { type: 'paragraph', content: [{ type: 'text', text: 'Lease agreement' }] },
+    { type: 'pageBreak' },
+    { type: 'paragraph', content: [{ type: 'text', text: '1. Rent' }] },
+  ],
+}
+
+isLegacyPagesDocument(savedDocument) // true
+```
+
+此函数找不到页眉、页脚或页面大小，因为 Pages v1 将它们存储在文档外部。如果您的应用保存了其中任意一项，请改用 `legacyPagesReport()`。
+
+## 统计需要转换的内容 [#count-what-needs-a-conversion]
+
+`legacyPagesReport()` 统计文档及应用在文档之外保存的数据中包含的内容。用它在转换前检查数据：
+
+```ts
+import { legacyPagesReport } from '@tiptap-pro/extension-pagination-migration'
+
+const report = legacyPagesReport({
+  document: savedDocument,
+  legacy: { header: '<p>Lease agreement</p>', pageFormat: 'Letter' },
+})
+
+report.needsMigration // true
+report.blockPageBreaks // 1
+report.headers // 1
+```
+
+选项的类型为 `LegacyPagesReportOptions`：
+
+| 选项     | 类型                            | 默认值  | 描述                             |
+| ---------- | ------------------------------- | -------- | --------------------------------------- |
+| `document` | `JSONContent`                   | 必填 | 已保存的文档                      |
+| `legacy`   | [`LegacyPagesData`](/docs/pages/api-reference/migration-package/types) | `{}`     | 应用在文档之外保存的内容 |
+
+结果为 `LegacyPagesReport`。前三个字段另有自己的类型 `LegacyNodeCounts`：
+
+| 字段                | 类型      | 描述                                                                    |
+| -------------------- | --------- | ------------------------------------------------------------------------------ |
+| `blockPageBreaks`    | `number`  | 文档中来自 Pages v1 的分页符                                      |
+| `footnoteReferences` | `number`  | 正文中来自 Pages v1 的脚注编号                                     |
+| `endnoteReferences`  | `number`  | 正文中来自 Pages v1 的尾注编号                                      |
+| `headers`            | `number`  | `legacy` 中[已启用](/docs/pages/api-reference/migration-package/types#switches)且非空的页眉  |
+| `footers`            | `number`  | `legacy` 中已启用且非空的页脚                         |
+| `footnotes`          | `number`  | `legacy` 中的脚注文本                                                     |
+| `endnotes`           | `number`  | `legacy` 中的尾注文本                                                      |
+| `hasPageFormat`      | `boolean` | `legacy` 是否包含 `pageFormat` 或 `pageLayout`                          |
+| `unknownPageFormat`  | `boolean` | `pageFormat` 是否为 Pages v1 [不认识](/docs/pages/api-reference/migration-package/types#page-size)的格式 |
+| `needsMigration`     | `boolean` | 是否有计数大于 `0`，或 `hasPageFormat` 是否为 `true`                      |
+
+当 `needsMigration` 为 `false` 时，编辑器会直接打开文档，无需转换，但会使用新编辑器的纸张大小和页边距。如果文档需要沿用 Pages v1 的 A4 页边距，也请对其进行转换。
+
+## 转换文档 [#convert-a-document]
+
+`migrateFromPages()` 以新 JSON 的形式返回转换后的文档：
+
+```ts
+import { migrateFromPages } from '@tiptap-pro/extension-pagination-migration'
+
+const migrated = migrateFromPages({
+  document: savedDocument,
+  legacy: {
+    header: 'Lease agreement',
+    footer: 'Page {page} of {total}',
+    pageFormat: 'Letter',
+  },
+  onWarning: warning => console.warn(warning.message),
+})
+```
+
+选项的类型为 `MigrateFromPagesOptions`：
+
+| 选项      | 类型                                  | 默认值  | 描述                                                                                                                                                             |
+| ----------- | ------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `document`  | `JSONContent`                         | 必填 | 已保存的文档                                                                                                                                                      |
+| `legacy`    | [`LegacyPagesData`](/docs/pages/api-reference/migration-package/types)       | `{}`     | 应用在文档之外保存的内容。如果省略了页眉或注释文本，结果就不会包含它们                                                       |
+| `parseHTML` | `(html: string) => JSONContent`       | 无     | 将保存为 HTML 的页眉或页脚转换为 JSON。传入 [`generateJSON()`](/docs/pages/migrate/documents#convert-a-document) 和您使用的扩展 |
+| `schema`    | `Schema`                              | 无     | 使用新编辑器扩展的 `createSourceSchema(extensions)`。未传入时，函数只会在段落和标题中将 `{page}` 转换为页码     |
+| `onWarning` | `(warning: MigrationWarning) => void` | 无     | 每遇到一条[警告](#warnings)就调用一次。未提供时，函数会忽略警告                                                                                         |
+
+其中三个选项也有独立的类型，供转传它们的函数使用：`ParseHTMLOptions`、`SchemaOptions` 和包含 `onWarning` 的 `MigrationWarningOptions`。
+
+此函数不检查新编辑器能否打开转换结果。[指南中的脚本](/docs/pages/migrate/documents#convert-a-document)会在保存前执行这项检查。
+
+### 错误 [#errors]
+
+`migrateFromPages()` 会抛出以下错误：
+
+| 消息                                                                                                      | 处理方法                                                          |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `The legacy "header" is HTML. Pass a parseHTML option to migrate it, or save it as JSON.`                    | 传入 `parseHTML`。消息会指明哪个字段是 HTML          |
+| `The schema has no pageNumber node. Build it with createSourceSchema from @tiptap-pro/extension-pagination.` | 使用 `createSourceSchema()` 创建 `schema`，不要使用 `getSchema()` |
+
+### 警告 [#warnings]
+
+函数报告警告时仍会完成转换，但结果中有一部分与应用保存的内容不同。每条 `MigrationWarning` 都包含 `code`、用于记录日志的 `message` 和已保存的 `value`：
+
+| 代码                  | 类型                         | 说明                                                                                                                    | 处理方法                                                                  |
+| --------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `unknownPageFormat`   | `UnknownPageFormatWarning`   | Pages v1 无法识别 `pageFormat`，因此函数从 `pageLayout` 读取页面大小，或使用 A4                   | 传入[已知名称或自定义尺寸](/docs/pages/api-reference/migration-package/types#page-format)                |
+| `pageNumberTokenKept` | `PageNumberTokenKeptWarning` | 因为某个块（例如代码块）无法包含页码，函数将 `{page}` 或 `{total}` 保留为文本 | 将其移至段落中。如果该块是自定义节点，请传入 `schema` |
+
+`pageNumberTokenKept` 警告还包含 `legacy` 中的 `field`（例如 `'header'`）以及该块的 `nodeType`（例如 `'codeBlock'`）。
+
+### 重新转换文档 [#convert-a-document-again]
+
+再次转换已转换的结果时，即使修正了 `legacy`，函数也不会更改任何内容。要补上遗漏的页眉，请重新转换原始文档。
+
+请只传入 Pages v1 文档。如果传入用户用新版 Pages 编写的文档，函数可能会为它设置 Pages v1 的 A4 纸张和页边距。
+
+如需跳过此前已转换的文档，请在数据库中标记它们。如果传入已转换文档原来的 `legacy`，`legacyPagesReport()` 仍会返回 `needsMigration: true`。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination-migration/docs/functions.md. Change it there: the next sync overwrites edits made here. */}

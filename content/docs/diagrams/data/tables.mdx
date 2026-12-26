@@ -1,0 +1,215 @@
+---
+title: '表格'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '表 | Tiptap 图表文档'
+  description: '将表格转换为图表再转回表格，或在编辑表格时保持图表与之同步。'
+  category: 图表
+---
+
+文档中的表格可以转换为图表，图表也可以转换回表格。图表或示意图还可以与表格保持同步，即用户每次编辑表格时它都会更新。
+
+<HeaderDemo viewer view="preview" isLarge path="/Extensions/DiagramsTables" isPro />
+
+
+## 快速入门 [#quick-start]
+
+以[第一张图表](/docs/diagrams/getting-started/install#a-first-chart)中带有 `TableKit` 的编辑器为基础，将 `linkTables` 添加到它的 `chart` 选项中。然后将选区放入表格内，以下调用就会在表格下方插入与其保持同步的柱状图：
+
+```ts
+Diagrams.configure({ renderers: [echartsRenderer()], chart: { linkTables: true } })
+
+editor.commands.insertLinkedChart({ type: 'bar' })
+```
+
+## 遵循表格 [#following-a-table]
+
+[`chart.linkTables`](/docs/diagrams/api-reference/options#linktables) 选项允许图表和示意图与表格保持同步。它会在每个表格上用 `chartTableId` 属性存储 ID，在 HTML 中对应 `data-tt-chart-table-id`。未启用此选项时，`insertLinkedChart`、`linkChartToTable` 以及将布局改为带表格的 `setChartLayout` 都会返回 `false`，`listTables()` 则返回空列表。
+
+表格命令需要 `TableKit` 添加的 `table`、`tableRow`、`tableCell` 和 `tableHeader` 节点。同步图表的更改与表格的编辑属于同一个撤销步骤。表格可以位于任意位置，`editor.storage.diagrams.listTables()` 会列出表格及其位置。对于图表，表格是名为 `document-table` 的[数据源](/docs/diagrams/data/sources)。
+
+## 表的读取方式 [#how-the-table-is-read]
+
+`insertLinkedChart`、`linkChartToTable` 和 `updateLinkedTable` 接受 `header` 和 `range`，用于选择哪些单元格将成为图表数据：
+
+| 选项          | 类型                              | 默认值      | 描述                                                                              |
+| --------------- | --------------------------------- | ------------ | ---------------------------------------------------------------------------------------- |
+| `header`        | `'auto' \| 'first-row' \| 'none'` | `'auto'`     | 列名的位置                                                               |
+| `range.rows`    | `TableRange \| TableRange[]`      | 每一行    | 数据行，在表头下方从 0 开始计数                                                       |
+| `range.columns` | `(number \| TableRange)[]`        | 每一列 | 从 0 开始计数的列，例如 `[0, { from: 2 }]`。列出的第一列为类别命名 |
+
+`TableRange` 的结构为 `{ from?: number, to?: number }`。`header` 接受以下值：
+
+| `header`      | 列名                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------ |
+| `'auto'`      | 当第一行由表头单元格组成，或除第一列外都不含数字时，使用第一行 |
+| `'first-row'` | 无论内容如何，都使用第一行                                                           |
+| `'none'`      | 所有行都是数据。各列使用默认名称，如 `Label` 和 `Series 1`           |
+
+- 范围包含两个端点，空行不计入。
+- 负数从末尾开始计数，因此 `{ to: -2 }` 会排除末尾的合计行。
+- 按顺序读取多个范围，重复指定的行或列只读取一次。
+- 未传入 `range` 时，如果选中了两个或更多单元格，就使用该选区作为范围。表格的第一列用于为类别命名，即使它不在选区内也是如此。
+- `header` 和 `range` 会随图表存储，并用于之后每次对表格的编辑。
+- 根据 [`chart.decimalSeparator`](/docs/diagrams/api-reference/options#decimalseparator) 选项读取数字。在默认设置下，数字之间的逗号是小数分隔符，因此 `1,000` 会被读取为 1。
+
+## 命令 [#commands]
+
+在演示中，将表格转换为图表，然后再转回表格：
+
+<CodeDemo isPro viewer view="preview" path="/Extensions/DiagramsConversions" />
+
+### convertTableToChart
+
+使用选区所在表格的数据生成图表，替换该表格并选中图表。
+
+```ts
+editor.commands.convertTableToChart({ type: 'bar' })
+```
+
+| 选项 | 类型        | 默认值             | 描述                 |
+| ------ | ----------- | ------------------- | --------------------------- |
+| `type` | `ChartType` | `chart.defaultType` | 图表类型              |
+| `pos`  | `number`    | 选区       | 表格内的位置 |
+
+没有表格时返回 `false`。
+
+### convertChartToTable
+
+用包含图表数据的普通表格替换图表，不保留图表规范。
+
+```ts
+editor.commands.convertChartToTable()
+```
+
+| 选项 | 类型     | 默认值            | 描述          |
+| ------ | -------- | ------------------ | -------------------- |
+| `pos`  | `number` | 选中的图表 | 图表的位置 |
+
+没有图表或模式中没有表格节点时返回 `false`。
+
+### insertLinkedChart
+
+在表格下方插入与其保持同步的图表。
+
+操作分为两步。首先，`header` 和 `range` 选择要作为图表数据的单元格，详见[如何读取表格](/docs/diagrams/data/tables#how-the-table-is-read)。接着，`columns` 从这些列中选择类别名称列和要绘制的列。它接受表头单元格的文本（不同于 `encoding` 的列 ID），或在 `range` 保留的列中从 0 开始计数的位置。没有表头的表格也可以使用位置。
+
+```ts
+const table = editor.storage.diagrams.listTables()[0].pos
+
+editor.commands.insertLinkedChart({
+  table,
+  type: 'bar',
+  columns: { label: 'Month', series: ['Retail'] },
+})
+
+// A table without a header, without its last row: of the columns kept, 0 names the categories
+// and 2 is drawn
+editor.commands.insertLinkedChart({
+  table,
+  header: 'none',
+  range: { rows: { to: -2 } },
+  columns: { label: 0, series: [2] },
+})
+```
+
+| 选项    | 类型                                                          | 默认值                      | 描述                                                           |
+| --------- | ------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------- |
+| `type`    | `ChartType`                                                   | `chart.defaultType`          | 图表类型                                                        |
+| `table`   | `number`                                                      | 选区所在的表格   | 从 `listTables()` 获取的表格位置                             |
+| `columns` | `{ label?: string \| number, series?: (string \| number)[] }` | 第一列、其余所有列 | 按表头文本或位置指定的类别列和要绘制的列 |
+| `header`  | `'auto' \| 'first-row' \| 'none'`                             | `'auto'`                     | 请参阅[如何读取表格](/docs/diagrams/data/tables#how-the-table-is-read)                   |
+| `range`   | `{ rows?, columns? }`                                         | 整张表格              | 请参阅[如何读取表格](/docs/diagrams/data/tables#how-the-table-is-read)                   |
+| `title`   | `string`                                                      | 无                         | 图表标题                                                     |
+| `below`   | `boolean`                                                     | `true`                       | `false` 将图表放在表格上方                              |
+
+关联期间图表数据为只读。新图表不会被选中。
+
+没有表格、未启用 `chart.linkTables`、表头中没有指定名称或位置不在表格中时，返回 `false`。
+
+### updateLinkedTable
+
+更改图表或示意图从关联表格中读取的单元格，并重新读取表格。可在表格中添加表头行、合计行或新列后使用。
+
+```ts
+// Read every row as data, also the first one
+editor.commands.updateLinkedTable({ header: 'none' })
+
+// Go back to the default header, and leave out the first data row
+editor.commands.updateLinkedTable({ header: undefined, range: { rows: { from: 1 } } })
+```
+
+| 选项   | 类型                                                                                     | 默认值                       | 描述                           |
+| -------- | ---------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------- |
+| `header` | `'auto' \| 'first-row' \| 'none' \| undefined`                                           | 已存储的值              | 列名的位置            |
+| `range`  | `{ rows?: TableRange \| TableRange[], columns?: (number \| TableRange)[] } \| undefined` | 已存储的值              | 读取的行和列             |
+| `pos`    | `number`                                                                                 | 选中的图表或示意图 | 图表或示意图的位置 |
+
+[如何读取表格](/docs/diagrams/data/tables#how-the-table-is-read)解释了每个值。省略某个键会保留已存储的值。将键设为 `undefined` 可恢复默认值：`header` 默认为 `'auto'`，`range` 默认为整张表格。
+
+图表会继续使用同一列为类别命名，并绘制相同的列，即使表格新增了表头也是如此。有关根据表格绘制示意图的说明，请参阅[根据表格绘制示意图](/docs/diagrams/flow-diagrams/from-table)。
+
+如果图表或示意图未与表格同步，或其表格已不存在，则返回 `false`。对于示意图，若它指定的某一列已不存在，也会返回 `false`。
+
+### setChartLayout
+
+决定文档中是否包含图表对应的表格，以及是否显示图表。
+
+```ts
+editor.commands.setChartLayout({ layout: 'with-table' })
+```
+
+| 选项   | 类型                                 | 默认值            | 描述                    |
+| -------- | ------------------------------------ | ------------------ | ------------------------------ |
+| `layout` | `'chart' \| 'with-table' \| 'table'` | 必填           | 用户看到的内容，如下所示 |
+| `pos`    | `number`                             | 选中的图表 | 图表的位置           |
+
+| `layout`       | 用户看到的内容                                                              |
+| -------------- | ------------------------------------------------------------------------------- |
+| `'chart'`      | 图表。它保存自己的数据，不与任何表格同步                           |
+| `'with-table'` | 图表及其关联的表格。两者都保留在原来的位置                |
+| `'table'`      | 仅显示表格。图表仍在表格正下方，虽然隐藏但仍与表格同步 |
+
+命令的行为取决于图表的当前布局：
+
+| 原布局           | 目标布局             | 处理方式                                                                                                               |
+| -------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `'chart'`      | `'with-table'` | 在图表正上方插入包含图表数据的表格。图表与其保持同步，数据只读，与 `insertLinkedChart` 相同 |
+| `'chart'`      | `'table'`      | 插入上述表格，并将图表隐藏在表格正下方                                                                  |
+| `'with-table'` | `'table'`      | 隐藏图表。如果图表位于其他位置，将其移到对应表格的正下方                                          |
+| `'table'`      | `'with-table'` | 在当前位置重新显示图表                                                                                     |
+| 任意            | `'chart'`      | 保留表格最后的数据并停止与任何来源同步。如果没有其他图表或示意图与该表格同步，就将其移除                        |
+
+图表和表格的位置不属于布局设置，移动对应节点即可改变位置。隐藏的图表会保留其图表规范，重新显示时保持原样。删除或移动对应的表格也会让它重新显示。整个更改只需一步即可撤销。如果只想保留表格，请使用 `convertChartToTable`。
+
+如果执行后图表采用了指定布局，则返回 `true`，即使原本就是该布局也一样。以下情况返回 `false`：
+
+- 没有图表。
+- 对于 `'with-table'` 和 `'table'`，缺少表格节点或未启用 `chart.linkTables`。
+- 对于 `'with-table'` 和 `'table'`，图表没有与任何表格同步，而是关联到了其他只读来源，例如只读 CSV URL。
+- 对于 `'table'`，表格下方已有另一张隐藏图表，或模式不允许在该处放置图表。
+
+隐藏的图表不会包含在 `exportAll` 和 `exportDocx` 中，其 HTML `<figure>` 元素带有 `hidden` 属性。
+
+### linkChartToTable
+
+使图表与文档中已有的表格保持同步，无论该表格位于何处。
+
+```ts
+const [table] = editor.storage.diagrams.listTables()
+if (table) editor.commands.linkChartToTable({ table: table.pos })
+```
+
+| 选项     | 类型                              | 默认值            | 描述                                          |
+| ---------- | --------------------------------- | ------------------ | ---------------------------------------------------- |
+| `table`    | `number`                          | 必填           | `listTables()` 返回的表格位置   |
+| `pos`      | `number`                          | 选中的图表 | 图表的位置                                 |
+| `readOnly` | `boolean`                         | `true`             | `false` 允许在关联期间继续编辑图表数据 |
+| `header`   | `'auto' \| 'first-row' \| 'none'` | `'auto'`           | 与 [`insertLinkedChart`](/docs/diagrams/data/tables#insertlinkedchart) 相同     |
+| `range`    | `{ rows?, columns? }`             | 整张表格    | 与 [`insertLinkedChart`](/docs/diagrams/data/tables#insertlinkedchart) 相同     |
+
+如果表格没有 ID，就会为它分配一个。图表会立即采用该表格的数据，最终布局为 `'with-table'`。`setChartLayout` 会根据图表数据创建新表格，而 `linkChartToTable` 会用已有表格的数据替换图表数据。
+
+没有图表、未启用 `chart.linkTables`、指定位置没有表格，或目标是以表格形式显示的快速输入框时，返回 `false`。

@@ -1,0 +1,176 @@
+---
+title: CSS 参考
+description: 查找 Pages 的 CSS 变量、类名和属性，并为叠加层读取页面大小和页边距。
+keywords:
+  - selectors
+  - custom properties
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: CSS 参考 | Tiptap Pages 文档
+  description: 查找 Pages 的 CSS 变量、类名和属性，并为叠加层读取页面大小和页边距。
+  category: 页面
+---
+
+<Intro>
+查找页面某一部分的 CSS 变量或选择器。[设置页面样式](/docs/pages/guides/styling)中提供了示例，并解释哪些 CSS 会破坏布局。
+</Intro>
+
+## 可设置的变量 [#variables-you-can-set]
+
+在包裹编辑器的元素上设置以下变量：
+
+```css
+.my-editor {
+  --tt-page-sheet-gap: 40px;
+}
+```
+
+使用 [`sheetAppearance: 'none'`](/docs/pages/api-reference/options) 时，只有 `--tt-page-clip-margin` 和分隔符相关的变量会生效。
+
+### 页面 [#page]
+
+| 变量                      | 默认值                  | 修改的内容                                                         |
+| ----------------------------- | ------------------------ | ----------------------------------------------------------------------- |
+| `--tt-page-paper`             | `white`                  | 没有[已保存颜色](/docs/pages/layout/page-colors)的页面所用的纸张背景 |
+| `--tt-page-sheet-gap`         | `24px`                   | 两页之间的间距                                                 |
+| `--tt-page-sheet-shadow`      | 柔和的灰色阴影       | 页面的 `box-shadow`                                                  |
+| `--tt-page-clip-margin`       | `8px`                    | 轮廓或拖动手柄可超出文本区域的距离      |
+| `--tt-page-selection-fill`    | `Highlight`              | 在跨两页拆分的表格行中的选区                |
+| `--tt-page-column-rule-color` | `rgba(15, 23, 42, 0.22)` | [节内分栏](/docs/pages/layout/section-columns)之间的分隔线     |
+| `--tt-page-column-rule-width` | `1px`                    | 该线的宽度                                                      |
+
+### 已打开的页眉或页脚 [#open-header-or-footer]
+
+| 变量                                       | 默认值                              | 修改的内容                                    |
+| ---------------------------------------------- | ------------------------------------ | -------------------------------------------------- |
+| `--tt-pagination-band-mark`                    | `#2563eb`                            | 当前打开的页眉或页脚的线条和标签        |
+| `--tt-pagination-band-mark-faint`              | 同一种颜色，不透明度为 40%                | 其他页眉或页脚的线条和标签                       |
+| `--tt-pagination-band-label-color`             | `white`                              | 标签文本                                  |
+| `--tt-pagination-band-label-font`              | `500 10px/1.4 system-ui, sans-serif` | 标签字体                                  |
+| `--tt-pagination-document-text-opacity`        | `0.35`                               | 此时文档正文的不透明度           |
+| `--tt-pagination-hidden-document-text-opacity` | `0`                                  | 调用 `engine.setShowDocumentText(false)` 后的相应不透明度 |
+
+### 不分页编辑器中的分隔符 [#breaks-in-a-pageless-editor]
+
+[不分页](/docs/pages/layout/page-format#pageless)的编辑器以单栏显示文档，并为每个分隔符显示一条线。
+
+| 变量                      | 默认值                  | 修改的内容        |
+| ----------------------------- | ------------------------ | ---------------------- |
+| `--tt-page-break-line-color`  | `rgba(15, 23, 42, 0.28)` | 线条                   |
+| `--tt-page-break-label-color` | `rgba(15, 23, 42, 0.45)` | 标签                  |
+| `--tt-page-break-label-size`  | `8px`                    | 标签字号 |
+| `--tt-page-break-line-space`  | `1.75rem`                | 上下间距  |
+
+### 其他用户的光标 [#cursors-of-other-users]
+
+| 变量                         | 默认值 | 修改的内容                               |
+| -------------------------------- | ------- | --------------------------------------------- |
+| `--tt-remote-caret-width`        | `2px`   | 光标宽度                           |
+| `--tt-remote-caret-label-color`  | `white` | 用户名的文本颜色                        |
+| `--tt-remote-caret-label-size`   | `10px`  | 用户名的字号                         |
+| `--tt-remote-caret-label-radius` | `3px`   | 用户名的圆角                   |
+| `--tt-remote-selection-opacity`  | `28%`   | 用户选区颜色的深浅 |
+
+颜色由用户提供。要在自定义 CSS 中使用该颜色，请读取光标、用户名或选区上的 `--tt-remote-caret-color`。
+
+## 可读取的变量 [#variables-you-can-read]
+
+Pages 会在每页上设置这些变量，请只读取，不要更改。尺寸以像素为单位，不含缩放。
+
+| 变量                                                     | 值                                                                                                                                                               |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--tt-page-width`, `--tt-page-height`                        | 页面大小                                                                                                                                                    |
+| `--tt-page-margin-left`, `--tt-page-margin-right`            | 左右页边距                                                                                                                                                        |
+| `--tt-page-margin-top`, `--tt-page-margin-bottom`            | 页面设置中的上下页边距                                                                                                                            |
+| `--tt-page-content-top`, `--tt-page-content-bottom`          | 正文上方和下方的空间，当页眉或页脚较高时会大于页边距                                                                     |
+| `--tt-page-header-offset`, `--tt-page-footer-offset`         | 页眉或页脚与纸张边缘的距离                                                                                                                      |
+| `--tt-page-background`, `--tt-page-text`, `--tt-page-accent` | 节的[页面颜色](/docs/pages/layout/page-colors)，仅在该节设置了颜色时提供。如果页面为深色且未设置文本颜色，Pages 会将 `--tt-page-text` 设为浅色 |
+
+### 叠加层中的页面尺寸 [#size-of-a-page-in-your-overlay]
+
+要在页面上方绘制边框或标尺等内容，请读取其文本区域在浏览器窗口中的位置：
+
+```ts
+import type { Editor } from '@tiptap/core'
+
+function textAreaOfPage(editor: Editor, pageIndex: number) {
+  const { engine } = editor.storage.pagination
+  const page = editor.view.dom.querySelector(`[data-tt-page-index="${pageIndex}"]`)
+
+  // The document has no such page, or the editor is pageless
+  if (!engine || !page) {
+    return null
+  }
+
+  const box = page.getBoundingClientRect()
+  const style = getComputedStyle(page)
+  const onScreen = (variable: string) =>
+    parseFloat(style.getPropertyValue(variable)) * engine.getScale()
+
+  return {
+    left: box.left + onScreen('--tt-page-margin-left'),
+    top: box.top + onScreen('--tt-page-content-top'),
+    right: box.right - onScreen('--tt-page-margin-right'),
+    bottom: box.bottom - onScreen('--tt-page-content-bottom'),
+  }
+}
+```
+
+请将叠加层放在编辑器之外，因为编辑器会移除您在其内部添加的元素。
+
+## 页面的组成部分 [#parts-of-a-page]
+
+| 选择器                               | 部分                                                                                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.tiptap-pagination-page`              | 单个页面                                                                                                                                                  |
+| `[data-tt-page-index="0"]`             | 第一页，从 0 开始计数。尚未绘制的页面也具有此属性                                                                                |
+| `[data-tt-page-parity="even"]`         | 页码为偶数的页面，或用 `odd` 表示奇数页                                                                                                               |
+| `[data-tt-page-band="header"]`         | 页眉                                                                                                                                              |
+| `[data-tt-page-band="footer"]`         | 页脚                                                                                                                                              |
+| `[data-tt-page-band][data-tt-label]`   | 页眉或页脚。值为其标签，例如 `Page Header · Section 1`                                                                           |
+| `.tiptap-pagination-page-tier`         | 页面中某一节的正文                                                                                                                     |
+| `[data-tt-section-index="1"]`          | 第二节的正文（从 0 开始计数）及其独立的页眉或页脚。来自先前某节的页眉或页脚使用该节的编号 |
+| `.tiptap-pagination-page-region`       | 页面或单栏中的正文                                                                                                                  |
+| `.tiptap-pagination-page-notes`        | 脚注                                                                                                                                           |
+| `.tiptap-pagination-repeated-lead`     | 重复显示的表头行                                                                                                                     |
+| `[data-tt-split-continuation]`         | 拆分后的块的剩余部分                                                                                                                               |
+| `.tiptap-pagination-break-marker-line` | 不分页编辑器中的分隔线                                                                                                                |
+| `[data-tt-remote-caret]`               | 其他用户的光标                                                                                                                              |
+| `[data-tt-remote-caret-label]`         | 该光标处显示的用户名                                                                                                                                 |
+| `[data-tt-remote-selection]`           | 其他用户选中的文本                                                                                                                          |
+| `[data-tt-drawn-selection]`            | 被拆分表格行中的一段选区。使用 `sheetAppearance: 'none'` 时，请为其设置半透明背景                                         |
+
+## 状态 [#states]
+
+| 选择器                                    | 适用情况                                                                                                       |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `.tiptap[data-tt-furniture-editing]`        | 页眉或页脚已打开。值为 `header` 或 `footer`                                              |
+| `[data-tt-page-band][data-tt-live]`         | 当前打开的是此页眉或页脚                                                                      |
+| `[data-tt-page-band][data-tt-inherited]`    | 此页眉或页脚来自先前的节                                                        |
+| `[data-tt-page-band][data-tt-same-as]`      | 标签带有第二段文本（例如 `Same as previous`），属性值就是这段文本                                |
+| `.tiptap-pagination-page[data-tt-overflow]` | 页面内容超过容量，末尾不可见                                                |
+| `[data-tt-page-placeholder]`                | 页面离用户较远，Pages 尚未绘制                                          |
+| `[data-tt-pagination-page-text]`            | 该节设置了文本颜色                                                                               |
+| `[data-tt-pagination-page-accent]`          | 该节设置了强调色                                                                            |
+| `[data-tt-native-selection-hidden]`         | Pages 自行绘制选区。使用 `sheetAppearance: 'none'` 时，请将其中的 `::selection` 设为透明 |
+
+## 已保存的 HTML [#saved-html]
+
+本页列出的选择器中，只有下列选择器会出现在 `getHTML()` 的结果中。可用它们在编辑器外设置 HTML 样式或读取 HTML：
+
+| 选择器                           | 部分                                                                                                                              |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `.tiptap-pagination-page-break`    | 分页符                                                                                                                      |
+| `.tiptap-pagination-column-break`  | 分栏符                                                                                                                    |
+| `.tiptap-pagination-section-break` | 分节符，内部隐藏了页眉和页脚                                                                       |
+| `[data-tt-page-furniture]`         | 分节符中的页眉或页脚。`data-tt-zone` 为 `header` 或 `footer`，`data-tt-slot` 为 `default`、`first` 或 `even` |
+| `[data-tt-page-number]`            | 页码，不含实际数字。值为 `page`、`pages` 或 `sectionPages`                                          |
+| `p[data-tt-page-number-frame]`     | 包裹页码的段落。值表示其所在侧，例如 `right`                                                        |
+| `table[data-tt-repeat-header-row]` | 在每页重复表头行的表格                                                                                               |
+| `tr[data-tt-break-across-pages]`   | 保留在同一页的表格行。值为 `false`                                                                                |
+| `[data-tt-keep-together]`          | 保留在同一页的列表或分栏布局                                                                                    |
+| `[data-tt-break-items]`            | 列表项允许拆分的列表                                                                                                      |
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/api-reference/css-reference.md. Change it there: the next sync overwrites edits made here. */}

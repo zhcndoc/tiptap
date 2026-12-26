@@ -1,0 +1,165 @@
+---
+title: Pages 中的脚注
+description: 将脚注放在对应的页底，每页从 1 开始编号，添加尾注，并列出所有注释及其编号。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: Pages 中的脚注 | Tiptap Pages 文档
+  description: 将脚注放在对应的页底，每页从 1 开始编号，添加尾注，并列出所有注释及其编号。
+  category: 页面
+---
+
+<Intro>
+添加脚注和尾注。Pages 会在引用脚注的页面底部显示脚注，在文档末尾显示尾注。
+</Intro>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationFootnotes" caption={<>在此演示中，添加一条脚注，然后让脚注按页编号。</>} />
+
+## 添加脚注 [#add-footnotes]
+
+安装 [Footnotes 扩展](/docs/footnotes/overview)：
+
+```bash
+npm install @tiptap-pro/extension-footnotes @tiptap-pro/extension-number-formats
+```
+
+然后将它及用于绘制编号的样式添加到[编辑器](/docs/pages/install#first-editor)的扩展中：
+
+```ts
+import { Footnotes, mountFootnoteStyles } from '@tiptap-pro/extension-footnotes'
+import { pageSetup, Pagination } from '@tiptap-pro/extension-pagination'
+import StarterKit from '@tiptap/starter-kit'
+
+// Next.js also runs this file on the server, which has no document
+if (typeof document !== 'undefined') {
+  mountFootnoteStyles(document)
+}
+
+const extensions = [StarterKit, Footnotes, Pagination.configure({ setup: pageSetup('A4') })]
+```
+
+要在光标处插入脚注，请通过按钮执行以下调用：
+
+```ts
+editor.chain().focus().insertFootnote().run()
+```
+
+此命令在正文中插入编号，并将光标移至页底，让用户在此处输入注释。
+
+Pages 不允许在页眉或页脚中插入脚注。用户在此处粘贴带有注释的文本时，编辑器只粘贴文本，略过注释。
+
+在共享文档中，两个用户同时编辑注释时可能丢失部分更改。Footnotes 文档的[哪些内容可能丢失](/docs/footnotes/guides/collaboration#what-can-get-lost)中列出了这些情况。
+
+## 尾注 [#endnotes]
+
+要插入由 Pages 显示在文档末尾的尾注，请传入 `placement`：
+
+```ts
+editor.chain().focus().insertFootnote({ placement: 'endnote' }).run()
+```
+
+除非您[选择其他格式](#numbers)，否则 Pages 会用 i、ii、iii 为尾注编号。
+
+## 编号 [#numbers]
+
+要让每页脚注都从 1 开始编号，请在页面设置中指定 `noteNumbering`。请传入全部三个字段：
+
+```ts
+Pagination.configure({
+  setup: pageSetup('A4', {
+    noteNumbering: {
+      footnote: { format: 'decimal', start: 1, restart: 'page' },
+    },
+  }),
+})
+```
+
+- **`restart`** 可以是 `'page'`、`'section'` 或 `'never'`。要在文档中间重新编号，请使用 `'section'` 并在该位置开始新的[节](/docs/pages/layout/sections)，因为 `insertNoteNumberingBreak()` 在分页视图中不执行任何操作，并返回 `false`。
+- **`format`** 是[编号格式](/docs/number-formats/api-reference/built-in-formats)或[自定义格式](/docs/number-formats/formats/define)的名称，例如使用 `'lowerAlpha'` 表示 a、b、c，或用 `'symbols'` 表示 \*、†、‡。
+
+要让尾注采用不同的编号方式，请添加一个包含相同字段的 `endnote` 条目。当含有多个节的文档重新开始为尾注编号时，Pages 也会将尾注移至各节末尾。
+
+在分页视图中，Pages 会忽略 Footnotes 扩展的 `footnoteNumbers` 和 `endnoteNumbers` 选项。
+
+如果文档自行存储了页面设置，Pages 就会忽略为该文档指定的 `noteNumbering`。要修改此类文档或让用户在工具栏中选择，请逐节更改：
+
+```ts
+import type { Editor } from '@tiptap/core'
+import type { NoteNumberRestart } from '@tiptap-pro/extension-pagination'
+
+function restartFootnotes(editor: Editor, restart: NoteNumberRestart) {
+  editor.storage.pagination.engine?.getSections().forEach(({ setup }, index) => {
+    const { footnote, endnote } = setup.noteNumbering
+
+    editor.commands.setSectionSetup(index, {
+      noteNumbering: { footnote: { ...footnote, restart }, endnote },
+    })
+  })
+}
+
+restartFootnotes(editor, 'page')
+```
+
+## 为单条注释指定符号 [#a-symbol-for-one-note]
+
+要用符号标记单条注释，请将光标放入注释内或紧邻其编号，然后调用：
+
+```ts
+import { footnoteAtSelection } from '@tiptap-pro/extension-footnotes'
+
+const note = footnoteAtSelection(editor.state.selection)
+
+if (note) {
+  editor.commands.setFootnoteMark(note.footnoteId, '*')
+}
+```
+
+传入 `null` 可恢复这条注释的数字编号。
+
+## 注释中的间距 [#space-in-the-notes]
+
+在页底显示注释及其中的段落时，Pages 不使用外边距，因为外边距可能将注释挤出页面。要增加间距，请设置行高或在注释中除第一段外的每段上方添加内边距：
+
+```css
+.tiptap-footnotes-note {
+  line-height: 1.6;
+}
+
+.tiptap-footnotes-note p + p {
+  padding-top: 6px;
+}
+```
+
+## 延伸到注释中的选区 [#selections-into-a-note]
+
+文档将所有注释存放在正文之后。因此，当用户从正文选到页底的注释内时，选区也可能包含用户并未选择的后续页面。此时，如果用户删除、剪切、输入、粘贴或拖放内容以覆盖选区，操作不会生效，编辑器也不会显示消息。如果用户应用粗体或其他标记，编辑器不会设置任何格式，而会将选区折叠为起点处的光标。如果用户应用标题或其他块级格式，编辑器只会修改选区起点所在的段落。要同时修改两者，请先后选中正文和注释。仍可使用 Cmd+A 或 Ctrl+A 全选并删除所有内容。
+
+## 列出所有注释 [#list-all-notes]
+
+如果要在侧边栏或导出结果中显示注释，请连同页面上显示的编号一起读取：
+
+```ts
+import type { Editor } from '@tiptap/core'
+import { footnoteAt, footnoteReferences } from '@tiptap-pro/extension-footnotes'
+
+function listNotes(editor: Editor) {
+  const { engine } = editor.storage.pagination
+
+  if (!engine) {
+    return []
+  }
+
+  const { doc } = engine.getSourceState()
+  const numbers = engine.getNoteNumbers()
+
+  return footnoteReferences(doc).map(({ footnoteId }) => ({
+    number: numbers.get(footnoteId),
+    text: footnoteAt(doc, footnoteId)?.node.textContent,
+  }))
+}
+```
+
+结果是一个列表，例如 `[{ number: '1', text: 'Lease of 4 May 2024, page 3' }]`。如果用于侧边栏，请在 `onChange` 中调用该函数，因为文本移到其他页面时编号可能会变化。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/extension-behavior/footnotes/README.md. Change it there: the next sync overwrites edits made here. */}

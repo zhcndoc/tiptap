@@ -1,0 +1,57 @@
+---
+title: '参考线和范围'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '参考线和范围带 | Tiptap 图表文档'
+  description: '为图表添加目标线或范围带。'
+  category: 图表
+---
+
+参考线贯穿绘图区，用来标出某个数值，例如目标值。参考带标出两个数值之间的范围，例如应当保持的区间。两者都属于数值轴，并存储在 `spec.references` 中。
+
+<HeaderDemo viewer view="preview" isLarge path="/Extensions/DiagramsReferenceLines" isPro />
+
+## 快速启动 [#quick-start]
+
+对于已选中的图表，例如完成[图表快速入门](/docs/diagrams/charts/overview#quick-start)后，可以用 [`updateChartSpec`](/docs/diagrams/charts/appearance#updatechartspec) 设置参考线和参考带。新列表会替换原列表，`undefined` 则会将其移除。
+
+```ts
+editor.commands.updateChartSpec({
+  spec: {
+    references: [
+      { value: 200, label: 'Target', color: '#dc2626' },
+      { from: 80, to: 120, label: 'Corridor', color: '#16a34a' },
+    ],
+  },
+})
+```
+
+## 字段 [#fields]
+
+`spec.references` 中的每一项都是一个 `ChartReference`：
+
+| 字段        | 类型                              | 默认值                 | 描述                                                     |
+| ------------ | --------------------------------- | ----------------------- | --------------------------------------------------------------- |
+| `value`      | `number`                          | 无                    | 在此值处绘制参考线。优先于 `from` 和 `to`                 |
+| `from`, `to` | `number`                          | 无                    | 两个值之间的参考带，按从小到大的顺序存储                         |
+| `label`      | `string`                          | 无                    | 位于参考线上方或参考带内侧顶部。最多 200 个字符 |
+| `labelAt`    | `'start' \| 'end'`                | `'end'`                 | 标签位于类别轴的哪一端              |
+| `color`      | `string`                          | 主题的标签颜色 | CSS 颜色。参考带使用此颜色的浅色调                       |
+| `line`       | `'solid' \| 'dashed' \| 'dotted'` | `'dashed'`              | 仅适用于参考线                                                     |
+| `width`      | `number`                          | `1.5`                   | 仅适用于参考线：0.5 到 4 个 CSS 像素                                |
+
+如果条目既没有 `value`，也没有两个不同的 `from` 和 `to` 值，就会被丢弃。图表最多保留 20 项。
+
+## 它们是如何绘制的 [#how-they-are-drawn]
+
+参考带在系列后方，参考线和标签在系列上方。设置 `background` 后，标签会获得相同颜色的轮廓，以便在跨过柱条时仍能看清。
+
+数据范围之外的参考线或参考带会扩大数值轴范围。在水平条形图中，参考线和参考带竖直排列。在带第二条轴的组合图中，它们属于左轴。
+
+## 哪些图表和渲染器绘制它们 [#which-charts-and-renderers-draw-them]
+
+参考线和参考带适用于折线图、柱状图、面积图、散点图和组合图。ECharts 和 D3 支持绘制，Mermaid 渲染器不支持这类图表，详见其[限制](/docs/diagrams/renderers/mermaid#limits)。
+
+Word 图表没有参考线，因此 `exportDocx` 会将图表写成图片，并在说明中注明，参阅 [Word](/docs/diagrams/export#word)。

@@ -1,0 +1,148 @@
+---
+title: 列表样式菜单
+description: 构建一个下拉菜单，用于显示和更改光标所在的列表样式。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 列表样式菜单 | Tiptap Number Formats 文档
+  description: 构建一个下拉菜单，用于显示和更改光标所在的列表样式。
+  category: 编号格式
+---
+
+<Intro>
+构建一个下拉菜单，显示光标所在列表的编号方式，并允许用户选择其他样式。菜单需要带有 `ListNumbering` 的编辑器，以及[安装页面](/docs/number-formats/install)中的 CSS。
+</Intro>
+
+## 样式 [#styles]
+
+将列表样式和菜单处理它们的方式放在同一个文件中：
+
+```ts title="list-styles.ts"
+import type { Editor } from '@tiptap/core'
+import { LIST_LEVELS } from '@tiptap-pro/extension-number-formats'
+import type { ListLevels } from '@tiptap-pro/extension-number-formats'
+
+interface ListStyle {
+  name: string
+  levels: ListLevels | null
+}
+
+export const LIST_STYLES: ListStyle[] = [
+  { name: 'plain', levels: null },
+  ...Object.entries(LIST_LEVELS).map(([name, levels]) => ({ name, levels })),
+]
+
+// The first number of three levels, such as "1. a. i."
+export function labelOf(editor: Editor, { levels }: ListStyle): string {
+  if (levels === null) {
+    return 'Plain'
+  }
+  const { markerOf } = editor.storage.listNumbering
+  return [[1], [1, 1], [1, 1, 1]]
+    .map(counts => markerOf(editor.state.doc, levels, counts))
+    .join(' ')
+}
+
+// Compares the fields in a fixed order, because some databases sort them
+function keyOf(levels: ListLevels | null): string {
+  return JSON.stringify(levels, ['format', 'template', 'start', 'restart'])
+}
+
+// The style at the cursor, or null outside a numbered list
+export function currentStyle(editor: Editor): string | null {
+  const { doc, selection } = editor.state
+  const list = editor.storage.listNumbering.levelsAt(doc, selection.from)
+  if (list === null) {
+    return null
+  }
+  const current = keyOf(list.levels)
+  return LIST_STYLES.find(style => keyOf(style.levels) === current)?.name ?? 'custom'
+}
+
+export function applyStyle(editor: Editor, name: string): void {
+  const style = LIST_STYLES.find(style => style.name === name)
+  if (style) {
+    editor.chain().focus().setListLevels(style.levels).run()
+  }
+}
+```
+
+要减少可选样式或加入[自定义样式](/docs/number-formats/guides/own-list-numbers)，请修改 `LIST_STYLES`。如果设置了 `defaultLevels`，请省略 `plain`，因为编辑器会按 `defaultLevels` 为没有样式的列表编号。
+
+## 下拉菜单 [#dropdown]
+
+使用原生 JavaScript 时，HTML 需要 `<select id="list-style" aria-label="List style"></select>`。使用 React 时，请在 `useEditor()` 返回编辑器之后渲染 `ListStyleMenu`：
+
+```ts tab="Vanilla"
+import { applyStyle, currentStyle, labelOf, LIST_STYLES } from './list-styles'
+
+const select = document.querySelector<HTMLSelectElement>('#list-style')!
+
+const none = new Option('No list', '')
+const custom = new Option('Custom', 'custom')
+none.hidden = true
+custom.hidden = true
+
+const options = LIST_STYLES.map(style => new Option('', style.name))
+select.append(none, custom, ...options)
+
+select.addEventListener('change', () => applyStyle(editor, select.value))
+
+const update = () => {
+  // The labels change when the document stores other formats
+  LIST_STYLES.forEach((style, index) => {
+    options[index].text = labelOf(editor, style)
+  })
+
+  const style = currentStyle(editor)
+  select.value = style ?? ''
+  select.disabled = style === null
+}
+
+editor.on('transaction', update)
+update()
+```
+
+```tsx tab="React"
+import type { Editor } from '@tiptap/react'
+import { useEditorState } from '@tiptap/react'
+
+import { applyStyle, currentStyle, labelOf, LIST_STYLES } from './list-styles'
+
+export function ListStyleMenu({ editor }: { editor: Editor }) {
+  const { style, labels } = useEditorState({
+    editor,
+    selector: ({ editor }) => ({
+      style: currentStyle(editor),
+      // The labels change when the document stores other formats
+      labels: LIST_STYLES.map(item => labelOf(editor, item)),
+    }),
+  })
+
+  return (
+    <select
+      aria-label="List style"
+      value={style ?? ''}
+      disabled={style === null}
+      onChange={event => applyStyle(editor, event.target.value)}
+    >
+      <option value="" hidden>
+        No list
+      </option>
+      <option value="custom" hidden>
+        Custom
+      </option>
+      {LIST_STYLES.map((item, index) => (
+        <option key={item.name} value={item.name}>
+          {labels[index]}
+        </option>
+      ))}
+    </select>
+  )
+}
+```
+
+如果光标不在编号列表内，菜单会显示“无列表”并被禁用。如果列表使用了其他层级，例如[修改过某个层级](/docs/number-formats/guides/own-list-numbers)后，菜单会显示“自定义”。当用户再选择一种样式时，编辑器会替换这些层级。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-number-formats/docs/guides/list-style-menu.md. Change it there: the next sync overwrites edits made here. */}

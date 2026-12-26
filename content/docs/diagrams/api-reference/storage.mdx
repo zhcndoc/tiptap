@@ -1,0 +1,144 @@
+---
+title: '存储'
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: '存储 | Tiptap 图表文档'
+  description: 'editor.storage.diagrams 中的读取函数，涵盖文档中的图表、示意图和表格、导出、数据源及视图。'
+  category: 图表
+---
+
+`editor.storage.diagrams` 可告诉您文档包含哪些内容以及编辑器可以绘制什么。直接调用它的函数即可，无需以命令形式调用。
+
+以下代码从[第一张图表](/docs/diagrams/getting-started/install#a-first-chart)的 `editor` 中读取第一张图表：
+
+```ts
+const charts = editor.storage.diagrams.listCharts()
+const text = editor.storage.diagrams.read({ pos: charts[0].pos, format: 'chart-syntax' })
+```
+
+`requestSync` 是唯一会写入文档的函数，它通过 [`syncChartData`](/docs/diagrams/data/sources#syncchartdata) 命令写入。`registerSource`、`setZoom`、`setPan` 和 `setMaximized` 只影响当前编辑器，不会保存或共享。
+
+## 文档中的图表、流程图和表格 [#charts-diagrams-and-tables-in-the-document]
+
+按文档顺序排列：
+
+| 函数         | 返回值                                                                                                                                                  |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `listCharts()`   | 每张图表，包含[图表字段](/docs/diagrams/api-reference/storage#chart-fields)                                                                                                      |
+| `listDiagrams()` | 每张示意图，参阅[示意图字段](/docs/diagrams/api-reference/storage#diagram-fields)                                                                                                     |
+| `listTables()`   | 图表或示意图可从中获取数据的所有表格，参阅[表格字段](/docs/diagrams/api-reference/storage#table-fields)。没有 [`linkTables`](/docs/diagrams/api-reference/options#linktables) 选项时为空 |
+| `getOpenInput()` | 光标所在的[快速输入框](/docs/diagrams/data/quick-input)，或 `null`                                                                                       |
+
+### 图表字段 [#chart-fields]
+
+| 字段        | 值                                                                                                           |
+| ------------ | --------------------------------------------------------------------------------------------------------------- |
+| `pos`        | 图表在文档中的位置，数字类型                                                                  |
+| `data`       | 图表数据                                                                                                  |
+| `spec`       | 图表规范                                                                                                  |
+| `renderer`   | 指定的渲染器 ID，或 `null`                                                                             |
+| `source`     | 数据源，或 `null`                                                                                      |
+| `syncedAt`   | 上次读取来源的 ISO 时间，或 `null`                                                                     |
+| `delimiter`  | 输入数据行时使用的分隔符，或 `null`                                                               |
+| `previewUrl` | 预览 URL，或 `null`                                                                                      |
+| `layout`     | `'chart'`、`'with-table'` 或 `'table'`，参阅 [`setChartLayout`](/docs/diagrams/data/tables#setchartlayout)                   |
+| `tableId`    | 与之保持同步的表格，或 `null`                                                                                 |
+| `tableRead`  | [`updateLinkedTable`](/docs/diagrams/data/tables#updatelinkedtable) 中与默认值不同的设置，或 `null` |
+
+### 示意图字段 [#diagram-fields]
+
+| 字段         | 值                                                                                                                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pos`         | 示意图的位置                                                                                                                                                       |
+| `format`      | 格式，例如 `'mermaid'`                                                                                                                                              |
+| `source`      | 源文本                                                                                                                                                              |
+| `title`       | 标题，或 `null`                                                                                                                                                         |
+| `description` | 描述，或 `null`                                                                                                                                                   |
+| `view`        | 显示图片时为 `'diagram'`，显示源文本时为 `'code'`                                                                                                |
+| `options`     | 包含其他设置的 `Record<string, unknown>`，例如 `size`                                                                                                                  |
+| `kind`        | Mermaid 类型，例如 `'flowchart'`。源码为空、无法识别为已知 Mermaid 示意图类型，或格式为 draw.io 或 BPMN 时为 `null`                                          |
+| `drawable`    | 源码为空时为 `false`。对于 Mermaid、draw.io 和 BPMN，表示源码是否符合相应格式。对于其他格式，表示是否有已注册的示意图渲染器能够绘制它 |
+| `link`        | 用于绘图的表格，`{ tableId, columns }`，或 `null`                                                                                                                |
+| `lanes`       | `string[]`，按顺序列出从表格绘出的示意图的泳道名称。其他情况下为空                                                                                        |
+
+### 表字段 [#table-fields]
+
+| 字段         | 值                                                                                                                                                                                                         |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pos`         | 表格的位置                                                                                                                                                                                          |
+| `tableId`     | 有图表或示意图与之同步后的 ID，或 `null`                                                                                                                                                        |
+| `header`      | 第一行的文本                                                                                                                                                                                    |
+| `headerCells` | 第一行由表头单元格组成时为 `true`。设为 `header: 'auto'` 时，第一行如果由普通单元格组成，则只有在单元格不止一个，且除首个单元格外的所有单元格都已填入内容且不含数字时，才会作为列名 |
+| `charts`      | 与其同步的图表数量                                                                                                                                                                                     |
+| `diagrams`    | 根据它绘制的示意图数量                                                                                                                                                                           |
+| `followers`   | 每项为 `{ pos, kind: 'chart' \| 'diagram' }`，按文档顺序排列                                                                                                                                             |
+
+### 打开输入 [#the-open-input]
+
+`getOpenInput()` 返回 `{ pos, view: 'chart-syntax' | 'table', type, delimiter, editing }`。`type` 是输入转换为图表时采用的图表类型。`delimiter` 在尚未设置以及使用表格时为 `null`。输入框中包含已有图表时，`editing` 为 `true`。
+
+## 读取图表数据 [#reading-a-charts-data]
+
+未提供 `pos` 时，这些函数读取选区：
+
+| 函数                              | 返回值                                                                                                             |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `read({ pos?, format? })`             | 文本形式的图表，默认为 `'chart-json'`。没有图表或格式未知时抛出异常                       |
+| `readGrid({ pos? })`                  | 字符串网格，第 0 行是表头。没有图表时抛出异常                                                         |
+| `readTable({ pos? })`                 | 表格 JSON，没有表格节点时为 `null`。没有图表时抛出异常                                                   |
+| `readText({ pos? })`                  | 图表或示意图的 `{ format, text }`，或 `null`（[在图形旁显示文本](/docs/diagrams/guides/split-view)）                      |
+| `parseFormat(format, content, type?)` | `{ data, spec, delimiter? }`。`type` 默认为 `chart.defaultType`。遇到无法读取的内容或格式时抛出异常 |
+| `getFormat(id)`                       | 已注册的格式，可使用其 `serialize`，或返回 `undefined`                                                            |
+
+## 编辑器可以绘制的内容 [#what-the-editor-can-draw]
+
+| 函数                               | 返回值                                                                              |
+| -------------------------------------- | ------------------------------------------------------------------------------------ |
+| `describeCapabilities()`               | 类型、格式、渲染器、默认渲染器、来源、分隔符、触发符和样式 |
+| `chartTypes`                           | 属性：内置和已注册的图表类型                                      |
+| `canRender(spec)`                      | 是否有已注册的渲染器能绘制此类型                                         |
+| `rendererFor(spec, preferred?, data?)` | 绘制图表时将使用的渲染器，或 `null`                                  |
+| `diagramRendererFor(format, source?)`  | 适用于该格式或源码的示意图渲染器，或 `null`                            |
+| `rulesFor(renderer)`                   | 渲染器对象当前生效的规则，参阅 [`rendererRules`](/docs/diagrams/api-reference/options#rendererrules) |
+| `refresh()`                            | 无返回值。重新绘制所有内容，例如在只更改了 CSS 主题后               |
+
+## 扩展存储的内容 [#what-the-extension-holds]
+
+配置 `Diagrams` 时使用的内容。列表包含内置条目：
+
+| 成员                             | 值                                                                                                               |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `options`                          | 配置 `Diagrams` 时使用的选项                                                                          |
+| `chartOptions`                     | 包含默认值的 `chart` 选项                                                                             |
+| `renderers`, `diagramRenderers`    | 已注册的渲染器                                                                                            |
+| `formats`, `styles`                | 内置格式和样式，以及通过选项提供的格式和样式                                                           |
+| `styleChart(spec, theme, scheme?)` | 应用了规范所指定[样式](/docs/diagrams/guides/styling#styles)的 `{ spec, theme }`。`scheme` 默认为 `'light'` |
+
+## 导出 [#export]
+
+请参阅[导出](/docs/diagrams/export)：
+
+| 函数                   | 返回值                                                                                                         |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `export(target, options?)` | 解析为文件的 Promise。`target` 是 `{ pos }`、代表选区的 `{}` 或 `{ data, spec, renderer? }`              |
+| `exportAll(options?)`      | 每张可绘制图表和示意图的文件，附带 `pos`。跳过没有数据行或带有 `spec.hidden` 的图表 |
+| `exportDocx(options?)`     | 解析为 `{ blob, notes }` 的 Promise，参阅 [Word](/docs/diagrams/export#word)                                                      |
+
+## 数据源 [#data-sources]
+
+请参阅[数据源](/docs/diagrams/data/sources)：
+
+| 函数                         | 作用                                                                |
+| -------------------------------- | --------------------------------------------------------------------------- |
+| `readSource(source)`             | 解析为当前数据的 Promise。提供程序未知或读取失败时拒绝 |
+| `requestSync(source)`            | 写入每张已关联的图表，执行了写入时解析为 `true`               |
+| `registerSource(provider)`       | 添加或替换一个提供程序，并返回用于移除它的函数          |
+| `getSource(id)`, `listSources()` | 单个提供程序或 `undefined`，以及按注册顺序排列的所有提供程序                 |
+
+读取失败或没有关联的图表时，`requestSync` 解析为 `false`。读取失败时会保留快照，并调用 [`onSourceError`](/docs/diagrams/api-reference/options#onsourceerror)。
+
+## 在屏幕上缩放、平移和最大化 [#zoom-pan-and-maximize-on-screen]
+
+`setZoom`、`getZoom`、`setPan`、`getPan`、`getShownSize`、`setMaximized` 和 `getMaximized` 设置或读取当前编辑器显示图表或示意图的方式，详见[视图函数](/docs/diagrams/guides/size-and-view#view-functions)。如需在运行 `setMaximized` 时更新界面，请监听编辑器的 `transaction` 事件。这一更改不计入撤销历史。

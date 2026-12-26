@@ -1,0 +1,269 @@
+---
+title: 目录节点
+meta:
+  title: 目录节点 | Tiptap UI 组件
+  description: 在你的 Tiptap 编辑器中添加目录节点 UI 组件。更多内容请查看文档！
+  category: UI 组件
+component:
+  name: 目录节点
+  description: 添加带有侧边导航的目录 UI 节点组件
+  type: node-component
+  isFree: false
+  isCloud: false
+  isOpen: false
+  isNew: true
+  icon: TableOfContentsIcon
+tags:
+  - type: start
+---
+
+
+一个为 Tiptap 编辑器提供的全面目录（TOC）组件系统。此包提供了可嵌入编辑器内容的内联目录节点以及用于文档导航带进度指示的浮动侧边栏组件。
+
+<CodeDemo isScrollable src="https://template.tiptap.dev/preview/tiptap-node/toc-node" />
+
+## 安装 [#installation]
+
+通过 Tiptap CLI 添加组件：
+
+```bash
+npx @tiptap/cli@latest add toc-node
+```
+
+## 使用 [#usage]
+
+注册 `TableOfContents` 以收集标题，注册 `TocNode` 以在文档中插入目录。在调用 `useToc` 之前，请用 `TocProvider` 包裹编辑器。在[完整示例](#complete-example)中，扩展会将每次更新发送给提供程序，让侧边栏和节点视图共享同一组标题。
+
+## 组件 [#components]
+
+### TocNode 扩展 [#tocnode-extension]
+
+此扩展会注册一个可拖动的块，用于列出提供程序中的标题。标题发生变化时，节点视图会随之更新。
+
+#### 使用示例 [#usage-1]
+
+```tsx
+import { TocNode } from '@/components/tiptap-node/toc-node'
+
+export const tocNode = TocNode.configure({
+  topOffset: 80,
+  maxShowCount: 20,
+  showTitle: true,
+  HTMLAttributes: { class: 'document-toc' },
+})
+```
+
+#### 配置选项 [#configuration-options]
+
+| 选项           | 类型                  | 默认值 | 描述                                                                 |
+| ---------------- | --------------------- | ------- | --------------------------------------------------------------------------- |
+| `topOffset`      | `number`              | `0`     | 滚动到标题时距离视口顶部的偏移（像素） |
+| `maxShowCount`   | `number`              | `20`    | 目录中最大显示的标题数量                            |
+| `showTitle`      | `boolean`             | `true`  | 是否显示“目录”标题                               |
+| `HTMLAttributes` | `Record<string, any>` | `{}`    | 添加到目录节点元素的 HTML 属性                              |
+
+#### 命令 [#commands]
+
+调用 `editor.commands.insertTocNode()` 在当前选区插入目录。传入 `maxShowCount`、`topOffset` 或 `showTitle` 可覆盖该节点的默认设置。
+
+### `<TocSidebar />` [#lesstocsidebar-greater]
+
+在与编辑器相同的 `TocProvider` 内渲染 `TocSidebar`。它会显示标题列表和进度条。导航时，它会更新 URL 的哈希值，以便读者链接到相应标题。
+
+#### 属性 [#props]
+
+| 属性                        | 类型     | 默认值 | 描述                                             |
+| --------------------------- | -------- | ------- | ------------------------------------------------------- |
+| `maxShowCount`              | `number` | `20`    | TOC 中最大显示的标题数量           |
+| `topOffset`                 | `number` | `0`     | 距离编辑器容器顶部的偏移（像素） |
+| `className`                 | `string` | -       | 额外的 CSS 类名                              |
+| 所有标准 HTML div 属性 | -        | -       | 支持所有 `HTMLAttributes<HTMLDivElement>`           |
+
+#### 当前标题 [#active-heading]
+
+侧边栏会高亮显示读者最后点击的标题。滚动使该选择失效后，侧边栏会使用扩展标记为活动状态的最后一个标题。若没有这样的标题，则使用第一个标题。
+
+### `<TocShowTitleButton />` [#lesstocshowtitlebutton-greater]
+
+此按钮用于切换所选目录标题的显示状态。设置 `hideWhenUnavailable` 可在操作不可用时隐藏它。
+
+#### 使用示例 [#usage-2]
+
+```tsx
+'use client'
+
+import { TocShowTitleButton } from '@/components/tiptap-node/toc-node'
+
+function MyToolbar() {
+  return (
+    <div className="toolbar">
+      <TocShowTitleButton
+        text="Show Title"
+        hideWhenUnavailable={true}
+        onToggle={() => console.log('Toggled the title')}
+      />
+    </div>
+  )
+}
+```
+
+#### 属性 [#props-1]
+
+| 属性                      | 类型                        | 默认值 | 描述                                  |
+| ------------------------- | --------------------------- | ------- | -------------------------------------------- |
+| `editor`                  | `Editor \| null`            | -       | TipTap 编辑器实例                   |
+| `text`                    | `string`                    | -       | 图标旁边显示的可选文本  |
+| `hideWhenUnavailable`     | `boolean`                   | `false` | 无目录节点选中时是否隐藏按钮 |
+| `onToggle`                | `() => void` | -       | 切换状态变化时的回调函数 |
+| 所有标准按钮属性 | -                           | -       | 支持所有 `ButtonProps`                   |
+
+#### 自定义标题按钮 [#custom-title-button]
+
+如需实现自定义按钮，可使用 `useTocShowTitle` Hook：
+
+```tsx
+'use client'
+
+import { useTocShowTitle } from '@/components/tiptap-node/toc-node'
+
+function CustomShowTitleButton() {
+  const { isVisible, isActive, canToggle, handleToggle, label, Icon } = useTocShowTitle({
+    hideWhenUnavailable: true,
+    onToggle: () => console.log('Toggled the title'),
+  })
+
+  if (!isVisible) return null
+
+  return (
+    <button onClick={handleToggle} disabled={!canToggle} aria-label={label} data-active={isActive}>
+      <Icon /> {label}
+    </button>
+  )
+}
+```
+
+该 Hook 返回：
+
+- `isVisible: boolean` - 按钮是否应显示
+- `isActive: boolean` - 目录标题当前是否显示
+- `canToggle: boolean` - 是否可执行切换操作
+- `handleToggle: () => boolean` - 执行切换操作
+- `label: string` - 按钮显示的标签
+- `Icon: ComponentType` - 按钮图标组件
+
+## 上下文与 Hook [#context-and-hooks]
+
+`TocProvider` 为后代组件提供目录。在后代组件中调用 `useToc()` 可访问以下值。
+
+| 名称 | 用途 |
+| --- | --- |
+| `tocContent` | 当前的标题条目，首次更新前为 `null`。 |
+| `setTocContent` | 将扩展的 `onUpdate` 回调中的条目传给提供程序。 |
+| `navigateToHeading` | 传入一个标题条目，滚动到该标题并更新编辑器选区和 URL 哈希值。可选的第二个参数接受 `topOffset` 和 `behavior`。 |
+| `normalizeHeadingDepths` | 将标题级别转换为缩进深度。二级、四级和三级标题分别对应一层、两层和两层缩进。 |
+
+## 完整示例 [#complete-example]
+
+StarterKit 提供标题。编辑器通过同一个提供程序同时更新行内节点和侧边栏。
+
+```tsx
+'use client'
+
+import { useEditor, EditorContent, EditorContext } from '@tiptap/react'
+import { StarterKit } from '@tiptap/starter-kit'
+import { TableOfContents } from '@tiptap/extension-table-of-contents'
+import { TocProvider, useToc } from '@/components/tiptap-node/toc-node/context/toc-context'
+import { TocNode, TocSidebar, TocShowTitleButton } from '@/components/tiptap-node/toc-node'
+
+import '@/components/tiptap-node/toc-node/toc-node.scss'
+import '@/components/tiptap-node/toc-node/ui/toc-sidebar/toc-sidebar.scss'
+
+function EditorComponent() {
+  const { setTocContent } = useToc()
+
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [
+      StarterKit,
+      TableOfContents.configure({
+        onUpdate: (content) => {
+          setTocContent(content)
+        },
+      }),
+      TocNode.configure({
+        topOffset: 80,
+        maxShowCount: 20,
+        showTitle: true,
+      }),
+    ],
+    content: `
+      <h1 id="introduction">Introduction</h1>
+      <p>Welcome to this comprehensive document about table of contents...</p>
+      <h2 id="getting-started">Getting Started</h2>
+      <p>Let's begin by installing the required packages...</p>
+      <h3 id="installation">Installation</h3>
+      <p>Run the following command to install...</p>
+      <h3 id="configuration">Configuration</h3>
+      <p>Configure your editor with these options...</p>
+      <h2 id="usage">Usage</h2>
+      <p>Here's how to use the TOC components...</p>
+      <h3 id="inline-toc">Inline TOC Node</h3>
+      <p>Insert a TOC node directly in your document...</p>
+      <h3 id="sidebar-toc">Sidebar TOC</h3>
+      <p>Add a floating sidebar for navigation...</p>
+      <h2 id="advanced">Advanced Features</h2>
+      <p>Explore advanced functionality...</p>
+    `,
+  })
+
+  return (
+    <EditorContext.Provider value={{ editor }}>
+      <div className="editor-wrapper">
+        {/* Toolbar */}
+        <div className="toolbar">
+          <button
+            onClick={() => editor?.commands.insertTocNode()}
+            disabled={!editor?.can().insertTocNode()}
+          >
+            Insert TOC
+          </button>
+          <TocShowTitleButton editor={editor} text="Toggle Title" hideWhenUnavailable={true} />
+        </div>
+
+        {/* Editor with Sidebar */}
+        <div className="editor-content-wrapper">
+          <EditorContent editor={editor} className="editor-content" />
+          <TocSidebar maxShowCount={20} topOffset={80} className="editor-toc-sidebar" />
+        </div>
+      </div>
+    </EditorContext.Provider>
+  )
+}
+
+export default function App() {
+  return (
+    <TocProvider>
+      <EditorComponent />
+    </TocProvider>
+  )
+}
+```
+
+## 样式 [#styling]
+
+目录组件包含默认样式，可通过 CSS 或 SCSS 自定义。
+
+### 必需的样式表 [#required-stylesheets]
+
+```tsx
+import '@/components/tiptap-node/toc-node/toc-node.scss'
+import '@/components/tiptap-node/toc-node/ui/toc-sidebar/toc-sidebar.scss'
+```
+
+### 缩进和颜色 [#indentation-and-colors]
+
+节点和侧边栏的样式表使用归一化的标题深度来设置缩进。调整相应容器上的 `--toc-indent` 或 `--toc-depth-factor` 可更改间距。侧边栏使用 `--tt-toc-sidebar-text-active-color` 设置当前标题的颜色，使用 `--tt-toc-sidebar-line-bg-active` 设置其进度指示器的颜色。
+
+## 依赖 [#dependencies]
+
+使用[目录扩展](/docs/editor/extensions/functionality/table-of-contents)收集条目。示例使用了 StarterKit 中包含的 [Heading 扩展](/docs/editor/extensions/nodes/heading)。

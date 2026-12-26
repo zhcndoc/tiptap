@@ -1,0 +1,35 @@
+---
+title: '复制和粘贴引用'
+description: '控制复制时的引用标签并处理粘贴的引用元数据。'
+meta:
+  title: '复制和粘贴引用 | Tiptap Smart Citations 文档'
+  description: '控制复制时的引用标签并处理粘贴的引用元数据。'
+  category: Smart Citations
+---
+
+
+复制的文本和 HTML 包含可见的引用标签，例如 `[Editor manual]`。选择整个节点即可复制其引用。使用 `formatCopiedReference` 更改标签格式，或返回 `null` 以省略标签。
+
+## 试用剪贴板格式 [#try-clipboard-formatting]
+
+在**方括号**和**圆括号**之间切换，查看复制的标签如何变化。点击**粘贴回编辑器**，将复制的内容作为新引用添加到编辑器。
+
+<CodeDemo isPro viewer view="preview" path="/Extensions/SmartCitationsCopy" />
+
+## 设置复制的引用标注格式 [#format-copied-references]
+
+将回调添加到 [Smart Citations 配置](/docs/citations/getting-started/install)中。
+
+```ts
+SmartCitations.configure({
+  sources,
+  user: { id: 'author' },
+  formatCopiedReference: ({ label }) => ` (${label})`,
+})
+```
+
+- **粘贴 HTML。** 如果 HTML 保留了引用元数据，编辑器就会创建新的引用 ID，同时保留已确认的引用信息和署名。编辑器会移除剪贴板中的标签，并渲染自己的引用标注。只粘贴部分内容时可能需要审阅。
+- **粘贴纯文本。** 标签仍是所粘贴文本的一部分。
+- **移动和导入。** 拖放移动和 `setContent()` 都会保留引用 ID。
+
+有关回调字段，请参阅 [`formatCopiedReference`](/docs/citations/api-reference/extension#copied-reference-format)。

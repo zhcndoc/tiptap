@@ -1,0 +1,102 @@
+---
+title: Pages 中的大纲编号
+description: 为跨页标题和条款连续编号，避免较长的编号被截断，并在页码中使用这些编号。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: Pages 中的大纲编号 | Tiptap Pages 文档
+  description: 为跨页标题和条款连续编号，避免较长的编号被截断，并在页码中使用这些编号。
+  category: 页面
+---
+
+<Intro>
+将文档标题编号为 1.、1.1. 和 1.1.1.，并让编号跨页延续。
+</Intro>
+
+<Callout title="即将推出" type="info">
+Outline numbering 扩展尚未发布，因此暂时无法安装。本页展示了它将如何与 Pages 配合工作。
+</Callout>
+
+<HeaderDemo viewer view="preview" isPro frameworks="React" path="/Extensions/PaginationOutlineNumbering" caption={<>在此演示中，选择另一种编号方式并滚动浏览各页。</>} />
+
+## 为标题编号 [#number-headings]
+
+创建编辑器之前，添加 Outline numbering 扩展并为页面上的编号做好准备：
+
+```ts
+import {
+  mountOutlineStyles,
+  OUTLINE_NUMBER_ATTRIBUTE,
+  OUTLINE_PRESETS,
+  OutlineNumbering,
+} from '@tiptap-pro/extension-outline-numbering'
+import {
+  defineNodeLayout,
+  ignoreLayoutArtifacts,
+  pageSetup,
+  Pagination,
+} from '@tiptap-pro/extension-pagination'
+import StarterKit from '@tiptap/starter-kit'
+
+// Adds the CSS that shows the numbers. Next.js also runs this on the server, without a document
+if (typeof document !== 'undefined') {
+  mountOutlineStyles(document)
+}
+
+// Measures a heading again when its number gets longer, such as from 9 to 10
+defineNodeLayout('heading', { labelAttribute: OUTLINE_NUMBER_ATTRIBUTE })
+
+const extensions = [
+  StarterKit,
+  OutlineNumbering.configure({
+    types: { heading: { level: node => node.attrs.level } },
+    levels: OUTLINE_PRESETS.decimal,
+    // A heading split between two pages counts once
+    ignore: ignoreLayoutArtifacts,
+  }),
+  Pagination.configure({ setup: pageSetup('A4') }),
+]
+```
+
+若要使用其他外观，请改用其他预设，例如使用 `OUTLINE_PRESETS.legal` 显示“Article I.”和“Section 1.01”。
+
+## 为条款编号 [#number-clauses]
+
+要将列表项作为标题下的条款进行编号，请在选项中添加 `listItem` 和 `lists`。从同一个软件包导入 `outlineListItem`：
+
+```ts
+OutlineNumbering.configure({
+  types: {
+    heading: { level: node => node.attrs.level },
+    listItem: outlineListItem,
+  },
+  lists: ['orderedList'],
+  levels: OUTLINE_PRESETS.legal,
+  ignore: ignoreLayoutArtifacts,
+})
+```
+
+然后将光标放入编号列表并调用：
+
+```ts
+editor.chain().focus().setOutlineList(true).run()
+```
+
+在标题“Article I.”下，列表项现在会显示为“Section 1.01”“Section 1.02”等。
+
+## 编号被截断 [#numbers-that-are-cut-off]
+
+扩展在条款文本左侧显示条款编号。如果编号较长，例如“Section 1.01”，就会延伸到页边距中，被 Pages 截断。请在 CSS 中为这些列表设置更宽的缩进：
+
+```css
+.tiptap {
+  --tt-outline-list-indent: 8em;
+}
+```
+
+## 页码 [#page-numbers]
+
+如果要在页码前显示章节编号，例如 B-1，请[使用标题显示的编号](/docs/pages/layout/page-numbers/chapter-numbers)。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/extension-behavior/outline-numbering/README.md. Change it there: the next sync overwrites edits made here. */}

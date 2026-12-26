@@ -1,0 +1,111 @@
+---
+title: 分页视图中的命令
+description: 修复在分页视图中不生效、修改了错误的文本位置或只在一页添加了列的自定义命令。
+tags:
+  - type: alpha
+  - type: restricted
+meta:
+  title: 分页视图中的命令 | Tiptap Pages 文档
+  description: 修复在分页视图中不生效、修改了错误的文本位置或只在一页添加了列的自定义命令。
+  category: 页面
+---
+
+<Intro>
+如果扩展的命令在普通 Tiptap 编辑器中正常工作，在分页视图中却无效或行为有误，可以按本页介绍的方法修复。大部分命令无需更改，因为 Pages 会在不含分页的[文档](/docs/pages/positions-and-events)上执行它们。
+</Intro>
+
+## 文本位置错误 [#text-in-the-wrong-place]
+
+使用命令接收的 `state` 和 `tr`，不要使用 `editor.state`。`editor.state` 包含分页后的页面，在其中相同的位置会指向正文的不同地方。
+
+```ts
+addCommands() {
+  return {
+    insertDeadline:
+      () =>
+      ({ state, tr, dispatch }) => {
+        if (dispatch) {
+          tr.insertText(' (due 30 June 2027)', state.selection.to)
+        }
+
+        return true
+      },
+  }
+},
+```
+
+## 来自插件的菜单或高亮 [#menu-or-highlight-from-a-plugin]
+
+如果命令读取插件的状态或向插件传递位置，它就必须在分页视图上运行，因为插件运行在那里。否则菜单会在错误的位置打开，且无法再关闭。
+
+请在 `addViewCommands()` 中指定这种命令的名称。`menuKey` 是插件的 `PluginKey`，该插件的状态存储已打开菜单的位置，或为 `null`：
+
+```ts
+addCommands() {
+  return {
+    toggleClauseMenu:
+      () =>
+      ({ state, tr, dispatch }) => {
+        const isOpen = typeof menuKey.getState(state) === 'number'
+
+        if (dispatch) {
+          tr.setMeta(menuKey, { position: isOpen ? null : state.selection.from })
+        }
+
+        return true
+      },
+  }
+},
+
+addViewCommands() {
+  return ['toggleClauseMenu']
+},
+```
+
+在插件中，当 `transaction.docChanged` 为 `true` 时，将打开的菜单移至 `transaction.selection.from`。不要在此处关闭菜单，因为当文本移至另一页时，Pages 也会发送这样的事务。
+
+不要列出修改文档的命令，因为它们可能只会更改节点在某一页上的部分。
+
+## 修改文本并打开菜单 [#change-the-text-and-open-a-menu]
+
+编写两条命令，并在按钮中链式调用：
+
+```ts
+editor.chain().focus().insertDeadline().toggleClauseMenu().run()
+```
+
+单条命令无法同时完成这两件事，因为当命令更改文档时，插件不会收到命令传给 `setMeta()` 的内容。
+
+## 只在一页上添加列 [#column-on-only-one-page]
+
+对于包含行和单元格的节点，如果组件将 `editor.state` 传给某个函数，该函数就只能读取一页中的行。请改为在整个节点上运行该函数：
+
+```ts
+editor.commands.onSourceDocument(addShiftColumn)
+```
+
+`addShiftColumn` 是您编写的 `(state, dispatch) => boolean` 形式的函数。
+
+如果调用位于某个库中，请在创建编辑器之前为节点添加规则。此处节点名为 `shiftPlan`：
+
+```ts
+import { defineNodeLayout } from '@tiptap-pro/extension-pagination'
+
+// All functions of the library that change the number of cells
+const columnFunctions = [addShiftColumn, deleteShiftColumn]
+
+defineNodeLayout('shiftPlan', {
+  // Refuse an edit that leaves rows of different length
+  isWellFormed: plan => plan.children.every(row => row.childCount === plan.child(0).childCount),
+  // Run the function again on the whole node
+  completeEdit: edit => {
+    const columnFunction = columnFunctions.find(command => edit.ranOnThePages(command))
+
+    return columnFunction ? edit.onTheDocument(columnFunction) : null
+  },
+})
+```
+
+如果函数未列在列表中且节点已拆分，该函数就不会生效，因为 Pages 会拒绝它的编辑操作。
+
+{/* Synced from ueberdosis/tiptap-pro packages/extension-pagination/docs/extension-behavior/custom-nodes/commands-on-pages.md. Change it there: the next sync overwrites edits made here. */}
